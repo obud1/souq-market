@@ -1,7 +1,7 @@
 'use strict';
 const $ = (s) => document.querySelector(s);
 const app = $('#app');
-let meta = { categories: [{id:'cars',name:'سيارات',icon:'🚗'},{id:'electronics',name:'جولات وإلكترونيات',icon:'📱'},{id:'realestate',name:'عقارات',icon:'🏠'},{id:'furniture',name:'أثاث',icon:'🛋️'},{id:'jobs',name:'وظائف',icon:'💼'},{id:'other',name:'أخرى',icon:'📦'}], cities: ['الرياض','جدة','مكة المكرمة','المدينة المنورة','الدمام','الخبر','الطائف','تبوك','أبها','حائل','القصيم','جازان'], commissionRate: 0.05, featuredPricePerDay: 20, shippingFee: 30, storePricePerMonth: 99, freeListingLimit: 5, storeListingLimit: 50, maxImages: 5, specFields: {}, preModeration: false };
+let meta = { categories: [{id:'cars',name:'سيارات',icon:'🚗'},{id:'electronics',name:'جولات وإلكترونيات',icon:'📱'},{id:'realestate',name:'عقارات',icon:'🏠'},{id:'furniture',name:'أثاث',icon:'🛋️'},{id:'jobs',name:'وظائف',icon:'💼'},{id:'other',name:'أخرى',icon:'📦'}], cities: ['الرياض','جدة','مكة المكرمة','المدينة المنورة','الدمام','الخبر','الطائف','تبوك','أبها','حائل','القصيم','جازان'], commissionRate: 0.05, featuredPricePerDay: 20, shippingFee: 30, storePricePerMonth: 99, freeListingLimit: 5, storeListingLimit: 50, maxImages: 5, specFields: {}, carMakes: {}, preModeration: false };
 function storageGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
 function storageSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
 function storageRemove(k) { try { localStorage.removeItem(k); } catch (e) {} }
@@ -40,11 +40,65 @@ const badges = (l) => `${l.sellerVerified ? '<span class="vbadge">✔ موثق</
 const specFields = (cat) => (meta.specFields || {})[cat] || [];
 const specsHtml = (l) => { const rows = specFields(l.category).filter(f => l.specs && l.specs[f.key] != null);
   return rows.length ? `<table class="specs">${rows.map(f => `<tr><th>${esc(f.label)}</th><td>${esc(l.specs[f.key])}</td></tr>`).join('')}</table>` : ''; };
-const specInputsHtml = (cat, values = {}, prefix = 'spec_') => specFields(cat).map(f => f.type === 'select'
-  ? `<label>${esc(f.label)}</label><select id="${prefix}${f.key}"><option value="">— اختر —</option>${f.options.map(o => `<option ${values[f.key] === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`
-  : `<label>${esc(f.label)}</label><input id="${prefix}${f.key}" type="${f.type}" value="${esc(values[f.key] == null ? '' : values[f.key])}" placeholder="${esc(f.placeholder || '')}">`).join('');
-const collectSpecs = (cat, prefix = 'spec_') => { const out = {};
-  for (const f of specFields(cat)) { const el = document.getElementById(prefix + f.key); if (el && el.value !== '') out[f.key] = f.type === 'number' ? Number(el.value) : el.value; }
+const carMakes = () => meta.carMakes || {};
+const carModels = (brand) => carMakes()[brand] || [];
+const OTHER = '__other__';
+// قيمة حقل شركة/موديل: الاختيار من القائمة أو الكتابة اليدوية عند «أخرى»
+const specValue = (prefix, key) => { const el = document.getElementById(prefix + key); if (!el) return '';
+  if (el.value === OTHER) { const manual = document.getElementById(prefix + key + '_other'); return manual ? manual.value.trim() : ''; }
+  return el.value; };
+const carBrandSelectHtml = (prefix, value, onchange) => { const makes = Object.keys(carMakes());
+  const known = makes.indexOf(value) >= 0;
+  return `<select id="${prefix}brand" onchange="${onchange}"><option value="">— اختر شركة السيارة —</option>`
+    + makes.map(m => `<option value="${esc(m)}" ${value === m ? 'selected' : ''}>${esc(m)}</option>`).join('')
+    + `<option value="${OTHER}" ${value && !known ? 'selected' : ''}>أخرى (اكتبها بنفسك)</option></select>`
+    + `<input id="${prefix}brand_other" placeholder="اكتب اسم الشركة" value="${esc(value && !known ? value : '')}" style="display:${value && !known ? 'block' : 'none'}">`; };
+const carModelSelectHtml = (prefix, brand, value, onchange) => { const models = carModels(brand);
+  const known = models.indexOf(value) >= 0;
+  return `<select id="${prefix}model" onchange="${onchange}"><option value="">${brand ? '— اختر اسم السيارة —' : 'اختر الشركة أولًا'}</option>`
+    + models.map(m => `<option value="${esc(m)}" ${value === m ? 'selected' : ''}>${esc(m)}</option>`).join('')
+    + `<option value="${OTHER}" ${value && !known ? 'selected' : ''}>موديل آخر (اكتبه بنفسك)</option></select>`
+    + `<input id="${prefix}model_other" placeholder="اكتب اسم السيارة" value="${esc(value && !known ? value : '')}" style="display:${value && !known ? 'block' : 'none'}">`; };
+// عند تغيير الشركة/الموديل في نموذج النشر أو التعديل: حدّث الموديلات وأظهر الكتابة اليدوية عند الحاجة
+window.carSpecChanged = (prefix) => {
+  const brandEl = document.getElementById(prefix + 'brand');
+  const modelEl = document.getElementById(prefix + 'model');
+  if (!brandEl || !modelEl) return;
+  const brandOther = document.getElementById(prefix + 'brand_other');
+  if (brandOther) brandOther.style.display = brandEl.value === OTHER ? 'block' : 'none';
+  const stateKey = '_carBrand_' + prefix;
+  if (window[stateKey] !== brandEl.value) {
+    window[stateKey] = brandEl.value;
+    const wrap = document.getElementById(prefix + 'model_wrap');
+    if (wrap) wrap.innerHTML = carModelSelectHtml(prefix, brandEl.value === OTHER ? '' : brandEl.value, '', "carSpecChanged('" + prefix + "')");
+  } else {
+    const modelOther = document.getElementById(prefix + 'model_other');
+    if (modelOther) modelOther.style.display = modelEl.value === OTHER ? 'block' : 'none';
+  }
+  if (prefix === 'spec_') postSuggestion();
+};
+const specInputsHtml = (cat, values, prefix) => {
+  values = values || {}; prefix = prefix || 'spec_';
+  if (cat === 'cars') window['_carBrand_' + prefix] = values.brand && carMakes()[values.brand] ? values.brand : (values.brand ? OTHER : '');
+  return specFields(cat).map(f => {
+    if (cat === 'cars' && f.key === 'brand')
+      return `<label>🚗 ${esc(f.label)}</label>` + carBrandSelectHtml(prefix, values.brand || '', "carSpecChanged('" + prefix + "')");
+    if (cat === 'cars' && f.key === 'model')
+      return `<label>🏷️ ${esc(f.label)}</label><div id="${prefix}model_wrap">`
+        + carModelSelectHtml(prefix, values.brand || '', values.model || '', "carSpecChanged('" + prefix + "')") + '</div>';
+    return f.type === 'select'
+      ? `<label>${esc(f.label)}</label><select id="${prefix}${f.key}"><option value="">— اختر —</option>${f.options.map(o => `<option ${values[f.key] === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`
+      : `<label>${esc(f.label)}</label><input id="${prefix}${f.key}" type="${f.type}" value="${esc(values[f.key] == null ? '' : values[f.key])}" placeholder="${esc(f.placeholder || '')}">`;
+  }).join('');
+};
+const collectSpecs = (cat, prefix) => { prefix = prefix || 'spec_'; const out = {};
+  for (const f of specFields(cat)) {
+    if (cat === 'cars' && (f.key === 'brand' || f.key === 'model')) {
+      const v = specValue(prefix, f.key); if (v) out[f.key] = v; continue;
+    }
+    const el = document.getElementById(prefix + f.key);
+    if (el && el.value !== '') out[f.key] = f.type === 'number' ? Number(el.value) : el.value;
+  }
   return out; };
 const shareUrl = (id) => location.origin + '/ad/' + id;
 window.copyShare = async (id) => { try { if (!navigator.clipboard) throw new Error('no clipboard'); await navigator.clipboard.writeText(shareUrl(id)); alert('🔗 تم نسخ رابط الإعلان'); }
@@ -191,13 +245,35 @@ async function home() {
 function advFiltersHtml() {
   const fields = specFields(activeCat);
   if (!fields.length) return '<div class="meta">اختر قسم سيارات/عقارات/جولات لتظهر فلاتر مواصفات متقدمة.</div>';
-  return '<b>🎛️ فلاتر مواصفات ' + esc(catName(activeCat)) + ':</b><div class="adv-grid">' + fields.map(f => f.type === 'number'
-    ? `<input id="f_${f.key}_min" type="number" placeholder="${esc(f.label)} من"><input id="f_${f.key}_max" type="number" placeholder="${esc(f.label)} إلى">`
-    : f.type === 'select'
-      ? `<select id="f_${f.key}"><option value="">${esc(f.label)}: الكل</option>${f.options.map(o => `<option>${esc(o)}</option>`).join('')}</select>`
-      : `<input id="f_${f.key}" placeholder="${esc(f.label)}">`).join('') + '</div>';
+  return '<b>🎛️ فلاتر مواصفات ' + esc(catName(activeCat)) + ':</b><div class="adv-grid">' + fields.map(f => {
+    if (activeCat === 'cars' && f.key === 'brand')
+      return '<div>' + carBrandSelectHtml('f_', '', 'filterCarChanged()') + '</div>';
+    if (activeCat === 'cars' && f.key === 'model')
+      return '<div id="f_model_wrap">' + carModelSelectHtml('f_', '', '', 'filterCarChanged()') + '</div>';
+    return f.type === 'number'
+      ? `<input id="f_${f.key}_min" type="number" placeholder="${esc(f.label)} من"><input id="f_${f.key}_max" type="number" placeholder="${esc(f.label)} إلى">`
+      : f.type === 'select'
+        ? `<select id="f_${f.key}"><option value="">${esc(f.label)}: الكل</option>${f.options.map(o => `<option>${esc(o)}</option>`).join('')}</select>`
+        : `<input id="f_${f.key}" placeholder="${esc(f.label)}">`;
+  }).join('') + '</div>';
 }
-window.setCat = (c) => { activeCat = c; home(); };
+window.filterCarChanged = () => {
+  const brandEl = document.getElementById('f_brand');
+  const modelEl = document.getElementById('f_model');
+  if (!brandEl) return;
+  const brandOther = document.getElementById('f_brand_other');
+  if (brandOther) brandOther.style.display = brandEl.value === OTHER ? 'block' : 'none';
+  // تغيير الشركة يعيد بناء قائمة الموديلات؛ تغيير الموديل وحده يظهر الكتابة اليدوية فقط
+  if (window._filterBrand !== brandEl.value) {
+    window._filterBrand = brandEl.value;
+    const wrap = document.getElementById('f_model_wrap');
+    if (wrap) wrap.innerHTML = carModelSelectHtml('f_', brandEl.value === OTHER ? '' : brandEl.value, '', 'filterCarChanged()');
+  } else if (modelEl) {
+    const modelOther = document.getElementById('f_model_other');
+    if (modelOther) modelOther.style.display = modelEl.value === OTHER ? 'block' : 'none';
+  }
+};
+window.setCat = (c) => { activeCat = c; window._filterBrand = ''; home(); };
 window.search = async () => {
   if (!$('#q') || !$('#results')) return;
   const params = new URLSearchParams();
@@ -212,6 +288,8 @@ window.search = async () => {
       const lo = document.getElementById('f_' + f.key + '_min'), hi = document.getElementById('f_' + f.key + '_max');
       if (lo && lo.value) params.set('spec_' + f.key + '_min', lo.value);
       if (hi && hi.value) params.set('spec_' + f.key + '_max', hi.value);
+    } else if (activeCat === 'cars' && (f.key === 'brand' || f.key === 'model')) {
+      const v = specValue('f_', f.key); if (v) params.set('spec_' + f.key, v);
     } else { const el = document.getElementById('f_' + f.key); if (el && el.value) params.set('spec_' + f.key, el.value); }
   }
   try {
@@ -549,8 +627,8 @@ function post() {
   postSuggestion();
 }
 window.postCatChanged = () => { $('#postSpecs').innerHTML = specInputsHtml($('#c').value); postSuggestion(); };
-window.postSuggestion = () => { const brandEl = document.getElementById('spec_brand');
-  loadSuggestion($('#c').value, $('#city').value, brandEl ? brandEl.value : '', '', 'suggestionBox'); };
+window.postSuggestion = () => {
+  loadSuggestion($('#c').value, $('#city').value, specValue('spec_', 'brand'), '', 'suggestionBox'); };
 window.pickPhotos = (input) => {
   const files = [...input.files].slice(0, meta.maxImages).filter(f => {
     if (f.size > 2 * 1024 * 1024) { alert('الصورة ' + f.name + ' أكبر من 2MB ولن تُرفع'); return false; } return true;

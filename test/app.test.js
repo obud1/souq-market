@@ -705,7 +705,7 @@ test('v4: صفحة مشاركة وPWA وبيانات وصفية', async () => {
   assert.equal((await fetch(base + '/icon.svg')).status, 200);
   const sw = await fetch(base + '/sw.js');
   assert.equal(sw.status, 200);
-  assert.match(await sw.text(), /ghali-v9/);
+  assert.match(await sw.text(), /ghali-v10/);
   const home = await (await fetch(base + '/')).text();
   assert.match(home, /manifest\.webmanifest/);
 });
@@ -958,7 +958,7 @@ test('v6: إخفاء التجريبية بعد الحقيقي ومنع التك�
   assert.equal(list.data.demoListingsHidden, true);
   assert.ok(list.data.listings.length >= 1);
   assert.ok(list.data.listings.every(l => !l.isSeed && !String(l.id).startsWith('seed-')));
-  const js = await (await fetch(base + '/app.js?v=9')).text();
+  const js = await (await fetch(base + '/app.js?v=10')).text();
   assert.doesNotMatch(js, /id="publishAt"|جدولة النشر|وقت النشر المجدول/);
   assert.match(js, /submitPostBtn/);
   assert.match(js, /btn\.disabled = true/);
@@ -1000,10 +1000,10 @@ test('v6: صور المحادثة وإعلانات مشابهة وواتساب �
   assert.ok(convList.data.conversations.some(c => c.id === conv.id && c.lastMessage === '📷 صورة'));
 
   const home = await (await fetch(base + '/')).text();
-  assert.match(home, /styles\.css\?v=9/);
-  assert.match(home, /app\.js\?v=9/);
+  assert.match(home, /styles\.css\?v=10/);
+  assert.match(home, /app\.js\?v=10/);
   assert.match(home, /كيف يعمل الضمان/);
-  const js = await (await fetch(base + '/app.js?v=9')).text();
+  const js = await (await fetch(base + '/app.js?v=10')).text();
   assert.match(js, /إعلانات مشابهة/);
   assert.match(js, /whatsapp-btn/);
   assert.match(js, /شارك الإعلان في واتساب/);
@@ -1014,4 +1014,68 @@ test('v6: صور المحادثة وإعلانات مشابهة وواتساب �
   assert.match(js, /chatPhotos/);
   assert.equal((await req('/health')).data.version, 6);
   assert.equal((await req('/api/meta')).data.version, 6);
+});
+
+test('شركات السيارات وموديلاتها: بيانات وفلترة وحفظ الاختيار', async () => {
+  const meta = (await req('/api/meta')).data;
+  assert.ok(meta.carMakes);
+  const makes = Object.keys(meta.carMakes);
+  assert.ok(makes.length >= 100, 'جميع الشركات تقريبًا: ' + makes.length);
+  for (const make of ['تويوتا', 'لكزس', 'هيونداي', 'كيا', 'نيسان', 'شفروليه', 'فورد', 'مرسيدس', 'بي إم دبليو', 'أودي', 'هوندا', 'مازدا', 'ميتسوبيشي', 'إيسوزو', 'جي إم سي', 'دودج', 'جيب', 'لاند روفر', 'بورش', 'فولكس واجن', 'سوزوكي', 'رينو', 'بيجو', 'شانجان', 'جيلي', 'هافال', 'إم جي', 'شيري', 'دايهاتسو', 'سانج يونج', 'ألفا روميو', 'جاكوار', 'تسلا', 'هونشي', 'جي إيه سي', 'إكسيد', 'أومودا', 'جايكو', 'تانك', 'زيكر', 'نيو', 'إكس بينج', 'لي أوتو', 'دونج فينج', 'ماكسوس', 'كاديلاك', 'إنفينيتي', 'جينيسيس'])
+    assert.ok(Array.isArray(meta.carMakes[make]) && meta.carMakes[make].length >= 3, make);
+  for (const model of ['كامري', 'كورولا', 'لاندكروزر', 'هايلكس']) assert.ok(meta.carMakes['تويوتا'].includes(model));
+  for (const model of ['ES', 'LX', 'RX']) assert.ok(meta.carMakes['لكزس'].includes(model));
+  assert.ok(!meta.carMakes['تويوتا'].includes('لكزس')); // لكزس شركة مستقلة
+  for (const model of ['سبارك', 'تاهو', 'سيلفرادو']) assert.ok(meta.carMakes['شفروليه'].includes(model));
+  const totalModels = makes.reduce((n, m) => n + meta.carMakes[m].length, 0);
+  assert.ok(totalModels >= 600, 'موديلات: ' + totalModels);
+  // تأكيد Obud: مرسيدس وبي إم دبليو وشانجان وشيري بموديلاتها الشائعة
+  for (const model of ['C-Class', 'E-Class', 'S-Class', 'GLE', 'G-Class']) assert.ok(meta.carMakes['مرسيدس'].includes(model));
+  for (const model of ['الفئة الثالثة', 'الفئة الخامسة', 'X5', 'X6', 'M4']) assert.ok(meta.carMakes['بي إم دبليو'].includes(model));
+  for (const model of ['CS75', 'CS95', 'ألسفن', 'يوني-T', 'هنتر']) assert.ok(meta.carMakes['شانجان'].includes(model));
+  for (const model of ['تيجو 7 برو', 'تيجو 8 برو', 'أريزو 6']) assert.ok(meta.carMakes['شيري'].includes(model));
+  // حقول السيارة أصبحت اختيارًا متسلسلًا مع بقاء السنة/القير/الممشى
+  const carFields = meta.specFields.cars;
+  assert.equal(carFields.find(f => f.key === 'brand').type, 'carBrand');
+  assert.equal(carFields.find(f => f.key === 'model').type, 'carModel');
+  assert.deepEqual(carFields.map(f => f.key), ['brand', 'model', 'year', 'gear', 'mileage']);
+
+  // حفظ اختيار من القائمة والفلترة به (مثل إعلان شفروليه سبارك الحالي)
+  const seller = await makeUser('carseller', 'بائع سيارات');
+  const ad = (await req('/api/listings', { method: 'POST', token: seller, body: {
+    title: 'تويوتا لاندكروزر اختيار متسلسل', category: 'cars', city: 'الرياض', price: 180000, description: 'فل كامل',
+    specs: { brand: 'تويوتا', model: 'لاندكروزر', year: 2022, gear: 'أوتوماتيك', mileage: 60000 } } })).data.listing;
+  assert.deepEqual(ad.specs, { brand: 'تويوتا', model: 'لاندكروزر', year: 2022, gear: 'أوتوماتيك', mileage: 60000 });
+  const byBrandModel = await req('/api/listings?category=cars&spec_brand=' + encodeURIComponent('تويوتا') + '&spec_model=' + encodeURIComponent('لاندكروزر'));
+  assert.ok(byBrandModel.data.listings.some(l => l.id === ad.id));
+  const wrongModel = await req('/api/listings?category=cars&spec_brand=' + encodeURIComponent('تويوتا') + '&spec_model=' + encodeURIComponent('سبارك'));
+  assert.ok(!wrongModel.data.listings.some(l => l.id === ad.id));
+  const spark = await req('/api/listings?category=cars&spec_brand=' + encodeURIComponent('شفروليه') + '&spec_model=' + encodeURIComponent('سبارك'));
+  assert.ok(spark.data.listings.some(l => l.specs && l.specs.brand === 'شفروليه' && l.specs.model === 'سبارك'));
+
+  // شركة/موديل يدويان عبر «أخرى» يُحفظان كما هما ويُفلتر بهما
+  const custom = (await req('/api/listings', { method: 'POST', token: seller, body: {
+    title: 'سيارة شركة يدوية فريدة', category: 'cars', city: 'جدة', price: 30000, description: '',
+    specs: { brand: 'شركة يدوية', model: 'موديل يدوي', year: 2018 } } })).data.listing;
+  assert.equal(custom.specs.brand, 'شركة يدوية');
+  assert.equal(custom.specs.model, 'موديل يدوي');
+  const byCustom = await req('/api/listings?category=cars&spec_brand=' + encodeURIComponent('شركة يدوية'));
+  assert.ok(byCustom.data.listings.some(l => l.id === custom.id));
+
+  // الواجهة: اختيار متسلسل في النشر/التعديل والفلاتر، بلا جدولة، أصول v10
+  const js = await (await fetch(base + '/app.js?v=10')).text();
+  assert.match(js, /carBrandSelectHtml/);
+  assert.match(js, /carModelSelectHtml/);
+  assert.match(js, /carSpecChanged/);
+  assert.match(js, /filterCarChanged/);
+  assert.match(js, /أخرى \(اكتبها بنفسك\)/);
+  assert.match(js, /موديل آخر \(اكتبه بنفسك\)/);
+  assert.match(js, /اختر الشركة أولًا/);
+  assert.doesNotMatch(js, /id="publishAt"|وقت النشر المجدول/);
+  assert.doesNotMatch(js, /\?\.|\?\?|catch \{/);
+  const home = await (await fetch(base + '/')).text();
+  assert.match(home, /styles\.css\?v=10/);
+  assert.match(home, /app\.js\?v=10/);
+  assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v10/);
+  assert.equal((await req('/health')).data.version, 6);
 });
