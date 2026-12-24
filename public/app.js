@@ -92,7 +92,7 @@ function msg(text, ok = true) { return `<div class="msg ${ok ? 'ok' : 'err'}">${
 function thumb(l, cls) {
   return (l.images && l.images.length)
     ? `<img class="${cls}" src="${esc(l.images[0])}" alt="${esc(l.title)}">`
-    : `<div class="${cls === 'thumb' ? 'icon' : 'big-icon'}">${l.icon}</div>`;
+    : `<div class="${cls === 'thumb' ? 'icon cat-' + esc(l.category || 'other') : 'big-icon'}">${l.icon}</div>`;
 }
 async function refreshBadges() {
   if (!me) return;
@@ -151,7 +151,7 @@ window.toggleFav = async (id, btn) => {
 
 let activeCat = '';
 async function home() {
-  app.innerHTML = `<section class="hero"><div class="hero-kicker">🛡️ سوق سعودي بالضمان</div><h1>بيع واشترِ وفلوسك محفوظة لحد ما تستلم</h1><p>المبلغ يُحجز عند المنصة، ولا يصل للبائع إلا بعد تأكيدك الاستلام.</p></section><div class="filters">
+  app.innerHTML = `<section class="hero"><div class="hero-copy"><div class="hero-kicker">🛡️ سوق سعودي بالضمان</div><h1>بيع واشترِ… وفلوسك <em>محفوظة</em> لحد ما تستلم</h1><p>المبلغ يُحجز عند المنصة، ولا يصل للبائع إلا بعد تأكيدك الاستلام. حق الشاري والبائع والمنصة مضمون من أول خطوة.</p><div class="hero-points"><span>💰 مبلغ محجوز</span><span>📦 استلام وتأكيد</span><span>⚖️ نزاع محفوظ</span></div></div><div class="hero-visual" aria-hidden="true"><div class="hero-shield">🛡️</div><h2>صفقة آمنة في 3 خطوات</h2><div class="hero-step"><b>1</b> ادفع للمنصة</div><div class="hero-step"><b>2</b> استلم وتأكد</div><div class="hero-step"><b>3</b> يصل المبلغ للبائع</div></div></section><div class="filters">
     <input id="q" placeholder="${t('searchPh')}" aria-label="${t('search')}">
     <select id="city" aria-label="${t('allCities')}"><option value="">${t('allCities')}</option>${meta.cities.map(c => `<option>${c}</option>`).join('')}</select>
     <input id="min" type="number" placeholder="${t('priceFrom')}" aria-label="${t('priceFrom')}">
@@ -233,7 +233,7 @@ window.detail = async (id) => {
     <p style="line-height:1.9">${esc(l.description)}</p>
     ${specsHtml(l)}
     <div class="row"><button class="btn gray small" onclick="copyShare('${l.id}')">🔗 نسخ رابط الإعلان</button>
-    <a class="btn small" style="text-align:center;text-decoration:none;background:#25d366" target="_blank" rel="noopener"
+    <a class="btn small" style="text-align:center;text-decoration:none;background:linear-gradient(135deg,#312e81,#7c3aed)" target="_blank" rel="noopener"
       href="https://wa.me/?text=${encodeURIComponent(l.title + ' — ' + money(l.price) + ' في ' + l.city + ' | الشراء بالضمان في غالي: ' + shareUrl(l.id))}">💬 مشاركة واتساب</a></div>
     <div id="suggestionBox" class="steps" style="display:none"></div>
     <div class="steps"><b>🛡️ الشراء بالضمان — كيف يحميك ويحمي البائع؟</b><br>

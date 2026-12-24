@@ -565,16 +565,16 @@ function createApp(options = {}) {
     if (method === 'GET' && p === '/manifest.webmanifest') {
       res.writeHead(200, { 'Content-Type': 'application/manifest+json; charset=utf-8' });
       return res.end(JSON.stringify({ name: 'غالي — إعلانات مبوبة مع ضمان', short_name: 'غالي', lang: 'ar', dir: 'rtl',
-        start_url: '/', scope: '/', display: 'standalone', background_color: '#f3f1ea', theme_color: '#073f31',
+        start_url: '/', scope: '/', display: 'standalone', background_color: '#f5f2ff', theme_color: '#17113f',
         icons: [{ src: '/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }] }));
     }
     if (method === 'GET' && p === '/icon.svg') {
       res.writeHead(200, { 'Content-Type': 'image/svg+xml; charset=utf-8' });
-      return res.end('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="96" fill="#073f31"/><text x="256" y="330" font-size="240" text-anchor="middle">🛍️</text></svg>');
+      return res.end('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#17113f"/><stop offset=".58" stop-color="#6d28d9"/><stop offset="1" stop-color="#ff4d6d"/></linearGradient></defs><rect width="512" height="512" rx="112" fill="url(#g)"/><circle cx="414" cy="78" r="112" fill="#ff8a3d" opacity=".72"/><text x="256" y="348" font-family="Arial,sans-serif" font-size="270" font-weight="900" fill="#ffffff" text-anchor="middle">غ</text></svg>');
     }
     if (method === 'GET' && p === '/sw.js') {
       res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Service-Worker-Allowed': '/' });
-      return res.end("const C='ghali-v6';self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(['/','/app.js','/styles.css','/manifest.webmanifest','/icon.svg'])).then(()=>self.skipWaiting()))});"
+      return res.end("const C='ghali-v7';self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(['/','/app.js?v=7','/styles.css?v=7','/manifest.webmanifest','/icon.svg'])).then(()=>self.skipWaiting()))});"
         + "self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});"
         + "self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||e.request.url.includes('/api/'))return;e.respondWith(fetch(e.request).then(r=>{const cp=r.clone();caches.open(C).then(c=>c.put(e.request,cp));return r}).catch(()=>caches.match(e.request)))})");
     }
@@ -603,8 +603,8 @@ function createApp(options = {}) {
         + '<meta property="og:image" content="' + escHtml(img) + '">'
         + '<meta name="twitter:card" content="summary_large_image">'
         + '<link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon.svg">'
-        + '<link rel="stylesheet" href="/styles.css"></head><body>'
-        + '<header><div class="logo">🛍️ غالي</div><div class="tagline">بيع واشترِ بضمان</div></header>'
+        + '<link rel="stylesheet" href="/styles.css?v=7"></head><body>'
+        + '<header><div class="header-inner"><div class="brand-row"><div class="brand-mark">غ</div><div><div class="logo">غالي<span class="logo-dot">.</span></div><div class="tagline">بيع واشترِ بضمان</div></div></div></div></header>'
         + '<main><div class="panel"><div class="big-icon">' + escHtml(l.icon) + '</div>'
         + '<h2>' + escHtml(l.title) + '</h2><div class="price" style="font-size:26px">' + l.price + ' ر.س</div>'
         + '<div class="meta">📍 ' + escHtml(l.city) + ' • البائع: ' + escHtml(l.sellerName) + '</div>'
@@ -636,8 +636,8 @@ function createApp(options = {}) {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
       return res.end('<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">'
         + '<meta name="viewport" content="width=device-width, initial-scale=1"><title>' + escHtml(title) + ' — غالي</title>'
-        + '<link rel="stylesheet" href="/styles.css"></head><body>'
-        + '<header><div class="logo">🛍️ غالي</div><div class="tagline">بيع واشترِ بضمان</div></header>'
+        + '<link rel="stylesheet" href="/styles.css?v=7"></head><body>'
+        + '<header><div class="header-inner"><div class="brand-row"><div class="brand-mark">غ</div><div><div class="logo">غالي<span class="logo-dot">.</span></div><div class="tagline">بيع واشترِ بضمان</div></div></div></div></header>'
         + '<main><div class="panel"><h2>' + escHtml(title) + '</h2>'
         + '<div class="msg err">⚠️ مسودة للنسخة التجريبية — تحتاج مراجعة واعتمادًا قانونيًا قبل الإنتاج الحقيقي، والدفع حاليًا محاكاة بدون فلوس حقيقية.</div>'
         + paras.map(x => '<p style="line-height:2">' + escHtml(x) + '</p>').join('')
