@@ -1,9 +1,13 @@
 'use strict';
 const $ = (s) => document.querySelector(s);
 const app = $('#app');
-let meta = { categories: [], cities: [], commissionRate: 0.05, featuredPricePerDay: 20, shippingFee: 30, storePricePerMonth: 99, freeListingLimit: 5, storeListingLimit: 50, maxImages: 5, specFields: {}, preModeration: false };
-let token = localStorage.getItem('souqToken') || '';
-let me = JSON.parse(localStorage.getItem('souqMe') || 'null');
+let meta = { categories: [{id:'cars',name:'سيارات',icon:'🚗'},{id:'electronics',name:'جولات وإلكترونيات',icon:'📱'},{id:'realestate',name:'عقارات',icon:'🏠'},{id:'furniture',name:'أثاث',icon:'🛋️'},{id:'jobs',name:'وظائف',icon:'💼'},{id:'other',name:'أخرى',icon:'📦'}], cities: ['الرياض','جدة','مكة المكرمة','المدينة المنورة','الدمام','الخبر','الطائف','تبوك','أبها','حائل','القصيم','جازان'], commissionRate: 0.05, featuredPricePerDay: 20, shippingFee: 30, storePricePerMonth: 99, freeListingLimit: 5, storeListingLimit: 50, maxImages: 5, specFields: {}, preModeration: false };
+function storageGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+function storageSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+function storageRemove(k) { try { localStorage.removeItem(k); } catch (e) {} }
+let token = storageGet('souqToken') || '';
+let me = null;
+try { me = JSON.parse(storageGet('souqMe') || 'null'); } catch (e) { me = null; }
 let favIds = new Set();
 let pendingImages = [];
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -25,15 +29,15 @@ const collectSpecs = (cat, prefix = 'spec_') => { const out = {};
   for (const f of specFields(cat)) { const el = document.getElementById(prefix + f.key); if (el && el.value !== '') out[f.key] = f.type === 'number' ? Number(el.value) : el.value; }
   return out; };
 const shareUrl = (id) => location.origin + '/ad/' + id;
-window.copyShare = async (id) => { try { await navigator.clipboard.writeText(shareUrl(id)); alert('🔗 تم نسخ رابط الإعلان'); }
-  catch { prompt('انسخ رابط الإعلان:', shareUrl(id)); } };
+window.copyShare = async (id) => { try { if (!navigator.clipboard) throw new Error('no clipboard'); await navigator.clipboard.writeText(shareUrl(id)); alert('🔗 تم نسخ رابط الإعلان'); }
+  catch (e) { prompt('انسخ رابط الإعلان:', shareUrl(id)); } };
 const suggestionHtml = (d) => d && d.count
   ? `💡 <b>اقتراح سعر ذكي:</b> إعلانات مشابهة (${d.count}) متوسطها <b>${money(d.average)}</b> ووسيطها ${money(d.median)}، والنطاق المقترح <b>${money(d.suggestedLow)} – ${money(d.suggestedHigh)}</b>.<br><span class="meta">${esc(d.basis)}. ${esc(d.disclaimer)}</span>`
   : `💡 لا توجد إعلانات مشابهة كافية لاقتراح سعر بعد. <span class="meta">${esc((d && d.disclaimer) || '')}</span>`;
 
 // ---- v5: عربي/إنجليزي للواجهة الرئيسية + وضع ليلي (يُحفظ الاختيار) ----
-let lang = localStorage.getItem('souqLang') || 'ar';
-let theme = localStorage.getItem('souqTheme') || 'light';
+let lang = storageGet('souqLang') || 'ar';
+let theme = storageGet('souqTheme') || 'light';
 let currentView = 'home';
 const I18N = {
   ar: { skip: 'تخطَّ إلى المحتوى', brand: 'غالي', tagline: 'بيع واشترِ بضمان — فلوسك محجوزة لحد ما تستلم',
@@ -68,8 +72,8 @@ function applyLangTheme() {
   const tt = document.getElementById('themeToggle');
   if (tt) { tt.textContent = theme === 'dark' ? '☀️' : '🌙'; tt.setAttribute('aria-pressed', theme === 'dark' ? 'true' : 'false'); }
 }
-window.toggleLang = () => { lang = lang === 'en' ? 'ar' : 'en'; localStorage.setItem('souqLang', lang); applyLangTheme(); renderAuth(); refreshBadges(); show(currentView); };
-window.toggleTheme = () => { theme = theme === 'dark' ? 'light' : 'dark'; localStorage.setItem('souqTheme', theme); applyLangTheme(); };
+window.toggleLang = () => { lang = lang === 'en' ? 'ar' : 'en'; storageSet('souqLang', lang); applyLangTheme(); renderAuth(); refreshBadges(); show(currentView); };
+window.toggleTheme = () => { theme = theme === 'dark' ? 'light' : 'dark'; storageSet('souqTheme', theme); applyLangTheme(); };
 const downloadFile = async (path, filename, headers = {}) => {
   const r = await fetch(path, { headers: { ...(token ? { Authorization: 'Bearer ' + token } : {}), ...headers } });
   if (!r.ok) { const d = await r.json().catch(() => ({})); throw new Error(d.error || 'فشل التنزيل'); }
@@ -96,10 +100,10 @@ async function refreshBadges() {
     const d = await api('/api/me');
     const set = (view, n) => { const b = document.querySelector(`#tabs button[data-view="${view}"]`); if (b) b.innerHTML = b.dataset.label + (n ? ` <span class="pill">${n}</span>` : ''); };
     set('chats', d.unreadMessages); set('notifications', d.unreadNotifications);
-  } catch { /* جلسة منتهية */ }
+  } catch (e) { /* جلسة منتهية */ }
 }
 function needLogin() {
-  app.innerHTML = `<div class="panel"><h2>🔐 سجل الدخول أولًا</h2>
+  app.innerHTML = `<div class="panel auth-panel"><div class="panel-kicker">أهلًا بك في غالي</div><h2>🔐 سجل الدخول أولًا</h2>
   <label>اسم المستخدم</label><input id="u" autocomplete="username">
   <label>كلمة المرور</label><input id="p" type="password" autocomplete="current-password">
   <div id="m"></div><button class="btn" onclick="login()">دخول</button>
@@ -111,14 +115,14 @@ function needLogin() {
 }
 window.login = async () => {
   try { const d = await api('/api/login', { method: 'POST', body: JSON.stringify({ username: $('#u').value, password: $('#p').value }) });
-    token = d.token; me = d.user; localStorage.setItem('souqToken', token); localStorage.setItem('souqMe', JSON.stringify(me));
+    token = d.token; me = d.user; storageSet('souqToken', token); storageSet('souqMe', JSON.stringify(me));
     renderAuth(); refreshBadges(); show('home'); } catch (e) { $('#m').innerHTML = msg(e.message, false); }
 };
 window.register = async () => {
   try { await api('/api/register', { method: 'POST', body: JSON.stringify({ name: $('#rn').value, username: $('#ru').value, password: $('#rp').value }) });
     $('#m').innerHTML = msg('تم إنشاء الحساب ✅ سجل الدخول الآن من الأعلى'); } catch (e) { $('#m').innerHTML = msg(e.message, false); }
 };
-window.logout = () => { token = ''; me = null; localStorage.removeItem('souqToken'); localStorage.removeItem('souqMe'); renderAuth(); show('home'); };
+window.logout = () => { token = ''; me = null; storageRemove('souqToken'); storageRemove('souqMe'); renderAuth(); show('home'); };
 function renderAuth() {
   $('#authBar').innerHTML = me ? `${t('hello')}${esc(me.name)} <button onclick="logout()">${t('logout')}</button>`
     : `<button onclick="needLogin()">${t('login')}</button>`;
@@ -130,13 +134,13 @@ function card(l, extra = '') {
     <button class="fav" aria-label="المفضلة: ${esc(l.title)}" onclick="event.stopPropagation();toggleFav('${l.id}',this)">${favIds.has(l.id) ? '❤️' : '🤍'}</button>
     ${l.featured ? '<span class="featured-badge">⭐ مميز</span>' : ''}
     ${l.type === 'auction' ? '<span class="auction-badge">🔨 مزاد</span>' : ''}
-    ${thumb(l, 'thumb')}<h3>${esc(l.title)}</h3>
+    ${thumb(l, 'thumb')}<div class="card-body"><span class="escrow-badge">🛡️ شراء بالضمان</span><h3>${esc(l.title)}</h3>
     <div class="price">${l.type === 'auction' ? (l.currentBid ? 'أعلى مزايدة: ' + money(l.currentBid) : 'يبدأ من ' + money(l.startPrice)) : money(l.price)}</div>
     ${l.type === 'auction' ? `<div class="meta">⏰ ينتهي خلال ${timeLeft(l.endsAt)} • ${l.bidCount || 0} مزايدة</div>` : ''}
     <div class="meta">📍 ${esc(l.city)} • ${esc(catName(l.category))} • 👁️ ${l.views || 0}</div>
     ${specFields(l.category).some(f => l.specs && l.specs[f.key] != null) ? `<div class="meta">${specFields(l.category).filter(f => l.specs && l.specs[f.key] != null).slice(0, 3).map(f => esc(f.label) + ': ' + esc(l.specs[f.key])).join(' • ')}</div>` : ''}
     <div class="meta">👤 ${esc(l.sellerName)} ${badges(l)} ${l.sellerOnVacation ? '<span class="vacation-badge">🏖️ البائع في إجازة</span>' : ''} • ${stars(l.ratingAvg, l.ratingCount)} ${l.status !== 'active' ? '• ' + ({ sold: 'تم البيع', hidden: 'مخفي', ended: 'انتهى', paused: '⏸️ موقوف', pending_review: '⏳ بانتظار المراجعة', scheduled: '📅 مجدول للنشر', deleted: 'محذوف' }[l.status] || 'محجوز') : ''}</div>
-    ${extra}</div>`;
+    ${extra}</div></div>`;
 }
 window.toggleFav = async (id, btn) => {
   if (!me) return needLogin();
@@ -147,7 +151,7 @@ window.toggleFav = async (id, btn) => {
 
 let activeCat = '';
 async function home() {
-  app.innerHTML = `<div class="filters">
+  app.innerHTML = `<section class="hero"><div class="hero-kicker">🛡️ سوق سعودي بالضمان</div><h1>بيع واشترِ وفلوسك محفوظة لحد ما تستلم</h1><p>المبلغ يُحجز عند المنصة، ولا يصل للبائع إلا بعد تأكيدك الاستلام.</p></section><div class="filters">
     <input id="q" placeholder="${t('searchPh')}" aria-label="${t('search')}">
     <select id="city" aria-label="${t('allCities')}"><option value="">${t('allCities')}</option>${meta.cities.map(c => `<option>${c}</option>`).join('')}</select>
     <input id="min" type="number" placeholder="${t('priceFrom')}" aria-label="${t('priceFrom')}">
@@ -158,7 +162,7 @@ async function home() {
     <div id="advFilters" style="grid-column:1/-1">${advFiltersHtml()}</div></div>
     <div class="cats" role="group" aria-label="الأقسام"><button class="${!activeCat ? 'active' : ''}" onclick="setCat('')">${t('all')}</button>
     ${meta.categories.map(c => `<button class="${activeCat === c.id ? 'active' : ''}" onclick="setCat('${c.id}')">${c.icon} ${c.name}</button>`).join('')}</div>
-    <div id="results"><div class="empty">${t('loading')}</div></div>`;
+    <div class="section-head"><h2>أحدث الإعلانات</h2><span>كل عملية شراء محمية بالضمان</span></div><div id="results"><div class="empty loading-box">⏳ ${t('loading')}</div></div>`;
   search();
 }
 function advFiltersHtml() {
@@ -172,6 +176,7 @@ function advFiltersHtml() {
 }
 window.setCat = (c) => { activeCat = c; home(); };
 window.search = async () => {
+  if (!$('#q') || !$('#results')) return;
   const params = new URLSearchParams();
   if ($('#q').value) params.set('q', $('#q').value);
   if ($('#city').value) params.set('city', $('#city').value);
@@ -186,10 +191,15 @@ window.search = async () => {
       if (hi && hi.value) params.set('spec_' + f.key + '_max', hi.value);
     } else { const el = document.getElementById('f_' + f.key); if (el && el.value) params.set('spec_' + f.key, el.value); }
   }
-  const d = await api('/api/listings?' + params);
-  $('#results').innerHTML = d.listings.length
-    ? `<div class="grid">${d.listings.map(l => card(l)).join('')}</div>`
-    : `<div class="empty">${t('noResults')}</div>`;
+  try {
+    const d = await api('/api/listings?' + params);
+    if (!$('#results')) return;
+    $('#results').innerHTML = d.listings.length
+      ? `<div class="grid">${d.listings.map(l => card(l)).join('')}</div>`
+      : `<div class="empty">${t('noResults')}</div>`;
+  } catch (e) {
+    if ($('#results')) $('#results').innerHTML = '<div class="empty error-box">تعذّر تحميل الإعلانات. تأكد من اتصالك ثم <button class="btn small" onclick="search()">إعادة المحاولة</button></div>';
+  }
 };
 
 window.saveSearch = async () => {
@@ -262,7 +272,7 @@ window.loadSuggestion = async (category, city, brand, excludeId, boxId) => {
   const box = document.getElementById(boxId); if (!box) return;
   try { const d = await api('/api/price-suggestion?category=' + encodeURIComponent(category) + '&city=' + encodeURIComponent(city || '') + '&brand=' + encodeURIComponent(brand || '') + '&excludeId=' + encodeURIComponent(excludeId || ''));
     box.style.display = 'block'; box.innerHTML = suggestionHtml(d);
-  } catch { box.style.display = 'none'; }
+  } catch (e) { box.style.display = 'none'; }
 };
 window.buy = async (id) => {
   if (!me) return needLogin();
@@ -437,7 +447,7 @@ async function notifications() {
 function post() {
   if (!me) return needLogin();
   pendingImages = [];
-  app.innerHTML = `<div class="panel"><h2>➕ انشر إعلانك مجانًا</h2>
+  app.innerHTML = `<div class="panel post-panel"><div class="panel-kicker">بيع بثقة، والمشتري يدفع بالضمان</div><h2>➕ انشر إعلانك مجانًا</h2>
     <label>العنوان</label><input id="t" placeholder="مثال: آيفون 14 نظيف">
     <label>القسم</label><select id="c" onchange="postCatChanged()">${meta.categories.map(c => `<option value="${c.id}">${c.icon} ${c.name}</option>`).join('')}</select>
     <label>المدينة</label><select id="city" onchange="postSuggestion()">${meta.cities.map(c => `<option>${c}</option>`).join('')}</select>
@@ -927,21 +937,41 @@ window.restoreBackup = async () => {
 const views = { home, post, favorites: () => listView('/api/favorites', 'لا مفضلة بعد ❤️ اضغط القلب على أي إعلان'),
   my: () => listView('/api/my/listings', 'لا إعلانات لك بعد — انشر أول إعلان', true),
   chats, offers, notifications, orders, wallet, dashboard, store, saved, admin };
+let userNavigated = false;
 window.show = (view) => {
+  userNavigated = true;
   currentView = view;
   document.querySelectorAll('#tabs button').forEach(b => { b.classList.toggle('active', b.dataset.view === view);
     if (b.dataset.view === view) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
-  views[view]().catch(e => { app.innerHTML = msg(e.message, false); });
+  Promise.resolve().then(function () { return views[view](); }).catch(function (e) { app.innerHTML = '<div class="panel error-box"><h2>حدث خطأ</h2><p>' + esc(e && e.message ? e.message : 'تعذّر فتح هذه الصفحة') + '</p><button class="btn" onclick="show(\'home\')">العودة للرئيسية</button></div>'; });
 };
 document.querySelectorAll('#tabs button').forEach(b => { b.onclick = () => show(b.dataset.view); });
 applyLangTheme();
+renderAuth();
 
-(async () => {
-  meta = await api('/api/meta');
-  if (me) { try { const d = await api('/api/favorites'); favIds = new Set(d.listings.map(l => l.id)); } catch { /* جلسة منتهية */ } }
+let metaLoaded = false;
+window.initApp = async function () {
+  if (!userNavigated) app.innerHTML = '<div class="empty loading-box"><div class="spinner"></div>جاري تحميل غالي...</div>';
+  try {
+    meta = await api('/api/meta');
+    metaLoaded = true;
+  } catch (e) {
+    renderAuth();
+    if (!userNavigated) {
+      app.innerHTML = '<div class="panel error-box"><div class="error-icon">📡</div><h2>تعذّر الاتصال بالخادم</h2><p>تأكد من اتصال الإنترنت ثم حاول مرة أخرى. يمكنك أيضًا فتح تبويب «انشر إعلان» وسيعمل بعد تسجيل الدخول.</p><button class="btn" onclick="initApp()">إعادة المحاولة</button></div>';
+    }
+    return;
+  }
+  if (me) { try { const d = await api('/api/favorites'); favIds = new Set(d.listings.map(l => l.id)); } catch (e) { /* جلسة منتهية */ } }
   renderAuth(); refreshBadges();
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+  try {
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(function () {});
+  } catch (e) {}
+  if (userNavigated) { show(currentView); return; }
+  userNavigated = false;
   const adId = new URLSearchParams(location.search).get('ad');
-  if (adId) { show('home'); detail(adId).catch(() => show('home')); }
+  if (adId) { show('home'); Promise.resolve().then(function () { return detail(adId); }).catch(function () { show('home'); }); }
   else show('home');
-})();
+  userNavigated = false;
+};
+initApp();

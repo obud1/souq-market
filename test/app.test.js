@@ -675,7 +675,7 @@ test('v4: صفحة مشاركة وPWA وبيانات وصفية', async () => {
   assert.equal((await fetch(base + '/icon.svg')).status, 200);
   const sw = await fetch(base + '/sw.js');
   assert.equal(sw.status, 200);
-  assert.match(await sw.text(), /ghali-v5/);
+  assert.match(await sw.text(), /ghali-v6/);
   const home = await (await fetch(base + '/')).text();
   assert.match(home, /manifest\.webmanifest/);
 });

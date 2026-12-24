@@ -5,28 +5,42 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>غالي — إعلانات مبوبة مع ضمان</title>
 <meta name="description" content="غالي — إعلانات مبوبة عربية مع شراء بالضمان وعمولة مضمونة">
-<meta name="theme-color" content="#0b7a55">
+<meta name="theme-color" content="#073f31">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/icon.svg">
-<link rel="stylesheet" href="/styles.css">
+<link rel="stylesheet" href="/styles.css?v=6">
 <script>try{var t=localStorage.getItem('souqTheme'),l=localStorage.getItem('souqLang');if(t)document.documentElement.dataset.theme=t;if(l){document.documentElement.lang=l;document.documentElement.dir=l==='en'?'ltr':'rtl';}}catch(e){}</script>
 </head>
 <body>
 <a class="skip-link" href="#app" data-i18n="skip">تخطَّ إلى المحتوى</a>
 <header>
-  <div class="logo">🛍️ <span data-i18n="brand">غالي</span></div>
-  <div class="tagline" data-i18n="tagline">بيع واشترِ بضمان — فلوسك محجوزة لحد ما تستلم</div>
-  <div class="header-controls">
-    <button type="button" id="langToggle" aria-label="Switch language / تبديل اللغة" onclick="toggleLang()">🌐 English</button>
-    <button type="button" id="themeToggle" aria-label="الوضع الليلي / Dark mode" aria-pressed="false" onclick="toggleTheme()">🌙</button>
+  <div class="header-inner">
+    <div class="brand-row">
+      <div class="brand-mark" aria-hidden="true">غ</div>
+      <div class="brand-text">
+        <div class="logo"><span data-i18n="brand">غالي</span><span class="logo-dot">.</span></div>
+        <div class="tagline" data-i18n="tagline">بيع واشترِ بضمان — فلوسك محجوزة لحد ما تستلم</div>
+      </div>
+    </div>
+    <div class="header-actions">
+      <div class="header-controls">
+        <button type="button" id="langToggle" aria-label="Switch language / تبديل اللغة" onclick="toggleLang()">🌐 English</button>
+        <button type="button" id="themeToggle" aria-label="الوضع الليلي / Dark mode" aria-pressed="false" onclick="toggleTheme()">🌙</button>
+      </div>
+      <div id="authBar"><span class="auth-loading">جاري التحميل...</span></div>
+    </div>
   </div>
-  <div id="authBar"></div>
+  <div class="trust-strip" aria-label="مزايا الضمان">
+    <span>🛡️ مبلغك محجوز عند المنصة</span>
+    <span>🤝 لا تحويل للبائع قبل الاستلام</span>
+    <span>⚖️ نزاعك محفوظ حتى الحسم</span>
+  </div>
 </header>
 <div class="demo-banner" role="note" data-i18n="demo">⚠️ نسخة تجريبية: الدفع محاكاة بدون فلوس حقيقية. التشغيل الحقيقي يحتاج شركة دفع/ضمان مرخصة في السعودية.</div>
 <nav id="tabs" aria-label="أقسام التطبيق">
   <button data-view="home" class="active">🏠 الرئيسية</button>
-  <button data-view="post">➕ انشر إعلان</button>
+  <button data-view="post" class="post-tab">➕ انشر إعلان</button>
   <button data-view="favorites">❤️ المفضلة</button>
   <button data-view="my">📋 إعلاناتي</button>
   <button data-view="chats">✉️ محادثاتي</button>
@@ -39,8 +53,12 @@
   <button data-view="notifications">🔔 إشعاراتي</button>
   <button data-view="admin">👑 الأدمن</button>
 </nav>
-<main id="app" tabindex="-1" aria-live="polite"></main>
+<main id="app" tabindex="-1" aria-live="polite">
+  <div class="empty loading-box"><div class="spinner"></div>جاري تحميل غالي...</div>
+  <noscript><div class="panel error-box"><h2>فعّل الجافاسكربت</h2><p>يحتاج تطبيق غالي إلى تفعيل JavaScript في متصفحك لعرض الإعلانات.</p></div></noscript>
+</main>
 <footer>
+  <div class="footer-brand">غالي<span class="logo-dot">.</span></div>
   <span data-i18n="footer">غالي © — عمولة المنصة تُخصم من المبلغ المحجوز قبل تحويل الباقي للبائع، فحق المنصة وحق الطرفين مضمون.</span>
   <nav class="legal-links" aria-label="صفحات قانونية">
     <a href="/terms">شروط الاستخدام</a> •
@@ -49,6 +67,6 @@
     <a href="/faq">الأسئلة الشائعة</a>
   </nav>
 </footer>
-<script src="/app.js"></script>
+<script src="/app.js?v=6"></script>
 </body>
 </html>

@@ -565,16 +565,16 @@ function createApp(options = {}) {
     if (method === 'GET' && p === '/manifest.webmanifest') {
       res.writeHead(200, { 'Content-Type': 'application/manifest+json; charset=utf-8' });
       return res.end(JSON.stringify({ name: 'غالي — إعلانات مبوبة مع ضمان', short_name: 'غالي', lang: 'ar', dir: 'rtl',
-        start_url: '/', scope: '/', display: 'standalone', background_color: '#f4f6f8', theme_color: '#0b7a55',
+        start_url: '/', scope: '/', display: 'standalone', background_color: '#f3f1ea', theme_color: '#073f31',
         icons: [{ src: '/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }] }));
     }
     if (method === 'GET' && p === '/icon.svg') {
       res.writeHead(200, { 'Content-Type': 'image/svg+xml; charset=utf-8' });
-      return res.end('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="96" fill="#0b7a55"/><text x="256" y="330" font-size="240" text-anchor="middle">🛍️</text></svg>');
+      return res.end('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="96" fill="#073f31"/><text x="256" y="330" font-size="240" text-anchor="middle">🛍️</text></svg>');
     }
     if (method === 'GET' && p === '/sw.js') {
       res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Service-Worker-Allowed': '/' });
-      return res.end("const C='ghali-v5';self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(['/','/app.js','/styles.css','/manifest.webmanifest','/icon.svg'])).then(()=>self.skipWaiting()))});"
+      return res.end("const C='ghali-v6';self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(['/','/app.js','/styles.css','/manifest.webmanifest','/icon.svg'])).then(()=>self.skipWaiting()))});"
         + "self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});"
         + "self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||e.request.url.includes('/api/'))return;e.respondWith(fetch(e.request).then(r=>{const cp=r.clone();caches.open(C).then(c=>c.put(e.request,cp));return r}).catch(()=>caches.match(e.request)))})");
     }
