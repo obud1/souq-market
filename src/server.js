@@ -564,7 +564,7 @@ function createApp(options = {}) {
     }
     if (method === 'GET' && p === '/manifest.webmanifest') {
       res.writeHead(200, { 'Content-Type': 'application/manifest+json; charset=utf-8' });
-      return res.end(JSON.stringify({ name: 'سوق — إعلانات مبوبة مع ضمان', short_name: 'سوق', lang: 'ar', dir: 'rtl',
+      return res.end(JSON.stringify({ name: 'غالي — إعلانات مبوبة مع ضمان', short_name: 'غالي', lang: 'ar', dir: 'rtl',
         start_url: '/', scope: '/', display: 'standalone', background_color: '#f4f6f8', theme_color: '#0b7a55',
         icons: [{ src: '/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }] }));
     }
@@ -574,7 +574,7 @@ function createApp(options = {}) {
     }
     if (method === 'GET' && p === '/sw.js') {
       res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Service-Worker-Allowed': '/' });
-      return res.end("const C='souq-v5';self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(['/','/app.js','/styles.css','/manifest.webmanifest','/icon.svg'])).then(()=>self.skipWaiting()))});"
+      return res.end("const C='ghali-v5';self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(['/','/app.js','/styles.css','/manifest.webmanifest','/icon.svg'])).then(()=>self.skipWaiting()))});"
         + "self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});"
         + "self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||e.request.url.includes('/api/'))return;e.respondWith(fetch(e.request).then(r=>{const cp=r.clone();caches.open(C).then(c=>c.put(e.request,cp));return r}).catch(()=>caches.match(e.request)))})");
     }
@@ -587,16 +587,16 @@ function createApp(options = {}) {
       const origin = 'http://' + (req.headers.host || 'localhost');
       const shareUrl = origin + '/ad/' + l.id;
       const img = l.images && l.images.length ? origin + l.images[0] : origin + '/icon.svg';
-      const desc = (l.description || '') + ' — ' + l.price + ' ر.س في ' + l.city + '، والشراء بالضمان في سوق.';
+      const desc = (l.description || '') + ' — ' + l.price + ' ر.س في ' + l.city + '، والشراء بالضمان في غالي.';
       const specRows = (SPEC_FIELDS[l.category] || []).filter(f => l.specs && l.specs[f.key] != null)
         .map(f => '<tr><th>' + escHtml(f.label) + '</th><td>' + escHtml(l.specs[f.key]) + '</td></tr>').join('');
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
       return res.end('<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">'
         + '<meta name="viewport" content="width=device-width, initial-scale=1">'
-        + '<title>' + escHtml(l.title) + ' — سوق</title>'
+        + '<title>' + escHtml(l.title) + ' — غالي</title>'
         + '<meta name="description" content="' + escHtml(desc) + '">'
         + '<link rel="canonical" href="' + escHtml(shareUrl) + '">'
-        + '<meta property="og:type" content="product"><meta property="og:site_name" content="سوق">'
+        + '<meta property="og:type" content="product"><meta property="og:site_name" content="غالي">'
         + '<meta property="og:title" content="' + escHtml(l.title) + '">'
         + '<meta property="og:description" content="' + escHtml(desc) + '">'
         + '<meta property="og:url" content="' + escHtml(shareUrl) + '">'
@@ -604,13 +604,13 @@ function createApp(options = {}) {
         + '<meta name="twitter:card" content="summary_large_image">'
         + '<link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon.svg">'
         + '<link rel="stylesheet" href="/styles.css"></head><body>'
-        + '<header><div class="logo">🛍️ سوق</div><div class="tagline">بيع واشترِ بضمان</div></header>'
+        + '<header><div class="logo">🛍️ غالي</div><div class="tagline">بيع واشترِ بضمان</div></header>'
         + '<main><div class="panel"><div class="big-icon">' + escHtml(l.icon) + '</div>'
         + '<h2>' + escHtml(l.title) + '</h2><div class="price" style="font-size:26px">' + l.price + ' ر.س</div>'
         + '<div class="meta">📍 ' + escHtml(l.city) + ' • البائع: ' + escHtml(l.sellerName) + '</div>'
         + (specRows ? '<table>' + specRows + '</table>' : '')
         + '<p style="line-height:1.9">' + escHtml(l.description) + '</p>'
-        + '<a class="btn" style="display:block;text-align:center;text-decoration:none" href="/?ad=' + escHtml(l.id) + '">افتح الإعلان في سوق واشترِ بالضمان</a>'
+        + '<a class="btn" style="display:block;text-align:center;text-decoration:none" href="/?ad=' + escHtml(l.id) + '">افتح الإعلان في غالي واشترِ بالضمان</a>'
         + '<div class="meta">⚠️ نسخة تجريبية: الدفع محاكاة بدون فلوس حقيقية.</div>'
         + '</div></main></body></html>');
     }
@@ -625,7 +625,7 @@ function createApp(options = {}) {
       } catch { return send(res, 404, { error: 'الصورة غير موجودة' }); }
     }
     const legalPages = {
-      '/terms': ['شروط الاستخدام', ['باستخدامك «سوق» توافق على أن المنصة وسيط إعلانات وضمان بين الشاري والبائع، وأن البائع مسؤول عن صدق إعلانه وسلامة سلعته.', 'يُمنع نشر سلع ممنوعة أو مسروقة أو مضللة، ويحق للإدارة إخفاء أي إعلان مخالف وإيقاف الحسابات المسيئة.', 'عمولة المنصة تُخصم من المبلغ المحجوز قبل تحويل صافي البائع، ورسوم التمييز والمتجر والشحن تظهر قبل تأكيد أي عملية.']],
+      '/terms': ['شروط الاستخدام', ['باستخدامك «غالي» توافق على أن المنصة وسيط إعلانات وضمان بين الشاري والبائع، وأن البائع مسؤول عن صدق إعلانه وسلامة سلعته.', 'يُمنع نشر سلع ممنوعة أو مسروقة أو مضللة، ويحق للإدارة إخفاء أي إعلان مخالف وإيقاف الحسابات المسيئة.', 'عمولة المنصة تُخصم من المبلغ المحجوز قبل تحويل صافي البائع، ورسوم التمييز والمتجر والشحن تظهر قبل تأكيد أي عملية.']],
       '/escrow-policy': ['سياسة الضمان والاسترداد والنزاعات', ['يُحجز مبلغ الشاري عند المنصة ولا يُحوَّل للبائع إلا بعد تأكيد الاستلام أو انتهاء مهلة التأكيد (3 أيام بعد الشحن) دون نزاع.', 'قبل الشحن يستطيع الشاري الإلغاء واسترداد كامل المبلغ. بعد الشحن يكون الطريق هو فتح نزاع مع رفع الأدلة والتعليقات.', 'في النزاع يبقى المبلغ محجوزًا حتى تحسمه الإدارة: إفراج للبائع بعد خصم العمولة، أو استرداد كامل للشاري. قرار الإدارة مبني على الأدلة المقدمة من الطرفين.', 'الكوبونات تخصم من رسوم الشحن/التمييز فقط ولا تمس سعر البائع، والكوبون المستهلك في صفقة مستردة يبقى مستهلكًا.']],
       '/privacy': ['سياسة الخصوصية', ['نجمع الحد الأدنى لتشغيل الخدمة: بيانات الحساب والإعلانات والمحادثات والصفقات وسجل المعاملات.', 'لا نبيع بيانات المستخدمين، ولا تظهر بيانات التواصل الخاصة للطرف الآخر؛ التواصل داخل التطبيق.', 'أدلة النزاع والصور تُستخدم لمراجعة الإدارة وحسم النزاعات فقط، ويجب تحديد مدة احتفاظ بها قبل الإنتاج.']],
       '/faq': ['الأسئلة الشائعة', ['كيف يحميني الضمان؟ فلوسك محجوزة عند المنصة ولا تصل للبائع حتى تؤكد الاستلام أو تنتهي المهلة دون نزاع.', 'كيف تضمن المنصة عمولتها؟ لأن المبلغ عندها أصلًا، فتخصم عمولتها قبل تحويل صافي البائع.', 'ماذا لو لم تصلني السلعة؟ افتح نزاعًا من صفحة صفقاتي وارفع الأدلة، ويبقى المبلغ محجوزًا حتى الحسم.', 'هل الدفع حقيقي الآن؟ لا، هذه نسخة تجريبية بالمحاكاة حتى التعاقد مع شركة دفع/ضمان مرخصة.']],
@@ -635,9 +635,9 @@ function createApp(options = {}) {
       const escHtml = (t) => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
       return res.end('<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">'
-        + '<meta name="viewport" content="width=device-width, initial-scale=1"><title>' + escHtml(title) + ' — سوق</title>'
+        + '<meta name="viewport" content="width=device-width, initial-scale=1"><title>' + escHtml(title) + ' — غالي</title>'
         + '<link rel="stylesheet" href="/styles.css"></head><body>'
-        + '<header><div class="logo">🛍️ سوق</div><div class="tagline">بيع واشترِ بضمان</div></header>'
+        + '<header><div class="logo">🛍️ غالي</div><div class="tagline">بيع واشترِ بضمان</div></header>'
         + '<main><div class="panel"><h2>' + escHtml(title) + '</h2>'
         + '<div class="msg err">⚠️ مسودة للنسخة التجريبية — تحتاج مراجعة واعتمادًا قانونيًا قبل الإنتاج الحقيقي، والدفع حاليًا محاكاة بدون فلوس حقيقية.</div>'
         + paras.map(x => '<p style="line-height:2">' + escHtml(x) + '</p>').join('')
@@ -645,7 +645,7 @@ function createApp(options = {}) {
         + '<a href="/terms">الشروط</a> • <a href="/escrow-policy">سياسة الضمان والاسترداد</a> • <a href="/privacy">الخصوصية</a> • <a href="/faq">الأسئلة الشائعة</a> • <a href="/">الرئيسية</a></nav>'
         + '</div></main></body></html>');
     }
-    if (p === '/health') return send(res, 200, { ok: true, app: 'souq-market', version: 5 });
+    if (p === '/health') return send(res, 200, { ok: true, app: 'ghali-market', version: 5 });
     if (p === '/api/meta') return send(res, 200, { categories: CATEGORIES, cities: CITIES, commissionRate, featuredPricePerDay, shippingFee, storePricePerMonth, freeListingLimit, storeListingLimit, maxImages: MAX_IMAGES, specFields: SPEC_FIELDS, preModeration: !!store.settings.preModeration, version: 5, demo: true });
 
     // ---- الحسابات ----
@@ -853,11 +853,11 @@ function createApp(options = {}) {
       const u = authUser(req); if (!u) return send(res, 401, { error: 'سجل الدخول أولًا' });
       let csv, filename;
       if (p.includes('listings')) {
-        filename = 'souq-my-listings.csv';
+        filename = 'ghali-my-listings.csv';
         csv = toCsv(['id', 'title', 'category', 'city', 'price', 'status', 'type', 'views', 'createdAt'],
           store.listings.filter(l => l.sellerId === u.id).map(l => [l.id, l.title, l.category, l.city, l.price, l.status, l.type || 'fixed', l.views || 0, new Date(l.createdAt).toISOString()]));
       } else {
-        filename = 'souq-my-orders.csv';
+        filename = 'ghali-my-orders.csv';
         csv = toCsv(['id', 'listingTitle', 'role', 'amount', 'shippingFee', 'couponDiscount', 'totalHeld', 'commission', 'sellerPayout', 'status', 'createdAt'],
           store.orders.filter(o => o.buyerId === u.id || o.sellerId === u.id)
             .map(o => [o.id, o.listingTitle, o.buyerId === u.id ? 'buyer' : 'seller', o.amount, o.shippingFee || 0, o.couponDiscount || 0, o.totalHeld, o.commission, o.sellerPayout, o.status, new Date(o.createdAt).toISOString()]));
@@ -1633,8 +1633,8 @@ function createApp(options = {}) {
         audit('backup', 'نزّل الأدمن نسخة احتياطية من البيانات');
         persist();
         res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8',
-          'Content-Disposition': 'attachment; filename="souq-backup-' + new Date(nowFn()).toISOString().slice(0, 10) + '.json"' });
-        return res.end(JSON.stringify({ app: 'souq-market', version: 5, exportedAt: nowFn(), store }, null, 2));
+          'Content-Disposition': 'attachment; filename="ghali-backup-' + new Date(nowFn()).toISOString().slice(0, 10) + '.json"' });
+        return res.end(JSON.stringify({ app: 'ghali-market', version: 5, exportedAt: nowFn(), store }, null, 2));
       }
       if (p === '/api/admin/restore' && method === 'POST') {
         const b = await readBody(req);
@@ -1771,6 +1771,6 @@ function createApp(options = {}) {
 if (require.main === module) {
   const port = Number(process.env.PORT) || 3000;
   const { server } = createApp();
-  server.listen(port, () => console.log('سوق يعمل على http://localhost:' + port));
+  server.listen(port, () => console.log('غالي يعمل على http://localhost:' + port));
 }
 module.exports = { createApp, CATEGORIES, CITIES, SPEC_FIELDS };

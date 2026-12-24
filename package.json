@@ -1,9 +1,9 @@
 {
-  "description": "سوق — تطبيق إعلانات مبوبة عربي مع نظام ضمان وعمولة (نسخة تجريبية)",
+  "description": "غالي — تطبيق إعلانات مبوبة عربي مع نظام ضمان وعمولة (نسخة تجريبية)",
   "engines": {
     "node": ">=18"
   },
-  "name": "souq-market",
+  "name": "ghali-market",
   "private": true,
   "scripts": {
     "start": "node src/server.js",

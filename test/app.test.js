@@ -36,7 +36,7 @@ async function makeUser(username, name) {
 test('الصفحة الرئيسية والصحة والأقسام', async () => {
   const home = await fetch(base + '/');
   assert.equal(home.status, 200);
-  assert.match(await home.text(), /سوق/);
+  assert.match(await home.text(), /غالي/);
   assert.equal((await req('/health')).data.ok, true);
   const meta = await req('/api/meta');
   assert.equal(meta.data.categories.length, 6);
@@ -670,12 +670,12 @@ test('v4: صفحة مشاركة وPWA وبيانات وصفية', async () => {
   const manifest = await fetch(base + '/manifest.webmanifest');
   assert.equal(manifest.status, 200);
   const mf = await manifest.json();
-  assert.equal(mf.short_name, 'سوق');
+  assert.equal(mf.short_name, 'غالي');
   assert.equal(mf.display, 'standalone');
   assert.equal((await fetch(base + '/icon.svg')).status, 200);
   const sw = await fetch(base + '/sw.js');
   assert.equal(sw.status, 200);
-  assert.match(await sw.text(), /souq-v5/);
+  assert.match(await sw.text(), /ghali-v5/);
   const home = await (await fetch(base + '/')).text();
   assert.match(home, /manifest\.webmanifest/);
 });
@@ -864,7 +864,7 @@ test('v5: نسخ احتياطي واستعادة بتحقق صارم ونسخة 
   const backupRes = await fetch(base + '/api/admin/backup', { headers: { 'x-admin-token': ADMIN } });
   assert.equal(backupRes.status, 200);
   const backup = await backupRes.json();
-  assert.equal(backup.app, 'souq-market');
+  assert.equal(backup.app, 'ghali-market');
   assert.equal(backup.version, 5);
   assert.ok(Array.isArray(backup.store.users) && backup.store.users.length > 0);
   // استعادة غير صالحة تُرفض

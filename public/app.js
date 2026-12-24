@@ -36,15 +36,15 @@ let lang = localStorage.getItem('souqLang') || 'ar';
 let theme = localStorage.getItem('souqTheme') || 'light';
 let currentView = 'home';
 const I18N = {
-  ar: { skip: 'تخطَّ إلى المحتوى', brand: 'سوق', tagline: 'بيع واشترِ بضمان — فلوسك محجوزة لحد ما تستلم',
+  ar: { skip: 'تخطَّ إلى المحتوى', brand: 'غالي', tagline: 'بيع واشترِ بضمان — فلوسك محجوزة لحد ما تستلم',
     demo: '⚠️ نسخة تجريبية: الدفع محاكاة بدون فلوس حقيقية. التشغيل الحقيقي يحتاج شركة دفع/ضمان مرخصة في السعودية.',
-    footer: 'سوق © — عمولة المنصة تُخصم من المبلغ المحجوز قبل تحويل الباقي للبائع، فحق المنصة وحق الطرفين مضمون.',
+    footer: 'غالي © — عمولة المنصة تُخصم من المبلغ المحجوز قبل تحويل الباقي للبائع، فحق المنصة وحق الطرفين مضمون.',
     searchPh: '🔍 ابحث عن سيارة، جوال، شقة...', allCities: 'كل المدن', priceFrom: 'السعر من', priceTo: 'السعر إلى',
     allTypes: 'كل الأنواع', fixed: 'بيع مباشر', auctions: '🔨 مزادات', search: 'بحث', saveSearch: '🔎 احفظ البحث ونبّهني',
     all: 'الكل', loading: 'جاري التحميل...', noResults: 'لا توجد إعلانات مطابقة 🔍', login: 'تسجيل الدخول / حساب جديد', logout: 'خروج', hello: '👋 أهلًا ' },
-  en: { skip: 'Skip to content', brand: 'Souq', tagline: 'Buy and sell with escrow — your money is held until you receive',
+  en: { skip: 'Skip to content', brand: 'Ghali', tagline: 'Buy and sell with escrow — your money is held until you receive',
     demo: '⚠️ Demo version: payments are simulated, no real money. Real operation needs a licensed Saudi payment/escrow provider.',
-    footer: 'Souq © — platform commission is deducted from the held amount before paying the seller, so everyone\'s rights are guaranteed.',
+    footer: 'Ghali © — platform commission is deducted from the held amount before paying the seller, so everyone\'s rights are guaranteed.',
     searchPh: '🔍 Search cars, phones, apartments...', allCities: 'All cities', priceFrom: 'Price from', priceTo: 'Price to',
     allTypes: 'All types', fixed: 'Fixed price', auctions: '🔨 Auctions', search: 'Search', saveSearch: '🔎 Save search & alert me',
     all: 'All', loading: 'Loading...', noResults: 'No matching listings 🔍', login: 'Log in / New account', logout: 'Log out', hello: '👋 Hello ' },
@@ -224,7 +224,7 @@ window.detail = async (id) => {
     ${specsHtml(l)}
     <div class="row"><button class="btn gray small" onclick="copyShare('${l.id}')">🔗 نسخ رابط الإعلان</button>
     <a class="btn small" style="text-align:center;text-decoration:none;background:#25d366" target="_blank" rel="noopener"
-      href="https://wa.me/?text=${encodeURIComponent(l.title + ' — ' + money(l.price) + ' في ' + l.city + ' | الشراء بالضمان في سوق: ' + shareUrl(l.id))}">💬 مشاركة واتساب</a></div>
+      href="https://wa.me/?text=${encodeURIComponent(l.title + ' — ' + money(l.price) + ' في ' + l.city + ' | الشراء بالضمان في غالي: ' + shareUrl(l.id))}">💬 مشاركة واتساب</a></div>
     <div id="suggestionBox" class="steps" style="display:none"></div>
     <div class="steps"><b>🛡️ الشراء بالضمان — كيف يحميك ويحمي البائع؟</b><br>
     1️⃣ تدفع <b>${money(l.price)}</b> للمنصة، والمبلغ يُحجز عندها ولا يصل للبائع فورًا.<br>
@@ -309,7 +309,7 @@ window.pauseAd = async (id, action) => {
   } catch (e) { alert(e.message); }
 };
 window.deleteAd = async (id) => {
-  if (!confirm('حذف الإعلان نهائيًا؟ لن يظهر بعدها في سوق.')) return;
+  if (!confirm('حذف الإعلان نهائيًا؟ لن يظهر بعدها في غالي.')) return;
   try { await api('/api/listings/' + id, { method: 'DELETE' }); alert('🗑️ تم حذف الإعلان.'); show('my'); }
   catch (e) { alert(e.message); }
 };
@@ -566,7 +566,7 @@ window.dispute = async (id) => {
 };
 
 window.exportCsv = async (kind) => {
-  try { await downloadFile('/api/my/export/' + kind + '.csv', 'souq-my-' + kind + '.csv'); }
+  try { await downloadFile('/api/my/export/' + kind + '.csv', 'ghali-my-' + kind + '.csv'); }
   catch (e) { alert(e.message); }
 };
 
@@ -910,7 +910,7 @@ window.saveBannedWords = async () => {
   } catch (e) { alert(e.message); }
 };
 window.downloadBackup = async () => {
-  try { await downloadFile('/api/admin/backup', 'souq-backup.json', adminHeaders()); }
+  try { await downloadFile('/api/admin/backup', 'ghali-backup.json', adminHeaders()); }
   catch (e) { alert(e.message); }
 };
 window.restoreBackup = async () => {

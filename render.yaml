@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: souq-market
+    name: ghali-market
     runtime: node
     plan: free
     buildCommand: ""
