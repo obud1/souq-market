@@ -39,7 +39,8 @@ test('الصفحة الرئيسية والصحة والأقسام', async () => 
   assert.match(await home.text(), /غالي/);
   assert.equal((await req('/health')).data.ok, true);
   const meta = await req('/api/meta');
-  assert.equal(meta.data.categories.length, 6);
+  assert.equal(meta.data.categories.length, 8);
+  assert.deepEqual(meta.data.categories.map(c => c.name), ['سيارات', 'أجهزة', 'حيوانات', 'عقارات', 'أثاث', 'مستحضرات تجميل', 'معدات', 'أواني منزلية']);
   assert.equal(meta.data.commissionRate, 0.05);
 });
 
@@ -84,7 +85,7 @@ test('الحسابات: إنشاء ودخول بالإيميل ومنع التك
   assert.match(invalid.data.error, /إيميل صحيح/);
 
   const ad = await req('/api/listings', { method: 'POST', token: login.data.token,
-    body: { title: 'إعلان اختبار خصوصية الإيميل', category: 'other', city: 'الرياض', price: 100, description: 'وصف' } });
+    body: { title: 'إعلان اختبار خصوصية الإيميل', category: 'electronics', city: 'الرياض', price: 100, description: 'وصف' } });
   assert.equal(ad.status, 201);
   assert.equal(JSON.stringify(ad.data).includes('email.owner@example.com'), false);
   const seller = await req('/api/sellers/' + created.data.user.id);
@@ -106,7 +107,7 @@ test('نشر إعلان والمفضلة وإعلاناتي', async () => {
 test('مسار شراء كامل: حجز ← شحن ← تأكيد ← خصم عمولة 5% وتحويل البائع', async () => {
   const seller = await makeUser('seller2', 'بائع ثانٍ');
   const buyer = await makeUser('buyer2', 'شاري ثانٍ');
-  const ad = (await req('/api/listings', { method: 'POST', token: seller, body: { title: 'سلعة ألف ريال', category: 'other', city: 'جدة', price: 1000, description: '' } })).data.listing;
+  const ad = (await req('/api/listings', { method: 'POST', token: seller, body: { title: 'سلعة ألف ريال', category: 'electronics', city: 'جدة', price: 1000, description: '' } })).data.listing;
 
   // البائع لا يشتري إعلانه
   assert.equal((await req('/api/orders', { method: 'POST', token: seller, body: { listingId: ad.id } })).status, 400);
@@ -154,7 +155,7 @@ test('مسار نزاع: فتح من الشاري وحسم الأدمن بالا
   const buyer = await makeUser('buyer4', 'شاري رابع');
 
   async function disputedOrder(title, price) {
-    const ad = (await req('/api/listings', { method: 'POST', token: seller, body: { title, category: 'other', city: 'الدمام', price, description: '' } })).data.listing;
+    const ad = (await req('/api/listings', { method: 'POST', token: seller, body: { title, category: 'electronics', city: 'الدمام', price, description: '' } })).data.listing;
     const order = (await req('/api/orders', { method: 'POST', token: buyer, body: { listingId: ad.id } })).data.order;
     await req(`/api/orders/${order.id}/ship`, { method: 'POST', token: seller, body: {} });
     const d = await req(`/api/orders/${order.id}/dispute`, { method: 'POST', token: buyer, body: { reason: 'مختلفة عن الوصف' } });
@@ -181,7 +182,7 @@ test('مسار نزاع: فتح من الشاري وحسم الأدمن بالا
 test('انتهاء مهلة التأكيد يُكمل الصفقة تلقائيًا', async () => {
   const seller = await makeUser('seller5', 'بائع خامس');
   const buyer = await makeUser('buyer5', 'شاري خامس');
-  const ad = (await req('/api/listings', { method: 'POST', token: seller, body: { title: 'سلعة مهلة', category: 'other', city: 'أبها', price: 500, description: '' } })).data.listing;
+  const ad = (await req('/api/listings', { method: 'POST', token: seller, body: { title: 'سلعة مهلة', category: 'electronics', city: 'أبها', price: 500, description: '' } })).data.listing;
   const order = (await req('/api/orders', { method: 'POST', token: buyer, body: { listingId: ad.id } })).data.order;
   await req(`/api/orders/${order.id}/ship`, { method: 'POST', token: seller, body: {} });
   now += 4 * 24 * 3600e3; // تجاوز مهلة 3 أيام
@@ -196,7 +197,7 @@ const PNG_1PX = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1H
 
 test('v2: رفع صور حقيقية والتحقق من النوع والعدد والحجم', async () => {
   const seller = await makeUser('seller.img', 'بائع صور');
-  const ok = await req('/api/listings', { method: 'POST', token: seller, body: { title: 'سلعة بصور', category: 'other', city: 'الرياض', price: 300, description: '', images: [PNG_1PX, PNG_1PX] } });
+  const ok = await req('/api/listings', { method: 'POST', token: seller, body: { title: 'سلعة بصور', category: 'electronics', city: 'الرياض', price: 300, description: '', images: [PNG_1PX, PNG_1PX] } });
   assert.equal(ok.status, 201);
   assert.equal(ok.data.listing.images.length, 2);
   const img = await fetch(base + ok.data.listing.images[0]);
@@ -215,7 +216,7 @@ test('v2: رفع صور حقيقية والتحقق من النوع والعدد
 test('v2: محادثة بين الشاري والبائع مع غير مقروء وإشعار', async () => {
   const seller = await makeUser('seller.chat', 'بائع محادثة');
   const buyer = await makeUser('buyer.chat', 'شاري محادثة');
-  const ad = (await req('/api/listings', { method: 'POST', token: seller, body: { title: 'سلعة محادثة', category: 'other', city: 'جدة', price: 700, description: '' } })).data.listing;
+  const ad = (await req('/api/listings', { method: 'POST', token: seller, body: { title: 'سلعة محادثة', category: 'electronics', city: 'جدة', price: 700, description: '' } })).data.listing;
   const conv = (await req('/api/conversations', { method: 'POST', token: buyer, body: { listingId: ad.id } })).data.conversation;
   assert.ok(conv.id);
   // نفس المحادثة تُعاد لا تُكرر
@@ -282,7 +283,7 @@ test('v2: مسار كامل عرض سعر ← قبول ← ضمان ← إتما
 test('v2: رفض عرض سعر وإشعار الشاري', async () => {
   const seller = await makeUser('seller.rej', 'بائع رافض');
   const buyer = await makeUser('buyer.rej', 'شاري مرفوض');
-  const ad = (await req('/api/listings', { method: 'POST', token: seller, body: { title: 'سلعة رفض', category: 'other', city: 'الدمام', price: 900, description: '' } })).data.listing;
+  const ad = (await req('/api/listings', { method: 'POST', token: seller, body: { title: 'سلعة رفض', category: 'electronics', city: 'الدمام', price: 900, description: '' } })).data.listing;
   const offer = (await req('/api/offers', { method: 'POST', token: buyer, body: { listingId: ad.id, amount: 100 } })).data.offer;
   const rejected = await req(`/api/offers/${offer.id}/reject`, { method: 'POST', token: seller, body: {} });
   assert.equal(rejected.data.offer.status, 'rejected');
@@ -293,8 +294,8 @@ test('v2: رفض عرض سعر وإشعار الشاري', async () => {
 
 test('v2: إعلان مميز يظهر أولًا وإيراده منفصل في الأدمن', async () => {
   const seller = await makeUser('seller.feat', 'بائع مميز');
-  const a = (await req('/api/listings', { method: 'POST', token: seller, body: { title: 'تمييز فريد أقدم', category: 'other', city: 'الرياض', price: 100, description: '' } })).data.listing;
-  const b = (await req('/api/listings', { method: 'POST', token: seller, body: { title: 'تمييز فريد أحدث', category: 'other', city: 'الرياض', price: 100, description: '' } })).data.listing;
+  const a = (await req('/api/listings', { method: 'POST', token: seller, body: { title: 'تمييز فريد أقدم', category: 'electronics', city: 'الرياض', price: 100, description: '' } })).data.listing;
+  const b = (await req('/api/listings', { method: 'POST', token: seller, body: { title: 'تمييز فريد أحدث', category: 'electronics', city: 'الرياض', price: 100, description: '' } })).data.listing;
   const beforeStats = await req('/api/admin/stats', { admin: ADMIN });
   const feat = await req(`/api/listings/${a.id}/feature`, { method: 'POST', token: seller, body: { days: 7 } });
   assert.equal(feat.status, 200);
@@ -314,7 +315,7 @@ test('v2: إعلان مميز يظهر أولًا وإيراده منفصل في
 test('v2: إبلاغ عن إعلان ومراجعة الأدمن وإخفاؤه', async () => {
   const seller = await makeUser('seller.rep', 'بائع مبلغ عنه');
   const reporter = await makeUser('reporter1', 'مبلغ');
-  const ad = (await req('/api/listings', { method: 'POST', token: seller, body: { title: 'إعلان مشبوه للاختبار', category: 'other', city: 'جدة', price: 50, description: '' } })).data.listing;
+  const ad = (await req('/api/listings', { method: 'POST', token: seller, body: { title: 'إعلان مشبوه للاختبار', category: 'electronics', city: 'جدة', price: 50, description: '' } })).data.listing;
   const report = (await req(`/api/listings/${ad.id}/report`, { method: 'POST', token: reporter, body: { reason: 'وصف مضلل' } })).data.report;
   assert.equal(report.status, 'pending');
   // بلاغ مكرر مرفوض
@@ -334,7 +335,7 @@ test('v2: إبلاغ عن إعلان ومراجعة الأدمن وإخفاؤه'
 test('v2: إشعارات تحديثات الضمان والنزاع وقراءتها', async () => {
   const seller = await makeUser('seller.notif', 'بائع إشعارات');
   const buyer = await makeUser('buyer.notif', 'شاري إشعارات');
-  const ad = (await req('/api/listings', { method: 'POST', token: seller, body: { title: 'سلعة إشعارات', category: 'other', city: 'الخبر', price: 600, description: '' } })).data.listing;
+  const ad = (await req('/api/listings', { method: 'POST', token: seller, body: { title: 'سلعة إشعارات', category: 'electronics', city: 'الخبر', price: 600, description: '' } })).data.listing;
   const order = (await req('/api/orders', { method: 'POST', token: buyer, body: { listingId: ad.id } })).data.order;
   assert.ok((await req('/api/my/notifications', { token: seller })).data.unread >= 1);
   await req(`/api/orders/${order.id}/ship`, { method: 'POST', token: seller, body: {} });
@@ -350,7 +351,7 @@ test('v2: إشعارات تحديثات الضمان والنزاع وقراءت
 test('v3: محفظة شحن تجريبي وشراء بالشحن وحالات شحن وصافي البائع في محفظته', async () => {
   const seller = await makeUser('seller.wallet', 'بائع محفظة');
   const buyer = await makeUser('buyer.wallet', 'شاري محفظة');
-  const ad = (await req('/api/listings', { method: 'POST', token: seller, body: { title: 'سلعة محفظة وشحن', category: 'other', city: 'الرياض', price: 1000, description: '' } })).data.listing;
+  const ad = (await req('/api/listings', { method: 'POST', token: seller, body: { title: 'سلعة محفظة وشحن', category: 'electronics', city: 'الرياض', price: 1000, description: '' } })).data.listing;
   // رصيد غير كافٍ
   assert.equal((await req('/api/orders', { method: 'POST', token: buyer, body: { listingId: ad.id, deliveryMethod: 'shipping', paymentMethod: 'wallet' } })).status, 400);
   const top = await req('/api/wallet/topup', { method: 'POST', token: buyer, body: { amount: 2000 } });
@@ -389,7 +390,7 @@ test('v3: استرداد للمحفظة عند الإلغاء', async () => {
   const seller = await makeUser('seller.refundw', 'بائع استرداد');
   const buyer = await makeUser('buyer.refundw', 'شاري استرداد');
   await req('/api/wallet/topup', { method: 'POST', token: buyer, body: { amount: 500 } });
-  const ad = (await req('/api/listings', { method: 'POST', token: seller, body: { title: 'سلعة استرداد محفظة', category: 'other', city: 'جدة', price: 400, description: '' } })).data.listing;
+  const ad = (await req('/api/listings', { method: 'POST', token: seller, body: { title: 'سلعة استرداد محفظة', category: 'electronics', city: 'جدة', price: 400, description: '' } })).data.listing;
   const order = (await req('/api/orders', { method: 'POST', token: buyer, body: { listingId: ad.id, paymentMethod: 'wallet' } })).data.order;
   assert.equal((await req('/api/wallet', { token: buyer })).data.balance, 100);
   await req(`/api/orders/${order.id}/cancel`, { method: 'POST', token: buyer, body: {} });
@@ -461,8 +462,8 @@ test('v3: مسار كامل مزاد ينتهي ← ضمان من محفظة ا�
 test('v3: مزاد بلا مزايدات ينتهي، ومزايدة بدفع مباشر تفوز', async () => {
   const seller = await makeUser('seller.auction2', 'بائع مزاد ثانٍ');
   const bidder = await makeUser('bidder.direct', 'مزايد مباشر');
-  const empty = (await req('/api/listings', { method: 'POST', token: seller, body: { title: 'مزاد فارغ', category: 'other', city: 'جدة', price: 100, description: '', type: 'auction', endsInMinutes: 30 } })).data.listing;
-  const direct = (await req('/api/listings', { method: 'POST', token: seller, body: { title: 'مزاد دفع مباشر', category: 'other', city: 'جدة', price: 100, description: '', type: 'auction', endsInMinutes: 30 } })).data.listing;
+  const empty = (await req('/api/listings', { method: 'POST', token: seller, body: { title: 'مزاد فارغ', category: 'electronics', city: 'جدة', price: 100, description: '', type: 'auction', endsInMinutes: 30 } })).data.listing;
+  const direct = (await req('/api/listings', { method: 'POST', token: seller, body: { title: 'مزاد دفع مباشر', category: 'electronics', city: 'جدة', price: 100, description: '', type: 'auction', endsInMinutes: 30 } })).data.listing;
   await req(`/api/listings/${direct.id}/bid`, { method: 'POST', token: bidder, body: { amount: 150 } });
   now += 31 * 60e3;
   assert.equal((await req('/api/listings/' + empty.id)).data.listing.status, 'ended');
@@ -476,8 +477,8 @@ test('v3: متجر واشتراك وشارة وحد إعلانات أعلى وت
   const seller = await makeUser('seller.store', 'صاحب متجر');
   // حد الإعلانات المجاني 5
   for (let i = 0; i < 5; i++)
-    assert.equal((await req('/api/listings', { method: 'POST', token: seller, body: { title: 'إعلان حد ' + i, category: 'other', city: 'الرياض', price: 10, description: '' } })).status, 201);
-  assert.equal((await req('/api/listings', { method: 'POST', token: seller, body: { title: 'إعلان سادس', category: 'other', city: 'الرياض', price: 10, description: '' } })).status, 409);
+    assert.equal((await req('/api/listings', { method: 'POST', token: seller, body: { title: 'إعلان حد ' + i, category: 'electronics', city: 'الرياض', price: 10, description: '' } })).status, 201);
+  assert.equal((await req('/api/listings', { method: 'POST', token: seller, body: { title: 'إعلان سادس', category: 'electronics', city: 'الرياض', price: 10, description: '' } })).status, 409);
   // إنشاء متجر واشتراك يحتاج رصيدًا
   const store = await req('/api/my/store', { method: 'POST', token: seller, body: { name: 'متجر الاختبار', logo: '🌴', description: 'متجر تجريبي' } });
   assert.equal(store.data.store.name, 'متجر الاختبار');
@@ -488,7 +489,7 @@ test('v3: متجر واشتراك وشارة وحد إعلانات أعلى وت
   assert.equal(sub.data.storeActive, true);
   assert.equal(sub.data.balance, 401);
   // الآن يستطيع النشر فوق الحد المجاني وتظهر شارة المتجر
-  const sixth = await req('/api/listings', { method: 'POST', token: seller, body: { title: 'إعلان متجر سادس', category: 'other', city: 'الرياض', price: 10, description: '' } });
+  const sixth = await req('/api/listings', { method: 'POST', token: seller, body: { title: 'إعلان متجر سادس', category: 'electronics', city: 'الرياض', price: 10, description: '' } });
   assert.equal(sixth.status, 201);
   assert.equal(sixth.data.listing.storeBadge, true);
   assert.equal(sixth.data.listing.storeName, 'متجر الاختبار');
@@ -563,8 +564,9 @@ test('v4: نشر سيارة بمواصفات واقتراح سعر وتصفية 
   // عقار وجوال بمواصفات
   const flat = await req('/api/listings', { method: 'POST', token: seller, body: { title: 'شقة مواصفات', category: 'realestate', city: 'جدة', price: 30000, description: '', specs: { propertyType: 'شقة', rooms: 4, area: 160, district: 'الروضة' } } });
   assert.equal(flat.data.listing.specs.rooms, 4);
-  const phone = await req('/api/listings', { method: 'POST', token: seller, body: { title: 'جوال مواصفات', category: 'electronics', city: 'جدة', price: 2000, description: '', specs: { brand: 'آيفون', capacity: '128GB', condition: 'جديد' } } });
+  const phone = await req('/api/listings', { method: 'POST', token: seller, body: { title: 'جوال مواصفات', category: 'electronics', city: 'جدة', price: 2000, description: '', specs: { deviceType: 'جوال', brand: 'آيفون', capacity: '128GB', condition: 'جديد' } } });
   assert.equal(phone.data.listing.specs.capacity, '128GB');
+  assert.equal(phone.data.listing.specs.deviceType, 'جوال');
   const meta = await req('/api/meta');
   assert.equal(meta.data.specFields.cars.length, 5);
 });
@@ -572,7 +574,7 @@ test('v4: نشر سيارة بمواصفات واقتراح سعر وتصفية 
 test('v4: تعديل إعلان وانخفاض سعر ينبّه المفضلة والبحث المحفوظ وإيقاف وحذف وحماية صفقة جارية', async () => {
   const seller = await makeUser('seller.edit', 'بائع تعديل');
   const fan = await makeUser('fan.price', 'متابع سعر');
-  const ad = (await req('/api/listings', { method: 'POST', token: seller, body: { title: 'سلعة انخفاض سعر فريدة', category: 'other', city: 'الرياض', price: 1000, description: 'قبل' } })).data.listing;
+  const ad = (await req('/api/listings', { method: 'POST', token: seller, body: { title: 'سلعة انخفاض سعر فريدة', category: 'electronics', city: 'الرياض', price: 1000, description: 'قبل' } })).data.listing;
   await req('/api/favorites/' + ad.id, { method: 'POST', token: fan });
   await req('/api/my/saved-searches', { method: 'POST', token: fan, body: { q: 'انخفاض سعر فريدة' } });
   // غير المالك لا يعدّل
@@ -603,7 +605,7 @@ test('v4: نزاع بأدلة صور وتعليقات الطرفين وحسم أ
   const seller = await makeUser('seller.evidence', 'بائع أدلة');
   const buyer = await makeUser('buyer.evidence', 'شاري أدلة');
   const stranger = await makeUser('stranger.evidence', 'غريب أدلة');
-  const ad = (await req('/api/listings', { method: 'POST', token: seller, body: { title: 'سلعة أدلة نزاع', category: 'other', city: 'جدة', price: 1500, description: '' } })).data.listing;
+  const ad = (await req('/api/listings', { method: 'POST', token: seller, body: { title: 'سلعة أدلة نزاع', category: 'electronics', city: 'جدة', price: 1500, description: '' } })).data.listing;
   const order = (await req('/api/orders', { method: 'POST', token: buyer, body: { listingId: ad.id } })).data.order;
   // لا أدلة قبل النزاع
   assert.equal((await req(`/api/orders/${order.id}/dispute/evidence`, { method: 'POST', token: buyer, body: { files: [PNG_1PX] } })).status, 409);
@@ -640,7 +642,7 @@ test('v4: كوبون على الشحن فقط ومنع التكرار والان
   assert.equal(created.status, 201);
   assert.equal(created.data.coupon.code, 'SHIP50');
   assert.equal((await req('/api/admin/coupons', { method: 'POST', admin: ADMIN, body: { code: 'SHIP50', type: 'percent', value: 10 } })).status, 409);
-  const ad = (await req('/api/listings', { method: 'POST', token: seller, body: { title: 'سلعة كوبون شحن', category: 'other', city: 'الرياض', price: 1000, description: '' } })).data.listing;
+  const ad = (await req('/api/listings', { method: 'POST', token: seller, body: { title: 'سلعة كوبون شحن', category: 'electronics', city: 'الرياض', price: 1000, description: '' } })).data.listing;
   // كوبون بلا شحن مرفوض لأنه لا يمس سعر البائع
   assert.equal((await req('/api/orders', { method: 'POST', token: buyer, body: { listingId: ad.id, couponCode: 'SHIP50' } })).status, 400);
   const order = (await req('/api/orders', { method: 'POST', token: buyer, body: { listingId: ad.id, deliveryMethod: 'shipping', couponCode: 'ship50' } })).data.order;
@@ -650,7 +652,7 @@ test('v4: كوبون على الشحن فقط ومنع التكرار والان
   assert.equal(order.commission, 50);           // العمولة على سعر البائع كاملًا
   assert.equal(order.sellerPayout, 980);        // صافي البائع لم يتأثر بالكوبون
   // تكرار نفس الكوبون لنفس الشاري مرفوض
-  const ad2 = (await req('/api/listings', { method: 'POST', token: seller, body: { title: 'سلعة كوبون ثانية', category: 'other', city: 'الرياض', price: 500, description: '' } })).data.listing;
+  const ad2 = (await req('/api/listings', { method: 'POST', token: seller, body: { title: 'سلعة كوبون ثانية', category: 'electronics', city: 'الرياض', price: 500, description: '' } })).data.listing;
   assert.equal((await req('/api/orders', { method: 'POST', token: buyer, body: { listingId: ad2.id, deliveryMethod: 'shipping', couponCode: 'SHIP50' } })).status, 400);
   // كوبون منتهٍ
   await req('/api/admin/coupons', { method: 'POST', admin: ADMIN, body: { code: 'OLD10', type: 'fixed', value: 10, appliesTo: 'both', expiresInDays: 1 } });
@@ -705,7 +707,7 @@ test('v4: صفحة مشاركة وPWA وبيانات وصفية', async () => {
   assert.equal((await fetch(base + '/icon.svg')).status, 200);
   const sw = await fetch(base + '/sw.js');
   assert.equal(sw.status, 200);
-  assert.match(await sw.text(), /ghali-v10/);
+  assert.match(await sw.text(), /ghali-v11/);
   const home = await (await fetch(base + '/')).text();
   assert.match(home, /manifest\.webmanifest/);
 });
@@ -714,7 +716,7 @@ test('v4: مراجعة مسبقة اختيارية وطابور أدمن اعت�
   const seller = await makeUser('seller.moderation', 'بائع مراجعة');
   const on = await req('/api/admin/settings', { method: 'POST', admin: ADMIN, body: { preModeration: true } });
   assert.equal(on.data.settings.preModeration, true);
-  const created = await req('/api/listings', { method: 'POST', token: seller, body: { title: 'إعلان بانتظار مراجعة فريد', category: 'other', city: 'جدة', price: 100, description: '' } });
+  const created = await req('/api/listings', { method: 'POST', token: seller, body: { title: 'إعلان بانتظار مراجعة فريد', category: 'electronics', city: 'جدة', price: 100, description: '' } });
   assert.equal(created.data.listing.status, 'pending_review');
   // لا يظهر في البحث قبل الاعتماد
   assert.equal((await req('/api/listings?q=' + encodeURIComponent('بانتظار مراجعة فريد'))).data.listings.length, 0);
@@ -724,12 +726,12 @@ test('v4: مراجعة مسبقة اختيارية وطابور أدمن اعت�
   assert.equal(approved.data.listing.status, 'active');
   assert.equal((await req('/api/listings?q=' + encodeURIComponent('بانتظار مراجعة فريد'))).data.listings.length, 1);
   // إعلان آخر يُخفى من الطابور
-  const created2 = await req('/api/listings', { method: 'POST', token: seller, body: { title: 'إعلان سيخفى بالمراجعة', category: 'other', city: 'جدة', price: 100, description: '' } });
+  const created2 = await req('/api/listings', { method: 'POST', token: seller, body: { title: 'إعلان سيخفى بالمراجعة', category: 'electronics', city: 'جدة', price: 100, description: '' } });
   const hidden = await req(`/api/admin/listings/${created2.data.listing.id}/moderate`, { method: 'POST', admin: ADMIN, body: { action: 'hide' } });
   assert.equal(hidden.data.listing.status, 'hidden');
   // إيقاف المراجعة يعيد النشر الفوري
   await req('/api/admin/settings', { method: 'POST', admin: ADMIN, body: { preModeration: false } });
-  const instant = await req('/api/listings', { method: 'POST', token: seller, body: { title: 'إعلان فوري بعد إيقاف المراجعة', category: 'other', city: 'جدة', price: 100, description: '' } });
+  const instant = await req('/api/listings', { method: 'POST', token: seller, body: { title: 'إعلان فوري بعد إيقاف المراجعة', category: 'electronics', city: 'جدة', price: 100, description: '' } });
   assert.equal(instant.data.listing.status, 'active');
   assert.equal((await req('/health')).data.version, 6);
 });
@@ -738,7 +740,7 @@ test('v5: جدولة نشر إعلان ووضع إجازة البائع يمنع
   const seller = await makeUser('v5vacSeller', 'بائع إجازة');
   const buyer = await makeUser('v5vacBuyer', 'شاري إجازة');
   const ad = (await req('/api/listings', { method: 'POST', token: seller,
-    body: { title: 'سلعة إجازة فريدة', category: 'other', city: 'الرياض', price: 500, description: '' } })).data.listing;
+    body: { title: 'سلعة إجازة فريدة', category: 'electronics', city: 'الرياض', price: 500, description: '' } })).data.listing;
   const vac = await req('/api/my/vacation', { method: 'POST', token: seller, body: { active: true, message: 'مسافر وأعود قريبًا', days: 2 } });
   assert.equal(vac.status, 200);
   assert.equal(vac.data.vacation.active, true);
@@ -758,7 +760,7 @@ test('v5: جدولة نشر إعلان ووضع إجازة البائع يمنع
 
   // جدولة نشر
   const sched = await req('/api/listings', { method: 'POST', token: seller,
-    body: { title: 'إعلان مجدول فريد', category: 'other', city: 'جدة', price: 700, description: '', publishInMinutes: 60 } });
+    body: { title: 'إعلان مجدول فريد', category: 'electronics', city: 'جدة', price: 700, description: '', publishInMinutes: 60 } });
   assert.equal(sched.status, 201);
   assert.equal(sched.data.listing.status, 'scheduled');
   assert.equal((await req('/api/listings?q=' + encodeURIComponent('إعلان مجدول فريد'))).data.listings.length, 0);
@@ -775,8 +777,8 @@ test('v5: استيراد CSV مع معاينة أخطاء وتصدير إعلا�
     + '"جوال مستورد, نظيف",electronics,الرياض,900,حالة ممتازة\n'
     + 'كنب مستورد,furniture,جدة,1200,نظيف\n'
     + ',electronics,الرياض,100,بدون عنوان\n'
-    + 'سلعة بسعر خاطئ,other,الرياض,abc,\n'
-    + 'سلعة مدينة خاطئة,other,مدينة وهمية,100,\n';
+    + 'سلعة بسعر خاطئ,electronics,الرياض,abc,\n'
+    + 'سلعة مدينة خاطئة,electronics,مدينة وهمية,100,\n';
   const preview = await req('/api/my/listings/import', { method: 'POST', token: seller, body: { csv, dryRun: true } });
   assert.equal(preview.status, 200);
   assert.equal(preview.data.valid, 2);
@@ -823,12 +825,12 @@ test('v5: إشارات احتيال سعر منخفض ومكرر وكلمات م
   assert.ok(stats.fraudFlags.some(f => f.type === 'duplicate'));
   // كلمة محظورة: حجب افتراضيًا
   const blocked = await req('/api/listings', { method: 'POST', token: seller,
-    body: { title: 'سلعة مشبوهة', category: 'other', city: 'الرياض', price: 300, description: 'حوّل خارج التطبيق وخلاص' } });
+    body: { title: 'سلعة مشبوهة', category: 'electronics', city: 'الرياض', price: 300, description: 'حوّل خارج التطبيق وخلاص' } });
   assert.equal(blocked.status, 400);
   // تحويل الإجراء إلى تنبيه: يُسمح مع إشارة
   await req('/api/admin/settings', { method: 'POST', admin: ADMIN, body: { bannedWordAction: 'flag' } });
   const flagged = await req('/api/listings', { method: 'POST', token: seller,
-    body: { title: 'سلعة مشبوهة ثانية', category: 'other', city: 'الرياض', price: 300, description: 'حوّل خارج التطبيق وخلاص' } });
+    body: { title: 'سلعة مشبوهة ثانية', category: 'electronics', city: 'الرياض', price: 300, description: 'حوّل خارج التطبيق وخلاص' } });
   assert.equal(flagged.status, 201);
   stats = (await req('/api/admin/stats', { admin: ADMIN })).data;
   const flag = stats.fraudFlags.find(f => f.type === 'banned_word' && f.listingId === flagged.data.listing.id);
@@ -859,7 +861,7 @@ test('v5: حدود معدل النشر والرسائل والمزايدات ق�
     await req2('/api/register', { method: 'POST', body: { username: 'rate.buyer', name: 'شاري معدل', password: 'secret123' } });
     const seller = (await req2('/api/login', { method: 'POST', body: { username: 'rate.seller', password: 'secret123' } })).data.token;
     const buyer = (await req2('/api/login', { method: 'POST', body: { username: 'rate.buyer', password: 'secret123' } })).data.token;
-    const mk = (n) => req2('/api/listings', { method: 'POST', token: seller, body: { title: 'إعلان معدل ' + n, category: 'other', city: 'الرياض', price: 100 + n, description: '' } });
+    const mk = (n) => req2('/api/listings', { method: 'POST', token: seller, body: { title: 'إعلان معدل ' + n, category: 'electronics', city: 'الرياض', price: 100 + n, description: '' } });
     const ad1 = await mk(1); assert.equal(ad1.status, 201);
     assert.equal((await mk(2)).status, 201);
     assert.equal((await mk(3)).status, 429);
@@ -871,7 +873,7 @@ test('v5: حدود معدل النشر والرسائل والمزايدات ق�
     await req2('/api/register', { method: 'POST', body: { username: 'rate.auctioneer', name: 'بائع مزاد معدل', password: 'secret123' } });
     const auctioneer = (await req2('/api/login', { method: 'POST', body: { username: 'rate.auctioneer', password: 'secret123' } })).data.token;
     const auction = (await req2('/api/listings', { method: 'POST', token: auctioneer,
-      body: { title: 'مزاد معدل', category: 'other', city: 'الرياض', price: 800, description: '', type: 'auction', endsInMinutes: 1440 } })).data.listing;
+      body: { title: 'مزاد معدل', category: 'electronics', city: 'الرياض', price: 800, description: '', type: 'auction', endsInMinutes: 1440 } })).data.listing;
     assert.equal((await req2('/api/listings/' + auction.id + '/bid', { method: 'POST', token: buyer, body: { amount: 900 } })).status, 201);
     assert.equal((await req2('/api/listings/' + auction.id + '/bid', { method: 'POST', token: buyer, body: { amount: 1000 } })).status, 429);
   } finally { app2.server.close(); }
@@ -958,7 +960,7 @@ test('v6: إخفاء التجريبية بعد الحقيقي ومنع التك�
   assert.equal(list.data.demoListingsHidden, true);
   assert.ok(list.data.listings.length >= 1);
   assert.ok(list.data.listings.every(l => !l.isSeed && !String(l.id).startsWith('seed-')));
-  const js = await (await fetch(base + '/app.js?v=10')).text();
+  const js = await (await fetch(base + '/app.js?v=11')).text();
   assert.doesNotMatch(js, /id="publishAt"|جدولة النشر|وقت النشر المجدول/);
   assert.match(js, /submitPostBtn/);
   assert.match(js, /btn\.disabled = true/);
@@ -1000,10 +1002,10 @@ test('v6: صور المحادثة وإعلانات مشابهة وواتساب �
   assert.ok(convList.data.conversations.some(c => c.id === conv.id && c.lastMessage === '📷 صورة'));
 
   const home = await (await fetch(base + '/')).text();
-  assert.match(home, /styles\.css\?v=10/);
-  assert.match(home, /app\.js\?v=10/);
+  assert.match(home, /styles\.css\?v=11/);
+  assert.match(home, /app\.js\?v=11/);
   assert.match(home, /كيف يعمل الضمان/);
-  const js = await (await fetch(base + '/app.js?v=10')).text();
+  const js = await (await fetch(base + '/app.js?v=11')).text();
   assert.match(js, /إعلانات مشابهة/);
   assert.match(js, /whatsapp-btn/);
   assert.match(js, /شارك الإعلان في واتساب/);
@@ -1062,8 +1064,8 @@ test('شركات السيارات وموديلاتها: بيانات وفلتر�
   const byCustom = await req('/api/listings?category=cars&spec_brand=' + encodeURIComponent('شركة يدوية'));
   assert.ok(byCustom.data.listings.some(l => l.id === custom.id));
 
-  // الواجهة: اختيار متسلسل في النشر/التعديل والفلاتر، بلا جدولة، أصول v10
-  const js = await (await fetch(base + '/app.js?v=10')).text();
+  // الواجهة: اختيار متسلسل في النشر/التعديل والفلاتر، بلا جدولة، أصول v11
+  const js = await (await fetch(base + '/app.js?v=11')).text();
   assert.match(js, /carBrandSelectHtml/);
   assert.match(js, /carModelSelectHtml/);
   assert.match(js, /carSpecChanged/);
@@ -1074,8 +1076,98 @@ test('شركات السيارات وموديلاتها: بيانات وفلتر�
   assert.doesNotMatch(js, /id="publishAt"|وقت النشر المجدول/);
   assert.doesNotMatch(js, /\?\.|\?\?|catch \{/);
   const home = await (await fetch(base + '/')).text();
-  assert.match(home, /styles\.css\?v=10/);
-  assert.match(home, /app\.js\?v=10/);
-  assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v10/);
+  assert.match(home, /styles\.css\?v=11/);
+  assert.match(home, /app\.js\?v=11/);
+  assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v11/);
   assert.equal((await req('/health')).data.version, 6);
+});
+
+test('الأقسام الثمانية فقط ومواصفات الأجهزة/الحيوانات/الأثاث/التجميل/المعدات/الأواني وإخفاء الوظائف وأخرى', async () => {
+  const meta = (await req('/api/meta')).data;
+  assert.deepEqual(meta.categories.map(c => c.id), ['cars', 'electronics', 'animals', 'realestate', 'furniture', 'cosmetics', 'equipment', 'kitchenware']);
+  assert.deepEqual(meta.specFields.electronics.map(f => f.key), ['deviceType', 'brand', 'capacity', 'condition']);
+  assert.deepEqual(meta.specFields.electronics[0].options, ['جوال', 'لابتوب', 'تلفزيون', 'ثلاجة', 'غسالة', 'مكيف', 'أخرى']);
+  assert.deepEqual(meta.specFields.animals.map(f => f.key), ['animalType', 'age', 'gender']);
+  assert.deepEqual(meta.specFields.animals[0].options, ['قطط', 'كلاب', 'طيور', 'خيول', 'إبل', 'أغنام', 'أسماك', 'أخرى']);
+  assert.deepEqual(meta.specFields.realestate.map(f => f.key), ['propertyType', 'rooms', 'area', 'district']);
+  assert.deepEqual(meta.specFields.furniture.map(f => f.key), ['furnitureType', 'condition']);
+  assert.deepEqual(meta.specFields.cosmetics.map(f => f.key), ['cosmeticType', 'brand', 'condition']);
+  assert.deepEqual(meta.specFields.cosmetics[2].options, ['جديد', 'مستعمل']);
+  assert.deepEqual(meta.specFields.equipment.map(f => f.key), ['equipmentType', 'brand', 'condition']);
+  assert.deepEqual(meta.specFields.equipment[0].options, ['صناعية', 'بناء', 'زراعية', 'ورش', 'أخرى']);
+  assert.deepEqual(meta.specFields.kitchenware.map(f => f.key), ['kitchenType', 'material', 'condition']);
+  assert.deepEqual(meta.specFields.kitchenware[0].options, ['قدور', 'مقالي', 'صحون', 'أكواب', 'أدوات طبخ', 'أطقم سفرة', 'أخرى']);
+  assert.equal(meta.specFields.jobs, undefined);
+  assert.equal(meta.specFields.other, undefined);
+
+  const seller = await makeUser('catseller', 'بائع أقسام');
+  const cases = [
+    ['electronics', 'ثلاجة أجهزة فريدة', { deviceType: 'ثلاجة', brand: 'إل جي', condition: 'مستعمل ممتاز' }, 'spec_deviceType', 'ثلاجة'],
+    ['animals', 'قطة حيوانات فريدة', { animalType: 'قطط', age: '6 شهور', gender: 'أنثى' }, 'spec_animalType', 'قطط'],
+    ['furniture', 'كنب أثاث فريد', { furnitureType: 'كنب', condition: 'شبه جديد' }, 'spec_furnitureType', 'كنب'],
+    ['cosmetics', 'عطر تجميل فريد', { cosmeticType: 'عطور', brand: 'ديور', condition: 'جديد' }, 'spec_cosmeticType', 'عطور'],
+    ['equipment', 'رافعة معدات فريدة', { equipmentType: 'بناء', brand: 'كاتربيلر', condition: 'مستعمل' }, 'spec_equipmentType', 'بناء'],
+    ['kitchenware', 'قدر أواني فريد', { kitchenType: 'قدور', material: 'ستانلس', condition: 'شبه جديد' }, 'spec_kitchenType', 'قدور'],
+  ];
+  for (const [category, title, specs, param, value] of cases) {
+    const caseSeller = await makeUser('cat.' + category, 'بائع ' + category);
+    const created = await req('/api/listings', { method: 'POST', token: caseSeller, body: { title, category, city: 'الرياض', price: 700, description: '', specs } });
+    assert.equal(created.status, 201, title);
+    assert.deepEqual(created.data.listing.specs, specs);
+    const found = await req('/api/listings?category=' + category + '&' + param + '=' + encodeURIComponent(value));
+    assert.ok(found.data.listings.some(l => l.id === created.data.listing.id), title);
+  }
+
+  // نشر/بحث محفوظ في قسم محذوف مرفوض، والبحث عنه لا يرجع شيئًا
+  for (const legacy of ['jobs', 'other']) {
+    const rejected = await req('/api/listings', { method: 'POST', token: seller, body: { title: 'إعلان قسم قديم', category: legacy, city: 'الرياض', price: 100, description: '' } });
+    assert.equal(rejected.status, 400);
+    assert.match(rejected.data.error, /الأقسام المتاحة الآن/);
+    assert.equal((await req('/api/listings?category=' + legacy)).data.listings.length, 0);
+    assert.equal((await req('/api/my/saved-searches', { method: 'POST', token: seller, body: { category: legacy } })).status, 400);
+  }
+
+  // الواجهة: ثمانية أقسام وتنبيه سلامة التجميل وأصول v11، بلا قوائم وظائف/أخرى
+  const js = await (await fetch(base + '/app.js?v=11')).text();
+  for (const name of ['سيارات', 'أجهزة', 'حيوانات', 'عقارات', 'أثاث', 'مستحضرات تجميل', 'معدات', 'أواني منزلية']) assert.match(js, new RegExp(name));
+  assert.doesNotMatch(js, /id:'jobs'|id:'other'/);
+  assert.match(js, /المنتجات المقلدة قد تضر البشرة/);
+  assert.doesNotMatch(js, /\?\.|\?\?|catch \{/);
+  const home = await (await fetch(base + '/')).text();
+  assert.match(home, /styles\.css\?v=11/);
+  assert.match(home, /app\.js\?v=11/);
+  assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v11/);
+});
+
+test('بيانات الأقسام القديمة محفوظة لكن مخفية، وإعلان سيارة حقيقي يبقى ظاهرًا', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'souq-legacy-'));
+  const file = path.join(dir, 'store.json');
+  const mk = (id, category, title, price, specs) => ({ id, category, title, price, city: 'الرياض', icon: '📦',
+    description: '', sellerId: 'legacy-owner', sellerName: 'عبود', status: 'active', images: [], featuredUntil: null,
+    specs: specs || {}, priceHistory: [], createdAt: Date.now(), publishedAt: Date.now(), type: 'fixed', views: 0 });
+  fs.writeFileSync(file, JSON.stringify({ users: [], sessions: [], favorites: {}, orders: [], transactions: [],
+    conversations: [], messages: [], offers: [], ratings: [], notifications: [], reports: [], bids: [],
+    walletTransactions: [], savedSearches: [], verificationRequests: [], coupons: [], fraudFlags: [], auditLog: [],
+    settings: { preModeration: false },
+    listings: [
+      mk('legacy-job-1', 'jobs', 'وظيفة قديمة محفوظة', 5000),
+      mk('legacy-other-1', 'other', 'سلعة أخرى قديمة محفوظة', 300),
+      mk('real-spark-1', 'cars', 'شفروليه سبارك 2019', 10000, { brand: 'شفروليه', model: 'سبارك', year: 2019 }),
+    ] }));
+  const legacy = createApp({ dataFile: file, adminToken: ADMIN, now: () => now });
+  await new Promise(r => legacy.server.listen(0, r));
+  const lbase = 'http://127.0.0.1:' + legacy.server.address().port;
+  try {
+    const all = await (await fetch(lbase + '/api/listings')).json();
+    assert.deepEqual(all.listings.map(l => l.id), ['real-spark-1']); // سبارك ظاهر، والقديم مخفي، والتجريبي مخفي لوجود حقيقي
+    assert.equal((await fetch(lbase + '/api/listings/legacy-job-1')).status, 404);
+    assert.equal((await fetch(lbase + '/ad/legacy-other-1')).status, 404);
+    const spark = await (await fetch(lbase + '/api/listings/real-spark-1')).json();
+    assert.equal(spark.listing.title, 'شفروليه سبارك 2019');
+    assert.ok(spark.similar.every(l => l.category !== 'jobs' && l.category !== 'other'));
+    // البيانات القديمة لم تُحذف من الملف
+    const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
+    assert.ok(saved.listings.some(l => l.id === 'legacy-job-1'));
+    assert.ok(saved.listings.some(l => l.id === 'legacy-other-1'));
+  } finally { legacy.server.close(); }
 });

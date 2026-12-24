@@ -1,7 +1,7 @@
 'use strict';
 const $ = (s) => document.querySelector(s);
 const app = $('#app');
-let meta = { categories: [{id:'cars',name:'سيارات',icon:'🚗'},{id:'electronics',name:'جولات وإلكترونيات',icon:'📱'},{id:'realestate',name:'عقارات',icon:'🏠'},{id:'furniture',name:'أثاث',icon:'🛋️'},{id:'jobs',name:'وظائف',icon:'💼'},{id:'other',name:'أخرى',icon:'📦'}], cities: ['الرياض','جدة','مكة المكرمة','المدينة المنورة','الدمام','الخبر','الطائف','تبوك','أبها','حائل','القصيم','جازان'], commissionRate: 0.05, featuredPricePerDay: 20, shippingFee: 30, storePricePerMonth: 99, freeListingLimit: 5, storeListingLimit: 50, maxImages: 5, specFields: {}, carMakes: {}, preModeration: false };
+let meta = { categories: [{id:'cars',name:'سيارات',icon:'🚗'},{id:'electronics',name:'أجهزة',icon:'📱'},{id:'animals',name:'حيوانات',icon:'🐾'},{id:'realestate',name:'عقارات',icon:'🏠'},{id:'furniture',name:'أثاث',icon:'🛋️'},{id:'cosmetics',name:'مستحضرات تجميل',icon:'💄'},{id:'equipment',name:'معدات',icon:'🏗️'},{id:'kitchenware',name:'أواني منزلية',icon:'🍳'}], cities: ['الرياض','جدة','مكة المكرمة','المدينة المنورة','الدمام','الخبر','الطائف','تبوك','أبها','حائل','القصيم','جازان'], commissionRate: 0.05, featuredPricePerDay: 20, shippingFee: 30, storePricePerMonth: 99, freeListingLimit: 5, storeListingLimit: 50, maxImages: 5, specFields: {}, carMakes: {}, preModeration: false };
 function storageGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
 function storageSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
 function storageRemove(k) { try { localStorage.removeItem(k); } catch (e) {} }
@@ -18,7 +18,8 @@ let readingPostPhotos = 0;
 let readingChatPhotos = 0;
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const money = (n) => Number(n).toLocaleString('ar-SA') + ' ر.س';
-const catName = (id) => (meta.categories.find(c => c.id === id) || {}).name || id;
+const LEGACY_CAT_NAMES = { jobs: 'وظائف', other: 'أخرى' };
+const catName = (id) => (meta.categories.find(c => c.id === id) || {}).name || LEGACY_CAT_NAMES[id] || id;
 const stars = (avg, count) => avg == null ? 'لا تقييم بعد' : '⭐ ' + avg + ' (' + count + ')';
 const STATUS = { held: '💰 المبلغ محجوز عند المنصة', shipped: '🚚 تم الشحن/التسليم — بانتظار تأكيد الاستلام', completed: '✅ مكتملة — تم خصم العمولة وتحويل البائع', disputed: '⚠️ نزاع مفتوح — المبلغ محجوز', refunded: '↩️ ملغية/مستردة للشاري' };
 const OFFER_STATUS = { pending: '⏳ بانتظار رد البائع', accepted: '✅ مقبول — بدأ الضمان', rejected: '❌ مرفوض' };
@@ -115,13 +116,13 @@ const I18N = {
   ar: { skip: 'تخطَّ إلى المحتوى', brand: 'غالي', tagline: 'بيع واشترِ بضمان — فلوسك محجوزة لحد ما تستلم',
     demo: '⚠️ نسخة تجريبية: الدفع محاكاة بدون فلوس حقيقية. التشغيل الحقيقي يحتاج شركة دفع/ضمان مرخصة في السعودية.',
     footer: 'غالي © — عمولة المنصة تُخصم من المبلغ المحجوز قبل تحويل الباقي للبائع، فحق المنصة وحق الطرفين مضمون.',
-    searchPh: '🔍 ابحث عن سيارة، جوال، شقة...', allCities: 'كل المدن', priceFrom: 'السعر من', priceTo: 'السعر إلى',
+    searchPh: '🔍 ابحث عن سيارة، جوال، قطة، شقة، كنب...', allCities: 'كل المدن', priceFrom: 'السعر من', priceTo: 'السعر إلى',
     allTypes: 'كل الأنواع', fixed: 'بيع مباشر', auctions: '🔨 مزادات', search: 'بحث', saveSearch: '🔔 نبهني عند نزول إعلان مشابه',
     all: 'الكل', loading: 'جاري التحميل...', noResults: 'لا توجد إعلانات مطابقة 🔍', login: 'تسجيل الدخول / حساب جديد', logout: 'خروج', hello: '👋 أهلًا ' },
   en: { skip: 'Skip to content', brand: 'Ghali', tagline: 'Buy and sell with escrow — your money is held until you receive',
     demo: '⚠️ Demo version: payments are simulated, no real money. Real operation needs a licensed Saudi payment/escrow provider.',
     footer: 'Ghali © — platform commission is deducted from the held amount before paying the seller, so everyone\'s rights are guaranteed.',
-    searchPh: '🔍 Search cars, phones, apartments...', allCities: 'All cities', priceFrom: 'Price from', priceTo: 'Price to',
+    searchPh: '🔍 Search cars, phones, pets, apartments, furniture...', allCities: 'All cities', priceFrom: 'Price from', priceTo: 'Price to',
     allTypes: 'All types', fixed: 'Fixed price', auctions: '🔨 Auctions', search: 'Search', saveSearch: '🔔 Alert me about similar ads',
     all: 'All', loading: 'Loading...', noResults: 'No matching listings 🔍', login: 'Log in / New account', logout: 'Log out', hello: '👋 Hello ' },
 };
@@ -244,7 +245,7 @@ async function home() {
 }
 function advFiltersHtml() {
   const fields = specFields(activeCat);
-  if (!fields.length) return '<div class="meta">اختر قسم سيارات/عقارات/جولات لتظهر فلاتر مواصفات متقدمة.</div>';
+  if (!fields.length) return '<div class="meta">اختر قسمًا لتظهر فلاتر مواصفاته المتقدمة.</div>';
   return '<b>🎛️ فلاتر مواصفات ' + esc(catName(activeCat)) + ':</b><div class="adv-grid">' + fields.map(f => {
     if (activeCat === 'cars' && f.key === 'brand')
       return '<div>' + carBrandSelectHtml('f_', '', 'filterCarChanged()') + '</div>';
@@ -363,6 +364,7 @@ window.detail = async (id) => {
       <a href="#" onclick="event.preventDefault();sellerPage('${l.sellerId}')">${esc(l.sellerName)}</a> ${badges(l)} • ${stars(l.ratingAvg, l.ratingCount)}</div>
     <p style="line-height:1.9">${esc(l.description)}</p>
     ${specsHtml(l)}
+    ${l.category === 'cosmetics' ? '<div class="meta">💄 تنبيه سلامة: تأكد أن المنتج أصلي وغير منتهي الصلاحية قبل الشراء — المنتجات المقلدة قد تضر البشرة.</div>' : ''}
     <div class="share-actions"><a class="btn whatsapp-btn" target="_blank" rel="noopener"
       href="https://wa.me/?text=${encodeURIComponent(l.title + ' — ' + money(l.price) + ' في ' + l.city + ' | الشراء بالضمان في غالي: ' + shareUrl(l.id))}">💬 شارك الإعلان في واتساب</a>
     <div class="row"><button class="btn gray small" onclick="copyShare('${l.id}')">🔗 نسخ رابط الإعلان</button>
@@ -626,7 +628,8 @@ function post() {
     <div id="m"></div><button id="submitPostBtn" class="btn" onclick="submitPost()">نشر الإعلان الآن</button></div>`;
   postSuggestion();
 }
-window.postCatChanged = () => { $('#postSpecs').innerHTML = specInputsHtml($('#c').value); postSuggestion(); };
+window.postCatChanged = () => { $('#postSpecs').innerHTML = specInputsHtml($('#c').value)
+  + ($('#c').value === 'cosmetics' ? '<div class="meta">💄 تنبيه سلامة: انشر المنتجات الأصلية فقط، واذكر تاريخ الانتهاء إن وجد — المنتجات المقلدة قد تضر البشرة وتُحذف.</div>' : ''); postSuggestion(); };
 window.postSuggestion = () => {
   loadSuggestion($('#c').value, $('#city').value, specValue('spec_', 'brand'), '', 'suggestionBox'); };
 window.pickPhotos = (input) => {

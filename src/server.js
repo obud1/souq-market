@@ -4,14 +4,24 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 
+// الأقسام الظاهرة للمستخدم فقط (طلب Obud 2026-12-24): سيارات، أجهزة، حيوانات، عقارات، أثاث، مستحضرات تجميل، معدات، أواني منزلية
 const CATEGORIES = [
   { id: 'cars', name: 'سيارات', icon: '🚗' },
-  { id: 'electronics', name: 'جولات وإلكترونيات', icon: '📱' },
+  { id: 'electronics', name: 'أجهزة', icon: '📱' },
+  { id: 'animals', name: 'حيوانات', icon: '🐾' },
   { id: 'realestate', name: 'عقارات', icon: '🏠' },
   { id: 'furniture', name: 'أثاث', icon: '🛋️' },
+  { id: 'cosmetics', name: 'مستحضرات تجميل', icon: '💄' },
+  { id: 'equipment', name: 'معدات', icon: '🏗️' },
+  { id: 'kitchenware', name: 'أواني منزلية', icon: '🍳' },
+];
+// أقسام قديمة أُزيلت من الواجهة/القوائم: بياناتها تبقى محفوظة ولا تظهر افتراضيًا
+const LEGACY_CATEGORIES = [
   { id: 'jobs', name: 'وظائف', icon: '💼' },
   { id: 'other', name: 'أخرى', icon: '📦' },
 ];
+const VISIBLE_CATEGORY_IDS = CATEGORIES.map(c => c.id);
+const isVisibleCategory = (id) => VISIBLE_CATEGORY_IDS.includes(id);
 const CITIES = ['الرياض', 'جدة', 'مكة المكرمة', 'المدينة المنورة', 'الدمام', 'الخبر', 'الطائف', 'تبوك', 'أبها', 'حائل', 'القصيم', 'جازان'];
 // مواصفات حسب القسم (v4): تُحفظ في الإعلان وتُعرض ويُصفّى بها
 const SPEC_FIELDS = {
@@ -29,9 +39,34 @@ const SPEC_FIELDS = {
     { key: 'district', label: 'الحي', type: 'text', placeholder: 'مثال: النرجس' },
   ],
   electronics: [
-    { key: 'brand', label: 'الماركة', type: 'text', placeholder: 'مثال: آيفون / سامسونج' },
+    { key: 'deviceType', label: 'نوع الجهاز', type: 'select', options: ['جوال', 'لابتوب', 'تلفزيون', 'ثلاجة', 'غسالة', 'مكيف', 'أخرى'] },
+    { key: 'brand', label: 'الشركة', type: 'text', placeholder: 'مثال: آيفون / سامسونج / إل جي' },
     { key: 'capacity', label: 'السعة', type: 'select', options: ['64GB', '128GB', '256GB', '512GB', '1TB', 'أخرى'] },
     { key: 'condition', label: 'الحالة', type: 'select', options: ['جديد', 'شبه جديد', 'مستعمل ممتاز', 'مستعمل', 'يحتاج صيانة'] },
+  ],
+  animals: [
+    { key: 'animalType', label: 'النوع', type: 'select', options: ['قطط', 'كلاب', 'طيور', 'خيول', 'إبل', 'أغنام', 'أسماك', 'أخرى'] },
+    { key: 'age', label: 'العمر', type: 'text', placeholder: 'مثال: 6 شهور / سنتان' },
+    { key: 'gender', label: 'الجنس', type: 'select', options: ['ذكر', 'أنثى'] },
+  ],
+  furniture: [
+    { key: 'furnitureType', label: 'النوع', type: 'select', options: ['كنب', 'غرفة نوم', 'طاولات', 'كراسي', 'دواليب', 'مكاتب', 'أخرى'] },
+    { key: 'condition', label: 'الحالة', type: 'select', options: ['جديد', 'شبه جديد', 'مستعمل ممتاز', 'مستعمل', 'يحتاج صيانة'] },
+  ],
+  cosmetics: [
+    { key: 'cosmeticType', label: 'النوع', type: 'select', options: ['عطور', 'مكياج', 'عناية بالبشرة', 'عناية بالشعر', 'أخرى'] },
+    { key: 'brand', label: 'الماركة', type: 'text', placeholder: 'مثال: ديور / لوريال' },
+    { key: 'condition', label: 'الحالة', type: 'select', options: ['جديد', 'مستعمل'] },
+  ],
+  equipment: [
+    { key: 'equipmentType', label: 'النوع', type: 'select', options: ['صناعية', 'بناء', 'زراعية', 'ورش', 'أخرى'] },
+    { key: 'brand', label: 'الماركة', type: 'text', placeholder: 'مثال: كاتربيلر / بوش' },
+    { key: 'condition', label: 'الحالة', type: 'select', options: ['جديد', 'شبه جديد', 'مستعمل ممتاز', 'مستعمل', 'يحتاج صيانة'] },
+  ],
+  kitchenware: [
+    { key: 'kitchenType', label: 'النوع', type: 'select', options: ['قدور', 'مقالي', 'صحون', 'أكواب', 'أدوات طبخ', 'أطقم سفرة', 'أخرى'] },
+    { key: 'material', label: 'المادة', type: 'select', options: ['ستانلس', 'ألمنيوم', 'سيراميك', 'زجاج', 'بلاستيك', 'خشب', 'أخرى'] },
+    { key: 'condition', label: 'الحالة', type: 'select', options: ['جديد', 'شبه جديد', 'مستعمل ممتاز', 'مستعمل'] },
   ],
 };
 
@@ -160,16 +195,19 @@ function seedListings() {
   const rows = [
     ['cars', 'تويوتا كامري 2021 فل كامل', 78000, 'الرياض', '🚗', 'كامري هايبرد، ممشى 85 ألف، صيانة وكالة، خالية من الحوادث، استمارة وفحص جديد.', { brand:'تويوتا', model:'كامري', year:2021, gear:'أوتوماتيك', mileage:85000 }],
     ['cars', 'هيونداي إلنترا 2020', 46500, 'جدة', '🚙', 'إلنترا أوتوماتيك، ممشى 120 ألف، مكيف بارد، جاهزة للنقل.', { brand:'هيونداي', model:'إلنترا', year:2020, gear:'أوتوماتيك', mileage:120000 }],
-    ['electronics', 'آيفون 15 برو ماكس 256GB', 4200, 'الرياض', '📱', 'لون تيتانيوم، بطارية 94%، مع العلبة والشاحن، بدون خدوش.', { brand:'آيفون', capacity:'256GB', condition:'شبه جديد' }],
-    ['electronics', 'سامسونج جالكسي S24 ألترا', 3650, 'الدمام', '📲', '512GB، قلم أصلي، ضمان محلي باقي 8 شهور.', { brand:'سامسونج', capacity:'512GB', condition:'مستعمل ممتاز' }],
-    ['electronics', 'لابتوب ماك بوك إير M2', 3400, 'الخبر', '💻', 'رام 16GB، تخزين 512GB، دورات بطارية قليلة، حالة ممتازة.', { brand:'آبل', capacity:'512GB', condition:'مستعمل ممتاز' }],
+    ['electronics', 'آيفون 15 برو ماكس 256GB', 4200, 'الرياض', '📱', 'لون تيتانيوم، بطارية 94%، مع العلبة والشاحن، بدون خدوش.', { deviceType:'جوال', brand:'آيفون', capacity:'256GB', condition:'شبه جديد' }],
+    ['electronics', 'سامسونج جالكسي S24 ألترا', 3650, 'الدمام', '📲', '512GB، قلم أصلي، ضمان محلي باقي 8 شهور.', { deviceType:'جوال', brand:'سامسونج', capacity:'512GB', condition:'مستعمل ممتاز' }],
+    ['electronics', 'لابتوب ماك بوك إير M2', 3400, 'الخبر', '💻', 'رام 16GB، تخزين 512GB، دورات بطارية قليلة، حالة ممتازة.', { deviceType:'لابتوب', brand:'آبل', capacity:'512GB', condition:'مستعمل ممتاز' }],
     ['realestate', 'شقة للإيجار 3 غرف بحي النرجس', 38000, 'الرياض', '🏠', 'شقة جديدة، مدخلين، مطبخ راكب، موقف خاص، الإيجار سنوي.', { propertyType:'شقة', rooms:3, area:140, district:'النرجس' }],
     ['realestate', 'فيلا دوبلكس للبيع بحي الياسمين', 1450000, 'جدة', '🏡', 'مساحة 300م، 5 غرف نوم، مجلس ومقلط، تشطيب راقي.', { propertyType:'فيلا', rooms:5, area:300, district:'الياسمين' }],
-    ['furniture', 'كنب مجلس 7 مقاعد قماش', 1800, 'الطائف', '🛋️', 'كنب نظيف جدًا، استخدام سنة، لون بيج، مع الطاولات.'],
-    ['furniture', 'غرفة نوم خشب زان كاملة', 5200, 'مكة المكرمة', '🛏️', 'سرير 180، دولاب 6 أبواب، تسريحة، خشب طبيعي ثقيل.'],
-    ['jobs', 'مطلوب مندوب توصيل بسيارته', 4500, 'الرياض', '🛵', 'راتب شهري + عمولات، دوام مرن، يشترط رخصة سارية.'],
-    ['jobs', 'وظيفة محاسب خبرة سنتين', 6000, 'الدمام', '🧮', 'شركة تجارية تطلب محاسبًا يجيد الإكسل والبرامج المحاسبية.'],
-    ['other', 'دراجة هوائية جبلية مقاس 29', 950, 'أبها', '🚲', 'فرامل هيدروليك، 21 سرعة، استخدام خفيف جدًا.'],
+    ['furniture', 'كنب مجلس 7 مقاعد قماش', 1800, 'الطائف', '🛋️', 'كنب نظيف جدًا، استخدام سنة، لون بيج، مع الطاولات.', { furnitureType:'كنب', condition:'مستعمل ممتاز' }],
+    ['furniture', 'غرفة نوم خشب زان كاملة', 5200, 'مكة المكرمة', '🛏️', 'سرير 180، دولاب 6 أبواب، تسريحة، خشب طبيعي ثقيل.', { furnitureType:'غرفة نوم', condition:'مستعمل ممتاز' }],
+    ['animals', 'قطة شيرازي عمرها 6 شهور', 900, 'الرياض', '🐱', 'قطة أليفة، مطعّمة، متعودة على الليتر بوكس.', { animalType:'قطط', age:'6 شهور', gender:'أنثى' }],
+    ['animals', 'ببغاء كاسكو متكلم', 2800, 'جدة', '🦜', 'كاسكو أفريقي، ينطق كلمات كثيرة، مع القفص.', { animalType:'طيور', age:'سنتان', gender:'ذكر' }],
+    ['cosmetics', 'عطر فرنسي أصلي 100 مل', 450, 'الرياض', '💄', 'عطر جديد مختوم، ثبات وفوحان ممتاز، مع الفاتورة.', { cosmeticType:'عطور', brand:'ديور', condition:'جديد' }],
+    ['equipment', 'مولد كهرباء ديزل 10 كيلو', 6800, 'الدمام', '🏗️', 'مولد بحالة ممتازة، صيانة دورية، مناسب للورش والمزارع.', { equipmentType:'صناعية', brand:'كاتربيلر', condition:'مستعمل ممتاز' }],
+    ['kitchenware', 'طقم قدور ستانلس 10 قطع', 380, 'الخبر', '🍳', 'قدور ستانلس ثقيلة، استخدام خفيف، مع الأغطية.', { kitchenType:'قدور', material:'ستانلس', condition:'مستعمل ممتاز' }],
+    ['electronics', 'تلفزيون سامسونج 65 بوصة 4K', 2300, 'أبها', '📺', 'شاشة نظيفة بدون خطوط، مع الريموت والقاعدة.', { deviceType:'تلفزيون', brand:'سامسونج', condition:'مستعمل ممتاز' }],
   ];
   const listings = rows.map((r, i) => ({
     id: 'seed-' + (i + 1), category: r[0], title: r[1], price: r[2], city: r[3], icon: r[4],
@@ -182,7 +220,7 @@ function seedListings() {
     startPrice: 800, currentBid: null, bidCount: 0, highestBidderId: null, highestBidderName: null,
     endsAt: now + 2 * 24 * 3600e3, auctionStatus: 'active', city: 'الرياض', icon: '⌚',
     description: 'ساعة ذكية بحالة ممتازة مع العلبة. زايد الآن، وعند انتهاء المزاد يبدأ الضمان تلقائيًا بسعر الفوز.',
-    sellerId: 'seed-seller-4', sellerName: 'متجر النخبة', status: 'active', images: [], featuredUntil: null, specs: { brand:'أخرى', condition:'شبه جديد' }, priceHistory: [],
+    sellerId: 'seed-seller-4', sellerName: 'متجر النخبة', status: 'active', images: [], featuredUntil: null, specs: { deviceType:'أخرى', brand:'أخرى', condition:'شبه جديد' }, priceHistory: [],
     createdAt: now - 1800e3, type: 'auction', views: 0 });
   return listings;
 }
@@ -425,11 +463,11 @@ function createApp(options = {}) {
     return { ratingAvg: rows.length ? Math.round(rows.reduce((s, r) => s + r.stars, 0) / rows.length * 10) / 10 : null, ratingCount: rows.length };
   }
   const isSeedListing = (l) => !!l && (String(l.id || '').startsWith('seed-') || String(l.sellerId || '').startsWith('seed-seller-'));
-  const hasRealActiveListings = () => store.listings.some(l => l.status === 'active' && !isSeedListing(l) && !sellerOnVacation(l.sellerId));
+  const hasRealActiveListings = () => store.listings.some(l => l.status === 'active' && isVisibleCategory(l.category) && !isSeedListing(l) && !sellerOnVacation(l.sellerId));
   function similarListings(listing, limit) {
     const hideSeed = hasRealActiveListings();
     return store.listings
-      .filter(l => l.id !== listing.id && l.status === 'active' && !sellerOnVacation(l.sellerId) && (!hideSeed || !isSeedListing(l)))
+      .filter(l => l.id !== listing.id && l.status === 'active' && isVisibleCategory(l.category) && !sellerOnVacation(l.sellerId) && (!hideSeed || !isSeedListing(l)))
       .map(l => {
         let score = 0;
         if (l.category === listing.category) score += 50;
@@ -471,6 +509,7 @@ function createApp(options = {}) {
     return true;
   }
   function alertSavedSearches(listing) {
+    if (!isVisibleCategory(listing.category)) return;
     for (const s of store.savedSearches) {
       if (s.userId === listing.sellerId) continue;
       if (matchesSavedSearch(s, listing))
@@ -620,7 +659,7 @@ function createApp(options = {}) {
   }
   // ---- v4: اقتراح سعر محلي من إعلانات مشابهة ----
   function priceSuggestion({ category, city, brand, excludeId }) {
-    let rows = store.listings.filter(l => l.category === category && l.status === 'active' && l.type !== 'auction' && l.id !== excludeId && l.price > 0);
+    let rows = store.listings.filter(l => isVisibleCategory(category) && l.category === category && l.status === 'active' && l.type !== 'auction' && l.id !== excludeId && l.price > 0);
     let basis = 'إعلانات نشطة في نفس القسم';
     const byCity = city ? rows.filter(l => l.city === city) : [];
     const byBrand = brand ? rows.filter(l => l.specs && String(l.specs.brand || '').includes(brand)) : [];
@@ -662,6 +701,7 @@ function createApp(options = {}) {
   }
   // ---- v4: تنبيه انخفاض السعر للمفضلة والبحث المحفوظ ----
   function notifyPriceDrop(listing, oldPrice) {
+    if (!isVisibleCategory(listing.category)) return 0;
     const text = '📉 انخفض سعر «' + listing.title + '» من ' + oldPrice + ' إلى ' + listing.price + ' ر.س في ' + listing.city + '.';
     const targets = new Set();
     for (const [uid, ids] of Object.entries(store.favorites))
@@ -726,7 +766,7 @@ function createApp(options = {}) {
     }
     if (method === 'GET' && p === '/sw.js') {
       res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Service-Worker-Allowed': '/' });
-      return res.end("const C='ghali-v10';self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(['/','/app.js?v=10','/styles.css?v=10','/manifest.webmanifest','/icon.svg'])).then(()=>self.skipWaiting()))});"
+      return res.end("const C='ghali-v11';self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(['/','/app.js?v=11','/styles.css?v=11','/manifest.webmanifest','/icon.svg'])).then(()=>self.skipWaiting()))});"
         + "self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});"
         + "self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||e.request.url.includes('/api/'))return;e.respondWith(fetch(e.request).then(r=>{const cp=r.clone();caches.open(C).then(c=>c.put(e.request,cp));return r}).catch(()=>caches.match(e.request)))})");
     }
@@ -734,7 +774,7 @@ function createApp(options = {}) {
     const shareMatch = p.match(/^\/ad\/([\w-]+)$/);
     if (shareMatch && method === 'GET') {
       const l = store.listings.find(x => x.id === shareMatch[1]);
-      if (!l || ['hidden', 'deleted'].includes(l.status)) return send(res, 404, { error: 'الإعلان غير موجود' });
+      if (!l || ['hidden', 'deleted'].includes(l.status) || !isVisibleCategory(l.category)) return send(res, 404, { error: 'الإعلان غير موجود' });
       const escHtml = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
       const origin = 'http://' + (req.headers.host || 'localhost');
       const shareUrl = origin + '/ad/' + l.id;
@@ -755,7 +795,7 @@ function createApp(options = {}) {
         + '<meta property="og:image" content="' + escHtml(img) + '">'
         + '<meta name="twitter:card" content="summary_large_image">'
         + '<link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon.svg">'
-        + '<link rel="stylesheet" href="/styles.css?v=10"></head><body>'
+        + '<link rel="stylesheet" href="/styles.css?v=11"></head><body>'
         + '<header><div class="header-inner"><div class="brand-row"><div class="brand-mark">غ</div><div><div class="logo">غالي<span class="logo-dot">.</span></div><div class="tagline">بيع واشترِ بضمان</div></div></div></div></header>'
         + '<main><div class="panel"><div class="big-icon">' + escHtml(l.icon) + '</div>'
         + '<h2>' + escHtml(l.title) + '</h2><div class="price" style="font-size:26px">' + l.price + ' ر.س</div>'
@@ -788,7 +828,7 @@ function createApp(options = {}) {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
       return res.end('<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">'
         + '<meta name="viewport" content="width=device-width, initial-scale=1"><title>' + escHtml(title) + ' — غالي</title>'
-        + '<link rel="stylesheet" href="/styles.css?v=10"></head><body>'
+        + '<link rel="stylesheet" href="/styles.css?v=11"></head><body>'
         + '<header><div class="header-inner"><div class="brand-row"><div class="brand-mark">غ</div><div><div class="logo">غالي<span class="logo-dot">.</span></div><div class="tagline">بيع واشترِ بضمان</div></div></div></div></header>'
         + '<main><div class="panel"><h2>' + escHtml(title) + '</h2>'
         + '<div class="msg err">⚠️ مسودة للنسخة التجريبية — تحتاج مراجعة واعتمادًا قانونيًا قبل الإنتاج الحقيقي، والدفع حاليًا محاكاة بدون فلوس حقيقية.</div>'
@@ -900,7 +940,7 @@ function createApp(options = {}) {
         store: { ...user.store, ownerId: sid, ownerName: user.name, badge: storeActive(user),
           verified: !!user.verified, ...ratingSummary(sid),
           completedDeals: store.orders.filter(o => o.sellerId === sid && o.status === 'completed').length },
-        listings: store.listings.filter(l => l.sellerId === sid && l.status === 'active' && !sellerOnVacation(sid)).map(publicListing),
+        listings: store.listings.filter(l => l.sellerId === sid && l.status === 'active' && isVisibleCategory(l.category) && !sellerOnVacation(sid)).map(publicListing),
       });
     }
 
@@ -926,6 +966,8 @@ function createApp(options = {}) {
     if (p === '/api/my/saved-searches' && method === 'POST') {
       const u = authUser(req); if (!u) return send(res, 401, { error: 'سجل الدخول أولًا' });
       const b = await readBody(req) || {};
+      if (b.category && !isVisibleCategory(b.category))
+        return send(res, 400, { error: 'الأقسام المتاحة الآن: سيارات، أجهزة، حيوانات، عقارات، أثاث، مستحضرات تجميل، معدات، أواني منزلية فقط' });
       const row = { id: id('search'), userId: u.id, q: clean(b.q, 100),
         category: CATEGORIES.some(c => c.id === b.category) ? b.category : '',
         city: CITIES.includes(b.city) ? b.city : '',
@@ -980,13 +1022,14 @@ function createApp(options = {}) {
         const rowNo = i + 2;
         const title = clean(r[col.title], 120);
         const price = Math.round(Number(String(r[col.price] || '').replace(/[^0-9.]/g, '')));
-        const catRaw = col.category >= 0 ? clean(r[col.category], 60) : 'other';
-        const category = (CATEGORIES.find(c => c.id === catRaw || c.name === catRaw) || {}).id;
+        const catRaw = col.category >= 0 ? clean(r[col.category], 60) : '';
+        const category = (CATEGORIES.find(c => c.id === catRaw || c.name === catRaw
+          || (c.id === 'electronics' && catRaw === 'جولات وإلكترونيات')) || {}).id;
         const cityRaw = col.city >= 0 ? clean(r[col.city], 60) : 'الرياض';
         const description = col.description >= 0 ? clean(r[col.description], 2000) : '';
         if (!title) return errors.push({ row: rowNo, error: 'العنوان فارغ' });
         if (!(price > 0)) return errors.push({ row: rowNo, error: 'السعر غير صحيح' });
-        if (!category) return errors.push({ row: rowNo, error: 'قسم غير معروف: ' + catRaw });
+        if (!category) return errors.push({ row: rowNo, error: 'قسم غير متاح الآن: ' + (catRaw || '(فارغ)') + ' — الأقسام المتاحة: سيارات، أجهزة، حيوانات، عقارات، أثاث، مستحضرات تجميل، معدات، أواني منزلية' });
         if (!CITIES.includes(cityRaw)) return errors.push({ row: rowNo, error: 'مدينة غير معروفة: ' + cityRaw });
         const banned = checkBanned(title + ' ' + description);
         if (banned.error) return errors.push({ row: rowNo, error: banned.error });
@@ -1082,7 +1125,7 @@ function createApp(options = {}) {
 
     // ---- اقتراح سعر ذكي محلي ----
     if (p === '/api/price-suggestion' && method === 'GET') {
-      const category = CATEGORIES.some(c => c.id === url.searchParams.get('category')) ? url.searchParams.get('category') : 'other';
+      const category = CATEGORIES.some(c => c.id === url.searchParams.get('category')) ? url.searchParams.get('category') : '';
       return send(res, 200, priceSuggestion({ category, city: clean(url.searchParams.get('city') || '', 60),
         brand: clean(url.searchParams.get('brand') || '', 60), excludeId: clean(url.searchParams.get('excludeId') || '', 80) }));
     }
@@ -1095,7 +1138,7 @@ function createApp(options = {}) {
       const min = Number(url.searchParams.get('minPrice')) || 0;
       const max = Number(url.searchParams.get('maxPrice')) || Infinity;
       const realActive = hasRealActiveListings();
-      let rows = store.listings.filter(l => l.status === 'active' && !sellerOnVacation(l.sellerId) && (!realActive || !isSeedListing(l)));
+      let rows = store.listings.filter(l => l.status === 'active' && isVisibleCategory(l.category) && !sellerOnVacation(l.sellerId) && (!realActive || !isSeedListing(l)));
       const type = url.searchParams.get('type') || '';
       if (type) rows = rows.filter(l => (l.type || 'fixed') === type);
       if (cat) rows = rows.filter(l => l.category === cat);
@@ -1122,6 +1165,7 @@ function createApp(options = {}) {
       const l = store.listings.find(x => x.id === listingMatch[1]);
       const viewer = authUser(req);
       if (!l || l.status === 'hidden' || l.status === 'deleted'
+        || (!isVisibleCategory(l.category) && (!viewer || viewer.id !== l.sellerId))
         || (['paused', 'pending_review', 'scheduled'].includes(l.status) && (!viewer || viewer.id !== l.sellerId)))
         return send(res, 404, { error: 'الإعلان غير موجود' });
       if (!viewer || viewer.id !== l.sellerId) { l.views = (l.views || 0) + 1; persist(); }
@@ -1136,7 +1180,8 @@ function createApp(options = {}) {
       const b = await readBody(req); if (!b) return send(res, 400, { error: 'بيانات غير صالحة' });
       const title = clean(b.title, 120), description = clean(b.description, 2000);
       const price = Math.round(Number(b.price));
-      const category = CATEGORIES.some(c => c.id === b.category) ? b.category : 'other';
+      const category = CATEGORIES.some(c => c.id === b.category) ? b.category : '';
+      if (!category) return send(res, 400, { error: 'الأقسام المتاحة الآن: سيارات، أجهزة، حيوانات، عقارات، أثاث، مستحضرات تجميل، معدات، أواني منزلية فقط' });
       const city = CITIES.includes(b.city) ? b.city : 'الرياض';
       if (!title || !(price > 0)) return send(res, 400, { error: 'أدخل عنوانًا وسعرًا صحيحًا' });
       const banned = checkBanned(title + ' ' + description);
@@ -1241,7 +1286,7 @@ function createApp(options = {}) {
           listing.priceHistory.push({ from: oldPrice, to: price, at: nowFn() });
         }
       }
-      if (b.specs != null) listing.specs = sanitizeSpecs(listing.category, b.specs);
+      if (b.specs != null && isVisibleCategory(listing.category)) listing.specs = sanitizeSpecs(listing.category, b.specs); // إعلان قسم قديم: مواصفاته محفوظة كما هي
       if (b.images != null) {
         if (!Array.isArray(b.images) || b.images.length > MAX_IMAGES)
           return send(res, 400, { error: 'الحد الأقصى ' + MAX_IMAGES + ' صور للإعلان' });
@@ -1408,7 +1453,7 @@ function createApp(options = {}) {
           store: user ? user.store : null, storeBadge: storeActive(user),
           memberSince: user ? user.createdAt : null, ...ratingSummary(sid),
           completedDeals: store.orders.filter(o => o.sellerId === sid && o.status === 'completed').length },
-        listings: store.listings.filter(l => l.sellerId === sid && l.status === 'active' && !sellerOnVacation(sid)).map(publicListing),
+        listings: store.listings.filter(l => l.sellerId === sid && l.status === 'active' && isVisibleCategory(l.category) && !sellerOnVacation(sid)).map(publicListing),
         ratings: store.ratings.filter(r => r.rateeId === sid).sort((a, b) => b.at - a.at)
           .map(r => ({ stars: r.stars, comment: r.comment, raterName: r.raterName, listingTitle: r.listingTitle, at: r.at })),
       });
@@ -1418,7 +1463,7 @@ function createApp(options = {}) {
     if (p === '/api/favorites' && method === 'GET') {
       const u = authUser(req); if (!u) return send(res, 401, { error: 'سجل الدخول أولًا' });
       const ids = store.favorites[u.id] || [];
-      return send(res, 200, { listings: store.listings.filter(l => ids.includes(l.id) && l.status !== 'hidden').map(publicListing) });
+      return send(res, 200, { listings: store.listings.filter(l => ids.includes(l.id) && l.status !== 'hidden' && isVisibleCategory(l.category)).map(publicListing) });
     }
     const favMatch = p.match(/^\/api\/favorites\/([\w-]+)$/);
     if (favMatch && method === 'POST') {
@@ -1435,7 +1480,7 @@ function createApp(options = {}) {
       const u = authUser(req); if (!u) return send(res, 401, { error: 'سجل الدخول أولًا للمحادثة' });
       const b = await readBody(req); if (!b) return send(res, 400, { error: 'بيانات غير صالحة' });
       const listing = store.listings.find(l => l.id === b.listingId);
-      if (!listing || listing.status === 'hidden') return send(res, 404, { error: 'الإعلان غير موجود' });
+      if (!listing || listing.status === 'hidden' || !isVisibleCategory(listing.category)) return send(res, 404, { error: 'الإعلان غير موجود' });
       if (listing.sellerId === u.id) return send(res, 400, { error: 'هذا إعلانك' });
       let conv = store.conversations.find(c => c.listingId === listing.id && c.buyerId === u.id);
       if (!conv) {
@@ -1502,7 +1547,7 @@ function createApp(options = {}) {
       const u = authUser(req); if (!u) return send(res, 401, { error: 'سجل الدخول أولًا لتقديم عرض' });
       const b = await readBody(req); if (!b) return send(res, 400, { error: 'بيانات غير صالحة' });
       const listing = store.listings.find(l => l.id === b.listingId);
-      if (!listing || listing.status !== 'active') return send(res, 404, { error: 'الإعلان غير متاح' });
+      if (!listing || !isVisibleCategory(listing.category) || listing.status !== 'active') return send(res, 404, { error: 'الإعلان غير متاح' });
       if (listing.type === 'auction') return send(res, 400, { error: 'هذا مزاد — زايد من صفحة المزاد بدل تقديم عرض' });
       if (listing.sellerId === u.id) return send(res, 400, { error: 'لا يمكنك تقديم عرض على إعلانك' });
       const vacOffer = sellerOnVacation(listing.sellerId);
@@ -1541,7 +1586,7 @@ function createApp(options = {}) {
         return send(res, 200, { offer });
       }
       const listing = store.listings.find(l => l.id === offer.listingId);
-      if (!listing || listing.status !== 'active') return send(res, 409, { error: 'الإعلان لم يعد متاحًا' });
+      if (!listing || !isVisibleCategory(listing.category) || listing.status !== 'active') return send(res, 409, { error: 'الإعلان لم يعد متاحًا' });
       if (sellerOnVacation(listing.sellerId)) return send(res, 409, { error: '🏖️ أنت في وضع إجازة — أوقف الإجازة أولًا لقبول العروض وبدء الضمان.' });
       const buyer = store.users.find(x => x.id === offer.buyerId);
       if (!buyer) return send(res, 404, { error: 'حساب الشاري غير موجود' });
@@ -1577,7 +1622,7 @@ function createApp(options = {}) {
       const u = authUser(req); if (!u) return send(res, 401, { error: 'سجل الدخول أولًا للشراء بالضمان' });
       const b = await readBody(req); if (!b) return send(res, 400, { error: 'بيانات غير صالحة' });
       const listing = store.listings.find(l => l.id === b.listingId);
-      if (!listing || listing.status !== 'active') return send(res, 404, { error: 'الإعلان غير متاح للشراء' });
+      if (!listing || !isVisibleCategory(listing.category) || listing.status !== 'active') return send(res, 404, { error: 'الإعلان غير متاح للشراء' });
       if (listing.type === 'auction') return send(res, 400, { error: 'هذا مزاد — زايد عليه وعند انتهائه يبدأ الضمان للفائز' });
       if (listing.sellerId === u.id) return send(res, 400, { error: 'لا يمكنك شراء إعلانك' });
       const vacBuy = sellerOnVacation(listing.sellerId);
@@ -1971,4 +2016,4 @@ if (require.main === module) {
   const { server } = createApp();
   server.listen(port, () => console.log('غالي يعمل على http://localhost:' + port));
 }
-module.exports = { createApp, CATEGORIES, CITIES, SPEC_FIELDS };
+module.exports = { createApp, CATEGORIES, LEGACY_CATEGORIES, CITIES, SPEC_FIELDS };

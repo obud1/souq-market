@@ -85,6 +85,10 @@ input:focus,select:focus,textarea:focus{border-color:#7c3aed;outline:3px solid r
 .card .icon{font-size:68px;text-align:center;background:radial-gradient(circle at 82% 12%,rgba(255,255,255,.85),rgba(255,255,255,0) 32%),linear-gradient(145deg,#ede9fe,#ffe4d6);padding:34px 0 29px}
 .card .icon.cat-cars{background:radial-gradient(circle at 82% 12%,rgba(255,255,255,.9),rgba(255,255,255,0) 32%),linear-gradient(145deg,#ffedd5,#fecdd3)}
 .card .icon.cat-electronics{background:radial-gradient(circle at 82% 12%,rgba(255,255,255,.9),rgba(255,255,255,0) 32%),linear-gradient(145deg,#e0f2fe,#ddd6fe)}
+.card .icon.cat-animals{background:radial-gradient(circle at 82% 12%,rgba(255,255,255,.9),rgba(255,255,255,0) 32%),linear-gradient(145deg,#dcfce7,#fef9c3)}
+.card .icon.cat-cosmetics{background:radial-gradient(circle at 82% 12%,rgba(255,255,255,.9),rgba(255,255,255,0) 32%),linear-gradient(145deg,#fce7f3,#fbcfe8)}
+.card .icon.cat-equipment{background:radial-gradient(circle at 82% 12%,rgba(255,255,255,.9),rgba(255,255,255,0) 32%),linear-gradient(145deg,#fef3c7,#fed7aa)}
+.card .icon.cat-kitchenware{background:radial-gradient(circle at 82% 12%,rgba(255,255,255,.9),rgba(255,255,255,0) 32%),linear-gradient(145deg,#ffedd5,#dcfce7)}
 .card .icon.cat-realestate{background:radial-gradient(circle at 82% 12%,rgba(255,255,255,.9),rgba(255,255,255,0) 32%),linear-gradient(145deg,#fce7f3,#ffedd5)}
 .card .icon.cat-furniture{background:radial-gradient(circle at 82% 12%,rgba(255,255,255,.9),rgba(255,255,255,0) 32%),linear-gradient(145deg,#ede9fe,#fce7f3)}
 .card .icon.cat-jobs{background:radial-gradient(circle at 82% 12%,rgba(255,255,255,.9),rgba(255,255,255,0) 32%),linear-gradient(145deg,#fef3c7,#ffedd5)}
