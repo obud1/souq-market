@@ -39,8 +39,8 @@ test('الصفحة الرئيسية والصحة والأقسام', async () => 
   assert.match(await home.text(), /غالي/);
   assert.equal((await req('/health')).data.ok, true);
   const meta = await req('/api/meta');
-  assert.equal(meta.data.categories.length, 8);
-  assert.deepEqual(meta.data.categories.map(c => c.name), ['سيارات', 'أجهزة', 'حيوانات', 'عقارات', 'أثاث', 'مستحضرات تجميل', 'معدات', 'أواني منزلية']);
+  assert.equal(meta.data.categories.length, 13);
+  assert.deepEqual(meta.data.categories.map(c => c.name), ['سيارات', 'أجهزة', 'حيوانات', 'عقارات', 'أثاث', 'مستحضرات تجميل', 'معدات', 'أواني منزلية', 'ملابس وأزياء', 'ساعات ومجوهرات', 'ألعاب إلكترونية', 'خدمات', 'وظائف']);
   assert.equal(meta.data.commissionRate, 0.05);
 });
 
@@ -707,7 +707,7 @@ test('v4: صفحة مشاركة وPWA وبيانات وصفية', async () => {
   assert.equal((await fetch(base + '/icon.svg')).status, 200);
   const sw = await fetch(base + '/sw.js');
   assert.equal(sw.status, 200);
-  assert.match(await sw.text(), /ghali-v11/);
+  assert.match(await sw.text(), /ghali-v12/);
   const home = await (await fetch(base + '/')).text();
   assert.match(home, /manifest\.webmanifest/);
 });
@@ -960,7 +960,7 @@ test('v6: إخفاء التجريبية بعد الحقيقي ومنع التك�
   assert.equal(list.data.demoListingsHidden, true);
   assert.ok(list.data.listings.length >= 1);
   assert.ok(list.data.listings.every(l => !l.isSeed && !String(l.id).startsWith('seed-')));
-  const js = await (await fetch(base + '/app.js?v=11')).text();
+  const js = await (await fetch(base + '/app.js?v=12')).text();
   assert.doesNotMatch(js, /id="publishAt"|جدولة النشر|وقت النشر المجدول/);
   assert.match(js, /submitPostBtn/);
   assert.match(js, /btn\.disabled = true/);
@@ -1002,10 +1002,10 @@ test('v6: صور المحادثة وإعلانات مشابهة وواتساب �
   assert.ok(convList.data.conversations.some(c => c.id === conv.id && c.lastMessage === '📷 صورة'));
 
   const home = await (await fetch(base + '/')).text();
-  assert.match(home, /styles\.css\?v=11/);
-  assert.match(home, /app\.js\?v=11/);
+  assert.match(home, /styles\.css\?v=12/);
+  assert.match(home, /app\.js\?v=12/);
   assert.match(home, /كيف يعمل الضمان/);
-  const js = await (await fetch(base + '/app.js?v=11')).text();
+  const js = await (await fetch(base + '/app.js?v=12')).text();
   assert.match(js, /إعلانات مشابهة/);
   assert.match(js, /whatsapp-btn/);
   assert.match(js, /شارك الإعلان في واتساب/);
@@ -1065,7 +1065,7 @@ test('شركات السيارات وموديلاتها: بيانات وفلتر�
   assert.ok(byCustom.data.listings.some(l => l.id === custom.id));
 
   // الواجهة: اختيار متسلسل في النشر/التعديل والفلاتر، بلا جدولة، أصول v11
-  const js = await (await fetch(base + '/app.js?v=11')).text();
+  const js = await (await fetch(base + '/app.js?v=12')).text();
   assert.match(js, /carBrandSelectHtml/);
   assert.match(js, /carModelSelectHtml/);
   assert.match(js, /carSpecChanged/);
@@ -1076,15 +1076,15 @@ test('شركات السيارات وموديلاتها: بيانات وفلتر�
   assert.doesNotMatch(js, /id="publishAt"|وقت النشر المجدول/);
   assert.doesNotMatch(js, /\?\.|\?\?|catch \{/);
   const home = await (await fetch(base + '/')).text();
-  assert.match(home, /styles\.css\?v=11/);
-  assert.match(home, /app\.js\?v=11/);
-  assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v11/);
+  assert.match(home, /styles\.css\?v=12/);
+  assert.match(home, /app\.js\?v=12/);
+  assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v12/);
   assert.equal((await req('/health')).data.version, 6);
 });
 
-test('الأقسام الثمانية فقط ومواصفات الأجهزة/الحيوانات/الأثاث/التجميل/المعدات/الأواني وإخفاء الوظائف وأخرى', async () => {
+test('الأقسام الثلاثة عشر ومواصفاتها وإخفاء أخرى فقط', async () => {
   const meta = (await req('/api/meta')).data;
-  assert.deepEqual(meta.categories.map(c => c.id), ['cars', 'electronics', 'animals', 'realestate', 'furniture', 'cosmetics', 'equipment', 'kitchenware']);
+  assert.deepEqual(meta.categories.map(c => c.id), ['cars', 'electronics', 'animals', 'realestate', 'furniture', 'cosmetics', 'equipment', 'kitchenware', 'fashion', 'watches', 'gaming', 'services', 'jobs']);
   assert.deepEqual(meta.specFields.electronics.map(f => f.key), ['deviceType', 'brand', 'capacity', 'condition']);
   assert.deepEqual(meta.specFields.electronics[0].options, ['جوال', 'لابتوب', 'تلفزيون', 'ثلاجة', 'غسالة', 'مكيف', 'أخرى']);
   assert.deepEqual(meta.specFields.animals.map(f => f.key), ['animalType', 'age', 'gender']);
@@ -1097,7 +1097,16 @@ test('الأقسام الثمانية فقط ومواصفات الأجهزة/ا�
   assert.deepEqual(meta.specFields.equipment[0].options, ['صناعية', 'بناء', 'زراعية', 'ورش', 'أخرى']);
   assert.deepEqual(meta.specFields.kitchenware.map(f => f.key), ['kitchenType', 'material', 'condition']);
   assert.deepEqual(meta.specFields.kitchenware[0].options, ['قدور', 'مقالي', 'صحون', 'أكواب', 'أدوات طبخ', 'أطقم سفرة', 'أخرى']);
-  assert.equal(meta.specFields.jobs, undefined);
+  assert.deepEqual(meta.specFields.fashion.map(f => f.key), ['fashionType', 'size', 'condition']);
+  assert.deepEqual(meta.specFields.fashion[0].options, ['رجالي', 'نسائي', 'أطفال', 'عبايات', 'أحذية', 'حقائب', 'أخرى']);
+  assert.deepEqual(meta.specFields.watches.map(f => f.key), ['watchType', 'brand', 'condition']);
+  assert.deepEqual(meta.specFields.watches[0].options, ['ساعات', 'ذهب', 'ألماس', 'فضة', 'أحجار كريمة', 'أخرى']);
+  assert.deepEqual(meta.specFields.gaming.map(f => f.key), ['gamingType', 'platform', 'condition']);
+  assert.deepEqual(meta.specFields.gaming[1].options, ['بلايستيشن', 'إكس بوكس', 'نينتندو', 'كمبيوتر', 'جوال']);
+  assert.deepEqual(meta.specFields.services.map(f => f.key), ['serviceType']);
+  assert.deepEqual(meta.specFields.services[0].options, ['صيانة', 'نقل عفش', 'تنظيف', 'تصوير', 'تصميم', 'تعليم', 'أخرى']);
+  assert.deepEqual(meta.specFields.jobs.map(f => f.key), ['jobField', 'workType']);
+  assert.deepEqual(meta.specFields.jobs[1].options, ['كامل', 'جزئي', 'عن بعد']);
   assert.equal(meta.specFields.other, undefined);
 
   const seller = await makeUser('catseller', 'بائع أقسام');
@@ -1108,6 +1117,11 @@ test('الأقسام الثمانية فقط ومواصفات الأجهزة/ا�
     ['cosmetics', 'عطر تجميل فريد', { cosmeticType: 'عطور', brand: 'ديور', condition: 'جديد' }, 'spec_cosmeticType', 'عطور'],
     ['equipment', 'رافعة معدات فريدة', { equipmentType: 'بناء', brand: 'كاتربيلر', condition: 'مستعمل' }, 'spec_equipmentType', 'بناء'],
     ['kitchenware', 'قدر أواني فريد', { kitchenType: 'قدور', material: 'ستانلس', condition: 'شبه جديد' }, 'spec_kitchenType', 'قدور'],
+    ['fashion', 'عباية أزياء فريدة', { fashionType: 'عبايات', size: '54', condition: 'جديد' }, 'spec_fashionType', 'عبايات'],
+    ['watches', 'ساعة مجوهرات فريدة', { watchType: 'ساعات', brand: 'أوميغا', condition: 'شبه جديد' }, 'spec_watchType', 'ساعات'],
+    ['gaming', 'جهاز ألعاب فريد', { gamingType: 'أجهزة ألعاب', platform: 'بلايستيشن', condition: 'مستعمل ممتاز' }, 'spec_platform', 'بلايستيشن'],
+    ['services', 'خدمة نقل فريدة', { serviceType: 'نقل عفش' }, 'spec_serviceType', 'نقل عفش'],
+    ['jobs', 'وظيفة مبيعات فريدة', { jobField: 'مبيعات', workType: 'كامل' }, 'spec_workType', 'كامل'],
   ];
   for (const [category, title, specs, param, value] of cases) {
     const caseSeller = await makeUser('cat.' + category, 'بائع ' + category);
@@ -1118,8 +1132,8 @@ test('الأقسام الثمانية فقط ومواصفات الأجهزة/ا�
     assert.ok(found.data.listings.some(l => l.id === created.data.listing.id), title);
   }
 
-  // نشر/بحث محفوظ في قسم محذوف مرفوض، والبحث عنه لا يرجع شيئًا
-  for (const legacy of ['jobs', 'other']) {
+  // نشر/بحث محفوظ في قسم «أخرى» المحذوف مرفوض، والبحث عنه لا يرجع شيئًا
+  for (const legacy of ['other']) {
     const rejected = await req('/api/listings', { method: 'POST', token: seller, body: { title: 'إعلان قسم قديم', category: legacy, city: 'الرياض', price: 100, description: '' } });
     assert.equal(rejected.status, 400);
     assert.match(rejected.data.error, /الأقسام المتاحة الآن/);
@@ -1127,19 +1141,23 @@ test('الأقسام الثمانية فقط ومواصفات الأجهزة/ا�
     assert.equal((await req('/api/my/saved-searches', { method: 'POST', token: seller, body: { category: legacy } })).status, 400);
   }
 
-  // الواجهة: ثمانية أقسام وتنبيه سلامة التجميل وأصول v11، بلا قوائم وظائف/أخرى
-  const js = await (await fetch(base + '/app.js?v=11')).text();
-  for (const name of ['سيارات', 'أجهزة', 'حيوانات', 'عقارات', 'أثاث', 'مستحضرات تجميل', 'معدات', 'أواني منزلية']) assert.match(js, new RegExp(name));
-  assert.doesNotMatch(js, /id:'jobs'|id:'other'/);
+  // الواجهة: 13 قسمًا وتنبيهات الأقسام الجديدة وأصول v12، بلا قسم «أخرى»
+  const js = await (await fetch(base + '/app.js?v=12')).text();
+  for (const name of ['سيارات', 'أجهزة', 'حيوانات', 'عقارات', 'أثاث', 'مستحضرات تجميل', 'معدات', 'أواني منزلية', 'ملابس وأزياء', 'ساعات ومجوهرات', 'ألعاب إلكترونية', 'خدمات', 'وظائف']) assert.match(js, new RegExp(name));
+  assert.doesNotMatch(js, /id:'other'/);
   assert.match(js, /المنتجات المقلدة قد تضر البشرة/);
+  assert.match(js, /شهادة الأصالة/);
+  assert.match(js, /لا تشارك كلمة مرور حسابك/);
+  assert.match(js, /الضمان ينطبق على الخدمات/);
+  assert.match(js, /الوظائف للإعلانات والتواصل فقط/);
   assert.doesNotMatch(js, /\?\.|\?\?|catch \{/);
   const home = await (await fetch(base + '/')).text();
-  assert.match(home, /styles\.css\?v=11/);
-  assert.match(home, /app\.js\?v=11/);
-  assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v11/);
+  assert.match(home, /styles\.css\?v=12/);
+  assert.match(home, /app\.js\?v=12/);
+  assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v12/);
 });
 
-test('بيانات الأقسام القديمة محفوظة لكن مخفية، وإعلان سيارة حقيقي يبقى ظاهرًا', async () => {
+test('بيانات قسم أخرى القديمة محفوظة لكن مخفية، والوظائف والسيارة الحقيقية ظاهرتان', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'souq-legacy-'));
   const file = path.join(dir, 'store.json');
   const mk = (id, category, title, price, specs) => ({ id, category, title, price, city: 'الرياض', icon: '📦',
@@ -1159,15 +1177,38 @@ test('بيانات الأقسام القديمة محفوظة لكن مخفية�
   const lbase = 'http://127.0.0.1:' + legacy.server.address().port;
   try {
     const all = await (await fetch(lbase + '/api/listings')).json();
-    assert.deepEqual(all.listings.map(l => l.id), ['real-spark-1']); // سبارك ظاهر، والقديم مخفي، والتجريبي مخفي لوجود حقيقي
-    assert.equal((await fetch(lbase + '/api/listings/legacy-job-1')).status, 404);
+    assert.deepEqual(all.listings.map(l => l.id).sort(), ['legacy-job-1', 'real-spark-1']); // الوظائف عادت قسمًا ظاهرًا، وأخرى مخفية، والتجريبي مخفي لوجود حقيقي
+    assert.equal((await fetch(lbase + '/api/listings/legacy-job-1')).status, 200);
     assert.equal((await fetch(lbase + '/ad/legacy-other-1')).status, 404);
     const spark = await (await fetch(lbase + '/api/listings/real-spark-1')).json();
     assert.equal(spark.listing.title, 'شفروليه سبارك 2019');
-    assert.ok(spark.similar.every(l => l.category !== 'jobs' && l.category !== 'other'));
+    assert.ok(spark.similar.every(l => l.category !== 'other'));
     // البيانات القديمة لم تُحذف من الملف
     const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
     assert.ok(saved.listings.some(l => l.id === 'legacy-job-1'));
     assert.ok(saved.listings.some(l => l.id === 'legacy-other-1'));
   } finally { legacy.server.close(); }
+});
+
+test('الوظائف: لا شراء بالضمان ولا عروض ولا مزاد، والمحادثة تعمل', async () => {
+  const employer = await makeUser('employer1', 'صاحب عمل');
+  const seeker = await makeUser('seeker1', 'باحث عن عمل');
+  const job = await req('/api/listings', { method: 'POST', token: employer, body: { title: 'مطلوب محاسب', category: 'jobs', city: 'الرياض', price: 6000, description: 'خبرة 3 سنوات', specs: { jobField: 'محاسبة', workType: 'عن بعد' } } });
+  assert.equal(job.status, 201);
+  assert.deepEqual(job.data.listing.specs, { jobField: 'محاسبة', workType: 'عن بعد' });
+  const buy = await req('/api/orders', { method: 'POST', token: seeker, body: { listingId: job.data.listing.id } });
+  assert.equal(buy.status, 400); assert.match(buy.data.error, /الوظائف للإعلانات والتواصل فقط/);
+  const offer = await req('/api/offers', { method: 'POST', token: seeker, body: { listingId: job.data.listing.id, amount: 5000 } });
+  assert.equal(offer.status, 400); assert.match(offer.data.error, /لا عروض سعر/);
+  const auction = await req('/api/listings', { method: 'POST', token: employer, body: { title: 'وظيفة مزاد', category: 'jobs', city: 'الرياض', price: 100, description: '', type: 'auction', endsInMinutes: 1440 } });
+  assert.equal(auction.status, 400); assert.match(auction.data.error, /لا مزاد/);
+  const conv = await req('/api/conversations', { method: 'POST', token: seeker, body: { listingId: job.data.listing.id } });
+  assert.equal(conv.status, 200);
+  // الخدمات تبقى بالضمان: شراء خدمة يبدأ حجزًا
+  const provider = await makeUser('provider1', 'مقدم خدمة');
+  const svc = await req('/api/listings', { method: 'POST', token: provider, body: { title: 'تنظيف منازل', category: 'services', city: 'جدة', price: 300, description: '', specs: { serviceType: 'تنظيف' } } });
+  assert.equal(svc.status, 201);
+  const order = await req('/api/orders', { method: 'POST', token: seeker, body: { listingId: svc.data.listing.id } });
+  assert.equal(order.status, 201);
+  assert.equal(order.data.order.status, 'held');
 });

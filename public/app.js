@@ -1,7 +1,7 @@
 'use strict';
 const $ = (s) => document.querySelector(s);
 const app = $('#app');
-let meta = { categories: [{id:'cars',name:'سيارات',icon:'🚗'},{id:'electronics',name:'أجهزة',icon:'📱'},{id:'animals',name:'حيوانات',icon:'🐾'},{id:'realestate',name:'عقارات',icon:'🏠'},{id:'furniture',name:'أثاث',icon:'🛋️'},{id:'cosmetics',name:'مستحضرات تجميل',icon:'💄'},{id:'equipment',name:'معدات',icon:'🏗️'},{id:'kitchenware',name:'أواني منزلية',icon:'🍳'}], cities: ['الرياض','جدة','مكة المكرمة','المدينة المنورة','الدمام','الخبر','الطائف','تبوك','أبها','حائل','القصيم','جازان'], commissionRate: 0.05, featuredPricePerDay: 20, shippingFee: 30, storePricePerMonth: 99, freeListingLimit: 5, storeListingLimit: 50, maxImages: 5, specFields: {}, carMakes: {}, preModeration: false };
+let meta = { categories: [{id:'cars',name:'سيارات',icon:'🚗'},{id:'electronics',name:'أجهزة',icon:'📱'},{id:'animals',name:'حيوانات',icon:'🐾'},{id:'realestate',name:'عقارات',icon:'🏠'},{id:'furniture',name:'أثاث',icon:'🛋️'},{id:'cosmetics',name:'مستحضرات تجميل',icon:'💄'},{id:'equipment',name:'معدات',icon:'🏗️'},{id:'kitchenware',name:'أواني منزلية',icon:'🍳'},{id:'fashion',name:'ملابس وأزياء',icon:'👗'},{id:'watches',name:'ساعات ومجوهرات',icon:'⌚'},{id:'gaming',name:'ألعاب إلكترونية',icon:'🎮'},{id:'services',name:'خدمات',icon:'🛠️'},{id:'jobs',name:'وظائف',icon:'💼'}], cities: ['الرياض','جدة','مكة المكرمة','المدينة المنورة','الدمام','الخبر','الطائف','تبوك','أبها','حائل','القصيم','جازان'], commissionRate: 0.05, featuredPricePerDay: 20, shippingFee: 30, storePricePerMonth: 99, freeListingLimit: 5, storeListingLimit: 50, maxImages: 5, specFields: {}, carMakes: {}, preModeration: false };
 function storageGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
 function storageSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
 function storageRemove(k) { try { localStorage.removeItem(k); } catch (e) {} }
@@ -18,7 +18,7 @@ let readingPostPhotos = 0;
 let readingChatPhotos = 0;
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const money = (n) => Number(n).toLocaleString('ar-SA') + ' ر.س';
-const LEGACY_CAT_NAMES = { jobs: 'وظائف', other: 'أخرى' };
+const LEGACY_CAT_NAMES = { other: 'أخرى' };
 const catName = (id) => (meta.categories.find(c => c.id === id) || {}).name || LEGACY_CAT_NAMES[id] || id;
 const stars = (avg, count) => avg == null ? 'لا تقييم بعد' : '⭐ ' + avg + ' (' + count + ')';
 const STATUS = { held: '💰 المبلغ محجوز عند المنصة', shipped: '🚚 تم الشحن/التسليم — بانتظار تأكيد الاستلام', completed: '✅ مكتملة — تم خصم العمولة وتحويل البائع', disputed: '⚠️ نزاع مفتوح — المبلغ محجوز', refunded: '↩️ ملغية/مستردة للشاري' };
@@ -212,7 +212,7 @@ function card(l, extra = '') {
     <button class="fav" aria-label="المفضلة: ${esc(l.title)}" onclick="event.stopPropagation();toggleFav('${l.id}',this)">${favIds.has(l.id) ? '❤️' : '🤍'}</button>
     ${l.featured ? '<span class="featured-badge">⭐ مميز</span>' : ''}
     ${l.type === 'auction' ? '<span class="auction-badge">🔨 مزاد</span>' : ''}
-    ${thumb(l, 'thumb')}${l.images && l.images.length ? `<span class="photo-count">📷 ${l.images.length}</span>` : ''}<div class="card-body"><span class="escrow-badge">🛡️ شراء بالضمان</span><h3>${esc(l.title)}</h3>
+    ${thumb(l, 'thumb')}${l.images && l.images.length ? `<span class="photo-count">📷 ${l.images.length}</span>` : ''}<div class="card-body">${l.category === 'jobs' ? '<span class="escrow-badge">💼 إعلان وظيفة — تواصل فقط</span>' : '<span class="escrow-badge">🛡️ شراء بالضمان</span>'}<h3>${esc(l.title)}</h3>
     <div class="price">${l.type === 'auction' ? (l.currentBid ? 'أعلى مزايدة: ' + money(l.currentBid) : 'يبدأ من ' + money(l.startPrice)) : money(l.price)}</div>
     ${l.type === 'auction' ? `<div class="meta">⏰ ينتهي خلال ${timeLeft(l.endsAt)} • ${l.bidCount || 0} مزايدة</div>` : ''}
     <div class="meta">📍 ${esc(l.city)} • ${esc(catName(l.category))} • 🕒 ${relativeTime(l.publishedAt || l.createdAt)}${l.images && l.images.length ? ' • 📷 ' + l.images.length + (l.images.length === 1 ? ' صورة' : ' صور') : ''} • 👁️ ${l.views || 0}</div>
@@ -365,21 +365,27 @@ window.detail = async (id) => {
     <p style="line-height:1.9">${esc(l.description)}</p>
     ${specsHtml(l)}
     ${l.category === 'cosmetics' ? '<div class="meta">💄 تنبيه سلامة: تأكد أن المنتج أصلي وغير منتهي الصلاحية قبل الشراء — المنتجات المقلدة قد تضر البشرة.</div>' : ''}
+    ${l.category === 'watches' ? '<div class="meta">⌚ تنبيه أصالة: اطلب الفاتورة أو شهادة الأصالة/الضمان وتأكد منها قبل تأكيد الاستلام.</div>' : ''}
+    ${l.category === 'gaming' ? '<div class="meta">🎮 تنبيه أمان: لا تشارك كلمة مرور حسابك مع أي شخص، ولا تستلم حسابات خارج المنصة — غيّر كلمة المرور والبريد فور الاستلام داخل الضمان.</div>' : ''}
+    ${l.category === 'services' ? '<div class="meta">🛠️ الضمان ينطبق على الخدمات: يُحجز مبلغ الخدمة عند المنصة ولا يصل لمقدمها إلا بعد إتمام الخدمة وتأكيدك.</div>' : ''}
+    ${l.category === 'jobs' ? '<div class="meta">💼 الوظائف للإعلانات والتواصل فقط — لا دفع ضمان ولا عروض سعر عليها. راسل المعلن داخل التطبيق، ولا تدفع أي مبلغ مقابل التوظيف.</div>' : ''}
     <div class="share-actions"><a class="btn whatsapp-btn" target="_blank" rel="noopener"
-      href="https://wa.me/?text=${encodeURIComponent(l.title + ' — ' + money(l.price) + ' في ' + l.city + ' | الشراء بالضمان في غالي: ' + shareUrl(l.id))}">💬 شارك الإعلان في واتساب</a>
+      href="https://wa.me/?text=${encodeURIComponent(l.title + ' — ' + money(l.price) + ' في ' + l.city + (l.category === 'jobs' ? ' | إعلان وظيفة في غالي: ' : ' | الشراء بالضمان في غالي: ') + shareUrl(l.id))}">💬 شارك الإعلان في واتساب</a>
     <div class="row"><button class="btn gray small" onclick="copyShare('${l.id}')">🔗 نسخ رابط الإعلان</button>
     <button class="btn blue small" onclick="alertSimilar()">🔔 نبهني عند نزول إعلان مشابه</button></div></div>
     <div id="suggestionBox" class="steps" style="display:none"></div>
-    <div class="steps"><b>🛡️ الشراء بالضمان — كيف يحميك ويحمي البائع؟</b><br>
+    ${l.category === 'jobs' ? '' : `<div class="steps"><b>🛡️ الشراء بالضمان — كيف يحميك ويحمي البائع؟</b><br>
     1️⃣ تدفع <b>${money(l.price)}</b> للمنصة، والمبلغ يُحجز عندها ولا يصل للبائع فورًا.<br>
     2️⃣ البائع يشحن السلعة أو يسلّمها وهو مطمئن أن المبلغ موجود فعلًا.<br>
     3️⃣ تستلم وتتأكد من سلامتها، ثم تؤكد الاستلام من صفحة «صفقاتي» (مهلة التأكيد 3 أيام بعد الشحن، وبعدها تكتمل الصفقة تلقائيًا).<br>
     4️⃣ عند التأكيد تُخصم عمولة المنصة <b>${pct}% = ${money(commission)}</b> من المبلغ المحجوز، ويُحوَّل الباقي <b>${money(l.price - commission)}</b> للبائع — فحق المنصة مضمون لأن المبلغ عندها أصلًا.<br>
-    5️⃣ لو السلعة لم تصلك أو لم تكن كما وُصفت، افتح نزاعًا ويبقى المبلغ محجوزًا حتى تحسمه إدارة المنصة لصالحك أو لصالح البائع.</div>
+    5️⃣ لو السلعة لم تصلك أو لم تكن كما وُصفت، افتح نزاعًا ويبقى المبلغ محجوزًا حتى تحسمه إدارة المنصة لصالحك أو لصالح البائع.</div>`}
     <div id="m"></div>
     ${l.sellerOnVacation && !mine ? `<div class="msg err">🏖️ البائع في إجازة مؤقتًا${l.vacationMessage ? ': ' + esc(l.vacationMessage) : ''} — الشراء والعروض والمزايدة موقوفة حتى يعود.</div>` : ''}
     ${l.status === 'scheduled' && mine ? `<div class="msg ok">📅 إعلانك مجدول للنشر في ${new Date(l.scheduledAt).toLocaleString('ar-SA')} ولن يظهر قبلها.</div>` : ''}
-    ${l.status === 'active' && !mine && !l.sellerOnVacation ? (l.type === 'auction' ? `
+    ${l.status === 'active' && !mine && !l.sellerOnVacation ? (l.category === 'jobs' ? `
+      <button class="btn gray" onclick="startChat('${l.id}')">✉️ راسل المعلن داخل التطبيق</button>
+      <button class="btn red small" onclick="reportAd('${l.id}')">🚩 إبلاغ عن الإعلان</button>` : l.type === 'auction' ? `
       ${deliveryPaymentHtml()}
       <div class="row"><input id="bidAmount" type="number" min="${l.currentBid ? l.currentBid + 1 : l.startPrice}" placeholder="مزايدتك — على الأقل ${money(l.currentBid ? l.currentBid + 1 : l.startPrice)}">
       <button class="btn" style="margin:0" onclick="placeBid('${l.id}')">🔨 زايد الآن</button></div>
@@ -628,8 +634,17 @@ function post() {
     <div id="m"></div><button id="submitPostBtn" class="btn" onclick="submitPost()">نشر الإعلان الآن</button></div>`;
   postSuggestion();
 }
-window.postCatChanged = () => { $('#postSpecs').innerHTML = specInputsHtml($('#c').value)
-  + ($('#c').value === 'cosmetics' ? '<div class="meta">💄 تنبيه سلامة: انشر المنتجات الأصلية فقط، واذكر تاريخ الانتهاء إن وجد — المنتجات المقلدة قد تضر البشرة وتُحذف.</div>' : ''); postSuggestion(); };
+const CAT_POST_NOTICES = {
+  cosmetics: '<div class="meta">💄 تنبيه سلامة: انشر المنتجات الأصلية فقط، واذكر تاريخ الانتهاء إن وجد — المنتجات المقلدة قد تضر البشرة وتُحذف.</div>',
+  watches: '<div class="meta">⌚ اذكر في الوصف هل توجد فاتورة أو شهادة أصالة/ضمان — ترفع ثقة المشتري وسعرك.</div>',
+  gaming: '<div class="meta">🎮 تنبيه أمان: لا تكتب كلمة مرور أي حساب في الإعلان أو المحادثة قبل بدء الضمان.</div>',
+  services: '<div class="meta">🛠️ الضمان ينطبق على خدمتك: يُحجز مبلغها عند المنصة ويصلك بعد إتمامها وتأكيد العميل، وتُخصم عمولة المنصة قبل التحويل.</div>',
+  jobs: '<div class="meta">💼 الوظائف للإعلانات والتواصل فقط — لا دفع ضمان ولا عروض سعر ولا مزاد عليها، والسعر هنا هو الراتب/المقابل المعلن.</div>',
+};
+window.postCatChanged = () => { const cat = $('#c').value;
+  $('#postSpecs').innerHTML = specInputsHtml(cat) + (CAT_POST_NOTICES[cat] || '');
+  const lt = $('#ltype'); if (lt) { if (cat === 'jobs') { lt.value = 'fixed'; lt.disabled = true; document.getElementById('auctionFields').style.display = 'none'; } else lt.disabled = false; }
+  postSuggestion(); };
 window.postSuggestion = () => {
   loadSuggestion($('#c').value, $('#city').value, specValue('spec_', 'brand'), '', 'suggestionBox'); };
 window.pickPhotos = (input) => {

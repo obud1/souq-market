@@ -92,6 +92,10 @@ input:focus,select:focus,textarea:focus{border-color:#7c3aed;outline:3px solid r
 .card .icon.cat-realestate{background:radial-gradient(circle at 82% 12%,rgba(255,255,255,.9),rgba(255,255,255,0) 32%),linear-gradient(145deg,#fce7f3,#ffedd5)}
 .card .icon.cat-furniture{background:radial-gradient(circle at 82% 12%,rgba(255,255,255,.9),rgba(255,255,255,0) 32%),linear-gradient(145deg,#ede9fe,#fce7f3)}
 .card .icon.cat-jobs{background:radial-gradient(circle at 82% 12%,rgba(255,255,255,.9),rgba(255,255,255,0) 32%),linear-gradient(145deg,#fef3c7,#ffedd5)}
+.card .icon.cat-fashion{background:radial-gradient(circle at 82% 12%,rgba(255,255,255,.9),rgba(255,255,255,0) 32%),linear-gradient(145deg,#fae8ff,#fce7f3)}
+.card .icon.cat-watches{background:radial-gradient(circle at 82% 12%,rgba(255,255,255,.9),rgba(255,255,255,0) 32%),linear-gradient(145deg,#fef9c3,#fde68a)}
+.card .icon.cat-gaming{background:radial-gradient(circle at 82% 12%,rgba(255,255,255,.9),rgba(255,255,255,0) 32%),linear-gradient(145deg,#e0e7ff,#c7d2fe)}
+.card .icon.cat-services{background:radial-gradient(circle at 82% 12%,rgba(255,255,255,.9),rgba(255,255,255,0) 32%),linear-gradient(145deg,#ccfbf1,#bae6fd)}
 .card .icon.cat-other{background:radial-gradient(circle at 82% 12%,rgba(255,255,255,.9),rgba(255,255,255,0) 32%),linear-gradient(145deg,#e0e7ff,#fce7f3)}
 .card .thumb{width:100%;height:166px;object-fit:cover;display:block;background:#ede9fe}
 .card-body{padding:13px 15px 16px}
