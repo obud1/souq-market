@@ -707,7 +707,7 @@ test('v4: صفحة مشاركة وPWA وبيانات وصفية', async () => {
   assert.equal((await fetch(base + '/icon.svg')).status, 200);
   const sw = await fetch(base + '/sw.js');
   assert.equal(sw.status, 200);
-  assert.match(await sw.text(), /ghali-v13/);
+  assert.match(await sw.text(), /ghali-v14/);
   const home = await (await fetch(base + '/')).text();
   assert.match(home, /manifest\.webmanifest/);
 });
@@ -960,7 +960,7 @@ test('v6: إخفاء التجريبية بعد الحقيقي ومنع التك�
   assert.equal(list.data.demoListingsHidden, true);
   assert.ok(list.data.listings.length >= 1);
   assert.ok(list.data.listings.every(l => !l.isSeed && !String(l.id).startsWith('seed-')));
-  const js = await (await fetch(base + '/app.js?v=13')).text();
+  const js = await (await fetch(base + '/app.js?v=14')).text();
   assert.doesNotMatch(js, /id="publishAt"|جدولة النشر|وقت النشر المجدول/);
   assert.match(js, /submitPostBtn/);
   assert.match(js, /btn\.disabled = true/);
@@ -1002,10 +1002,10 @@ test('v6: صور المحادثة وإعلانات مشابهة وواتساب �
   assert.ok(convList.data.conversations.some(c => c.id === conv.id && c.lastMessage === '📷 صورة'));
 
   const home = await (await fetch(base + '/')).text();
-  assert.match(home, /styles\.css\?v=13/);
-  assert.match(home, /app\.js\?v=13/);
+  assert.match(home, /styles\.css\?v=14/);
+  assert.match(home, /app\.js\?v=14/);
   assert.match(home, /كيف يعمل الضمان/);
-  const js = await (await fetch(base + '/app.js?v=13')).text();
+  const js = await (await fetch(base + '/app.js?v=14')).text();
   assert.match(js, /إعلانات مشابهة/);
   assert.match(js, /whatsapp-btn/);
   assert.match(js, /شارك الإعلان في واتساب/);
@@ -1065,7 +1065,7 @@ test('شركات السيارات وموديلاتها: بيانات وفلتر�
   assert.ok(byCustom.data.listings.some(l => l.id === custom.id));
 
   // الواجهة: اختيار متسلسل في النشر/التعديل والفلاتر، بلا جدولة، أصول v11
-  const js = await (await fetch(base + '/app.js?v=13')).text();
+  const js = await (await fetch(base + '/app.js?v=14')).text();
   assert.match(js, /carBrandSelectHtml/);
   assert.match(js, /carModelSelectHtml/);
   assert.match(js, /carSpecChanged/);
@@ -1076,9 +1076,9 @@ test('شركات السيارات وموديلاتها: بيانات وفلتر�
   assert.doesNotMatch(js, /id="publishAt"|وقت النشر المجدول/);
   assert.doesNotMatch(js, /\?\.|\?\?|catch \{/);
   const home = await (await fetch(base + '/')).text();
-  assert.match(home, /styles\.css\?v=13/);
-  assert.match(home, /app\.js\?v=13/);
-  assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v13/);
+  assert.match(home, /styles\.css\?v=14/);
+  assert.match(home, /app\.js\?v=14/);
+  assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v14/);
   assert.equal((await req('/health')).data.version, 6);
 });
 
@@ -1142,7 +1142,7 @@ test('الأقسام الثلاثة عشر ومواصفاتها وإخفاء أ�
   }
 
   // الواجهة: 13 قسمًا وتنبيهات الأقسام الجديدة وأصول v12، بلا قسم «أخرى»
-  const js = await (await fetch(base + '/app.js?v=13')).text();
+  const js = await (await fetch(base + '/app.js?v=14')).text();
   for (const name of ['سيارات', 'أجهزة', 'حيوانات', 'عقارات', 'أثاث', 'مستحضرات تجميل', 'معدات', 'أواني منزلية', 'ملابس وأزياء', 'ساعات ومجوهرات', 'ألعاب إلكترونية', 'خدمات', 'وظائف']) assert.match(js, new RegExp(name));
   assert.doesNotMatch(js, /id:'other'/);
   assert.match(js, /المنتجات المقلدة قد تضر البشرة/);
@@ -1152,9 +1152,9 @@ test('الأقسام الثلاثة عشر ومواصفاتها وإخفاء أ�
   assert.match(js, /الوظائف للإعلانات والتواصل فقط/);
   assert.doesNotMatch(js, /\?\.|\?\?|catch \{/);
   const home = await (await fetch(base + '/')).text();
-  assert.match(home, /styles\.css\?v=13/);
-  assert.match(home, /app\.js\?v=13/);
-  assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v13/);
+  assert.match(home, /styles\.css\?v=14/);
+  assert.match(home, /app\.js\?v=14/);
+  assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v14/);
 });
 
 test('بيانات قسم أخرى القديمة محفوظة لكن مخفية، والوظائف والسيارة الحقيقية ظاهرتان', async () => {
@@ -1213,13 +1213,13 @@ test('الوظائف: لا شراء بالضمان ولا عروض ولا مزا
   assert.equal(order.data.order.status, 'held');
 });
 
-test('عارض الصور بملء الشاشة: معرض الإعلان وبطاقة ومحادثة وأدلة، وأصول v13', async () => {
-  const js = await (await fetch(base + '/app.js?v=13')).text();
-  const css = await (await fetch(base + '/styles.css?v=13')).text();
+test('عارض الصور بملء الشاشة: معرض الإعلان وبطاقة ومحادثة وأدلة، وأصول v14', async () => {
+  const js = await (await fetch(base + '/app.js?v=14')).text();
+  const css = await (await fetch(base + '/styles.css?v=14')).text();
   const home = await (await fetch(base + '/')).text();
-  assert.match(home, /styles\.css\?v=13/);
-  assert.match(home, /app\.js\?v=13/);
-  assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v13/);
+  assert.match(home, /styles\.css\?v=14/);
+  assert.match(home, /app\.js\?v=14/);
+  assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v14/);
   // العارض نفسه: إغلاق، أسهم، عداد عربي، سحب، لوحة مفاتيح، إغلاق بالضغط خارج الصورة، منع قائمة السياق
   for (const marker of ['lightbox-close', 'lightbox-prev', 'lightbox-next', 'lightbox-counter', 'arabicNum',
     'touchstart', 'touchend', "e.key === 'Escape'", "e.key === 'ArrowLeft'", "e.key === 'ArrowRight'",
@@ -1236,4 +1236,78 @@ test('عارض الصور بملء الشاشة: معرض الإعلان وبط�
   assert.doesNotMatch(js, /\?\./);
   assert.doesNotMatch(js, /\?\?/);
   assert.doesNotMatch(js, /catch \{/);
+});
+
+test('أمان: رؤوس حماية وكوكي جلسة HttpOnly وخروج وتغيير كلمة مرور يبطل الجلسات', async () => {
+  const home = await fetch(base + '/');
+  assert.match(home.headers.get('content-security-policy') || '', /default-src 'self'/);
+  assert.match(home.headers.get('content-security-policy') || '', /frame-ancestors 'none'/);
+  assert.equal(home.headers.get('x-content-type-options'), 'nosniff');
+  assert.equal(home.headers.get('x-frame-options'), 'DENY');
+  assert.ok(home.headers.get('referrer-policy'));
+  assert.ok(home.headers.get('permissions-policy'));
+  const js = await (await fetch(base + '/app.js?v=14')).text();
+  assert.doesNotMatch(js, /storageSet\('souqToken'/);
+  assert.doesNotMatch(js, /sessionStorage/);
+
+  await req('/api/register', { method: 'POST', body: { name: 'أمان', email: 'sec@example.com', password: 'secret123' } });
+  const loginRes = await fetch(base + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'sec@example.com', password: 'secret123' }) });
+  assert.equal(loginRes.status, 200);
+  const cookie = loginRes.headers.get('set-cookie') || '';
+  assert.match(cookie, /ghali_session=/); assert.match(cookie, /HttpOnly/); assert.match(cookie, /SameSite=Lax/);
+  const pair = cookie.split(';')[0];
+  const meRes = await fetch(base + '/api/me', { headers: { Cookie: pair } });
+  assert.equal(meRes.status, 200);
+  const token = (await loginRes.clone().json().catch(() => ({}))).token;
+  // تغيير كلمة المرور يبطل التوكن والكوكي
+  const changed = await req('/api/change-password', { method: 'POST', token,
+    body: { currentPassword: 'secret123', newPassword: 'secret456' } });
+  assert.equal(changed.status, 200);
+  assert.equal((await req('/api/me', { token })).status, 401);
+  assert.equal((await fetch(base + '/api/me', { headers: { Cookie: pair } })).status, 401);
+  // كلمة مرور قصيرة مرفوضة
+  assert.equal((await req('/api/register', { method: 'POST',
+    body: { name: 'قصير', email: 'short@example.com', password: '1234567' } })).status, 400);
+});
+
+test('أمان: CSRF وحجم الطلب ونوع المحتوى وحد محاولات الدخول', async () => {
+  const cross = await fetch(base + '/api/login', { method: 'POST',
+    headers: { 'Content-Type': 'application/json', Origin: 'https://evil.example' },
+    body: JSON.stringify({ email: 'sec@example.com', password: 'secret456' }) });
+  assert.equal(cross.status, 403);
+  const wrongType = await fetch(base + '/api/login', { method: 'POST',
+    headers: { 'Content-Type': 'text/plain' }, body: 'email=x' });
+  assert.equal(wrongType.status, 415);
+  const big = await fetch(base + '/api/login', { method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'a@b.co', password: 'x'.repeat(300000) }) });
+  assert.equal(big.status, 413);
+  let last = 0;
+  for (let i = 0; i < 11; i++)
+    last = (await req('/api/login', { method: 'POST', body: { email: 'victim@example.com', password: 'wrong-pass' } })).status;
+  assert.equal(last, 429);
+});
+
+test('أمان: لا تسريب جلسات في النسخة الاحتياطية وحدود المبالغ والمفضلة وXSS في صفحة المشاركة', async () => {
+  const backupRes = await fetch(base + '/api/admin/backup', { headers: { 'x-admin-token': ADMIN } });
+  assert.equal(backupRes.status, 200);
+  const backup = await backupRes.json();
+  assert.deepEqual(backup.store.sessions, []);
+  assert.equal((await req('/api/admin/stats', { admin: 'wrong' })).status, 401);
+
+  const seller = await makeUser('sec.seller', 'بائع أمان');
+  const buyer = await makeUser('sec.buyer', 'شاري أمان');
+  const ad = (await req('/api/listings', { method: 'POST', token: seller,
+    body: { title: '<script>alert(1)</script>', category: 'electronics', city: 'الرياض', price: 500, description: 'وصف' } })).data.listing;
+  const share = await (await fetch(base + '/ad/' + ad.id)).text();
+  assert.doesNotMatch(share, /<script>alert/);
+  assert.match(share, /&lt;script&gt;/);
+  assert.equal((await req('/api/offers', { method: 'POST', token: buyer, body: { listingId: ad.id, amount: 999999 } })).status, 400);
+  assert.equal((await req('/api/offers', { method: 'POST', token: buyer, body: { listingId: ad.id, amount: -5 } })).status, 400);
+  assert.equal((await req('/api/favorites/ad-nonexistent', { method: 'POST', token: buyer })).status, 404);
+  assert.equal((await req('/api/listings', { method: 'POST', token: seller,
+    body: { title: 'سعر ضخم', category: 'cars', city: 'الرياض', price: 999999999, description: '' } })).status, 400);
+  const pub = JSON.stringify((await req('/api/listings')).data);
+  assert.doesNotMatch(pub, /pwHash|tokenHash|submissionKey/);
 });

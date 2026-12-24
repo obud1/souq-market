@@ -5,9 +5,10 @@ let meta = { categories: [{id:'cars',name:'سيارات',icon:'🚗'},{id:'elect
 function storageGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
 function storageSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
 function storageRemove(k) { try { localStorage.removeItem(k); } catch (e) {} }
-let token = storageGet('souqToken') || '';
+// الجلسة في كوكي HttpOnly لا تقرأها الجافاسكربت؛ نمسح أي توكن قديم من التخزين المحلي
+storageRemove('souqToken'); storageRemove('souqMe');
 let me = null;
-try { me = JSON.parse(storageGet('souqMe') || 'null'); } catch (e) { me = null; }
+let adminTokenMemory = '';
 let favIds = new Set();
 let pendingImages = [];
 let pendingChatImages = [];
@@ -148,7 +149,7 @@ function applyLangTheme() {
 window.toggleLang = () => { lang = lang === 'en' ? 'ar' : 'en'; storageSet('souqLang', lang); applyLangTheme(); renderAuth(); refreshBadges(); show(currentView); };
 window.toggleTheme = () => { theme = theme === 'dark' ? 'light' : 'dark'; storageSet('souqTheme', theme); applyLangTheme(); };
 const downloadFile = async (path, filename, headers = {}) => {
-  const r = await fetch(path, { headers: { ...(token ? { Authorization: 'Bearer ' + token } : {}), ...headers } });
+  const r = await fetch(path, { credentials: 'same-origin', headers: { 'X-Ghali-Request': '1', ...headers } });
   if (!r.ok) { const d = await r.json().catch(() => ({})); throw new Error(d.error || 'فشل التنزيل'); }
   const blob = await r.blob();
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = filename;
@@ -156,7 +157,7 @@ const downloadFile = async (path, filename, headers = {}) => {
 };
 
 async function api(path, opts = {}) {
-  const r = await fetch(path, { ...opts, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}), ...(opts.headers || {}) } });
+  const r = await fetch(path, { ...opts, credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Ghali-Request': '1', ...(opts.headers || {}) } });
   const data = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(data.error || 'حدث خطأ');
   return data;
@@ -261,7 +262,7 @@ window.stepLightbox = stepLightbox;
 function thumb(l, cls) {
   return (l.images && l.images.length)
     ? `<img class="${cls}" src="${esc(l.images[0])}" alt="${esc(l.title)}">`
-    : `<div class="${cls === 'thumb' ? 'icon cat-' + esc(l.category || 'other') : 'big-icon'}">${l.icon}</div>`;
+    : `<div class="${cls === 'thumb' ? 'icon cat-' + esc(l.category || 'other') : 'big-icon'}">${esc(l.icon || '📦')}</div>`;
 }
 async function refreshBadges() {
   if (!me) return;
@@ -279,12 +280,12 @@ function needLogin() {
   <hr><h3>حساب جديد بالإيميل</h3>
   <label for="rn">الاسم الظاهر</label><input id="rn" autocomplete="name" placeholder="مثال: عبود">
   <label for="re">الإيميل</label><input id="re" type="email" inputmode="email" autocomplete="email" placeholder="name@example.com">
-  <label for="rp">كلمة المرور</label><input id="rp" type="password" autocomplete="new-password" placeholder="6 أحرف على الأقل">
+  <label for="rp">كلمة المرور</label><input id="rp" type="password" autocomplete="new-password" placeholder="8 أحرف على الأقل">
   <button class="btn blue" onclick="register()">إنشاء حساب</button></div>`;
 }
 window.login = async () => {
   try { const d = await api('/api/login', { method: 'POST', body: JSON.stringify({ email: $('#u').value, password: $('#p').value }) });
-    token = d.token; me = d.user; storageSet('souqToken', token); storageSet('souqMe', JSON.stringify(me));
+    me = d.user;
     renderAuth(); refreshBadges(); show('home'); } catch (e) { $('#m').innerHTML = msg(e.message, false); }
 };
 window.register = async () => {
@@ -292,13 +293,21 @@ window.register = async () => {
     const email = $('#re').value, password = $('#rp').value;
     await api('/api/register', { method: 'POST', body: JSON.stringify({ name: $('#rn').value, email: email, password: password }) });
     const d = await api('/api/login', { method: 'POST', body: JSON.stringify({ email: email, password: password }) });
-    token = d.token; me = d.user; storageSet('souqToken', token); storageSet('souqMe', JSON.stringify(me));
+    me = d.user;
     renderAuth(); refreshBadges(); show('home');
   } catch (e) { $('#m').innerHTML = msg(e.message, false); }
 };
-window.logout = () => { token = ''; me = null; storageRemove('souqToken'); storageRemove('souqMe'); renderAuth(); show('home'); };
+window.logout = async () => { try { await api('/api/logout', { method: 'POST', body: '{}' }); } catch (e) {}
+  me = null; favIds = new Set(); renderAuth(); show('home'); };
+window.changePassword = async () => {
+  const current = prompt('كلمة المرور الحالية:'); if (!current) return;
+  const next = prompt('كلمة المرور الجديدة (8 أحرف على الأقل):'); if (!next) return;
+  try { await api('/api/change-password', { method: 'POST', body: JSON.stringify({ currentPassword: current, newPassword: next }) });
+    me = null; favIds = new Set(); renderAuth(); alert('تم تغيير كلمة المرور — سجل الدخول من جديد'); needLogin();
+  } catch (e) { alert(e.message); }
+};
 function renderAuth() {
-  $('#authBar').innerHTML = me ? `${t('hello')}${esc(me.name)} <button onclick="logout()">${t('logout')}</button>`
+  $('#authBar').innerHTML = me ? `${t('hello')}${esc(me.name)} <button onclick="changePassword()">🔑 كلمة المرور</button> <button onclick="logout()">${t('logout')}</button>`
     : `<button onclick="needLogin()">${t('login')}</button>`;
 }
 window.needLogin = needLogin;
@@ -336,7 +345,7 @@ async function home() {
     <button class="btn blue" style="margin:0" onclick="saveSearch()">${t('saveSearch')}</button>
     <div id="advFilters" style="grid-column:1/-1">${advFiltersHtml()}</div></div>
     <div class="cats" role="group" aria-label="الأقسام"><button class="${!activeCat ? 'active' : ''}" onclick="setCat('')">${t('all')}</button>
-    ${meta.categories.map(c => `<button class="${activeCat === c.id ? 'active' : ''}" onclick="setCat('${c.id}')">${c.icon} ${c.name}</button>`).join('')}</div>
+    ${meta.categories.map(c => `<button class="${activeCat === c.id ? 'active' : ''}" onclick="setCat('${c.id}')">${esc(c.icon || '📦')} ${c.name}</button>`).join('')}</div>
     <div class="section-head"><h2>أحدث الإعلانات</h2><span>كل عملية شراء محمية بالضمان</span></div><div id="results"><div class="empty loading-box">⏳ ${t('loading')}</div></div>`;
   search();
 }
@@ -452,7 +461,7 @@ window.detail = async (id) => {
     ${l.featured ? '<span class="featured-badge static">⭐ إعلان مميز</span>' : ''}
     ${l.images && l.images.length
       ? `<div class="gallery">${l.images.map((src, i) => `<img class="zoomable" src="${esc(src)}" alt="${esc(l.title)}" title="اضغط لتكبير الصورة" role="button" tabindex="0" draggable="false" oncontextmenu="return false" onclick="openImageSet('${registerImages(l.images, l.title, 'detail-' + l.id)}',${i},event)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openImageSet('${registerImages(l.images, l.title, 'detail-' + l.id)}',${i},event)}">`).join('')}</div><div class="meta gallery-hint">🔍 اضغط أي صورة لتكبيرها بملء الشاشة</div>`
-      : `<div class="big-icon">${l.icon}</div>`}
+      : `<div class="big-icon">${esc(l.icon || '📦')}</div>`}
     <h2>${esc(l.title)} ${l.type === 'auction' ? '<span class="auction-badge static">🔨 مزاد</span>' : ''}</h2>
     <div class="price" style="font-size:26px">${l.type === 'auction' ? (l.currentBid ? 'أعلى مزايدة: ' + money(l.currentBid) : 'سعر البداية: ' + money(l.startPrice)) : money(l.price)}</div>
     ${l.type === 'auction' ? `<div class="msg ${l.auctionLive ? 'ok' : 'err'}">⏰ ${l.auctionLive ? 'ينتهي المزاد خلال ' + timeLeft(l.endsAt) + ' (' + new Date(l.endsAt).toLocaleString('ar-SA') + ')' : 'انتهى هذا المزاد'} • ${l.bidCount || 0} مزايدة${l.highestBidderName ? ' • الأعلى الآن: ' + esc(l.highestBidderName) : ''}</div>
@@ -628,7 +637,7 @@ async function chats() {
   const d = await api('/api/my/conversations');
   if (!d.conversations.length) { app.innerHTML = '<div class="empty">لا محادثات بعد ✉️<br>افتح أي إعلان واضغط «راسل البائع».</div>'; return; }
   app.innerHTML = d.conversations.map(c => `<div class="order clickable" onclick="openChat('${c.id}')">
-    <b>${c.icon} ${esc(c.listingTitle)}</b> ${c.unread ? `<span class="pill">${c.unread} جديد</span>` : ''}<br>
+    <b>${esc(c.icon || '📦')} ${esc(c.listingTitle)}</b> ${c.unread ? `<span class="pill">${c.unread} جديد</span>` : ''}<br>
     مع: ${esc(c.otherName)}<br><span class="meta">${esc(c.lastMessage || 'ابدأ المحادثة')}</span></div>`).join('');
 }
 window.openChat = async (id) => {
@@ -637,7 +646,7 @@ window.openChat = async (id) => {
   const c = d.conversation;
   app.innerHTML = `<div class="panel">
     <button class="btn gray small" onclick="show('chats')">→ محادثاتي</button>
-    <h3>${c.icon} ${esc(c.listingTitle)} — مع ${esc(c.otherName)}</h3>
+    <h3>${esc(c.icon || '📦')} ${esc(c.listingTitle)} — مع ${esc(c.otherName)}</h3>
     <div class="msg ok">🛡️ اتفقوا هنا براحتكم، لكن الدفع الآمن يكون فقط داخل نظام الضمان في التطبيق — لا تحوّل فلوس خارج التطبيق أبدًا.</div>
     <div class="chat-box">${d.messages.length ? d.messages.map((m, mi) => `<div class="bubble ${m.fromId === me.id ? 'mine' : ''}">${m.images && m.images.length ? `<div class="chat-images">${m.images.map((src, i) => `<img class="zoomable" src="${esc(src)}" alt="صورة مرسلة في المحادثة" title="اضغط لتكبير الصورة" draggable="false" oncontextmenu="return false" onclick="openImageSet('${registerImages(m.images, 'صورة من المحادثة', 'chat-' + c.id + '-' + mi)}',${i},event)">`).join('')}</div>` : ''}${esc(m.text)}<div class="meta">${new Date(m.at).toLocaleString('ar-SA')}</div></div>`).join('') : '<div class="empty">لا رسائل بعد — قل مرحبًا 👋</div>'}</div>
     <label class="chat-photo-label" for="chatPhotos">📷 أرفق صورًا (حتى 3، كل صورة 2MB)</label>
@@ -682,7 +691,7 @@ async function offers() {
   const d = await api('/api/my/offers');
   if (!d.offers.length) { app.innerHTML = '<div class="empty">لا عروض بعد 💬<br>قدّم عرض سعر من صفحة أي إعلان.</div>'; return; }
   app.innerHTML = d.offers.map(o => `<div class="order">
-    <b>${o.icon} ${esc(o.listingTitle)}</b> <span class="badge b-held">${OFFER_STATUS[o.status]}</span><br>
+    <b>${esc(o.icon || '📦')} ${esc(o.listingTitle)}</b> <span class="badge b-held">${OFFER_STATUS[o.status]}</span><br>
     ${o.role === 'buyer' ? 'عرضك على البائع ' + esc(o.sellerName) : 'عرض من ' + esc(o.buyerName)} •
     السعر المعلن: ${money(o.listPrice)} • مبلغ العرض: <b>${money(o.amount)}</b>
     ${o.role === 'seller' && o.status === 'pending' ? `<div>
@@ -713,7 +722,7 @@ function post() {
   pendingImages = [];
   app.innerHTML = `<div class="panel post-panel"><div class="panel-kicker">بيع بثقة، والمشتري يدفع بالضمان</div><h2>➕ انشر إعلانك مجانًا</h2>
     <label>العنوان</label><input id="t" placeholder="مثال: آيفون 14 نظيف">
-    <label>القسم</label><select id="c" onchange="postCatChanged()">${meta.categories.map(c => `<option value="${c.id}">${c.icon} ${c.name}</option>`).join('')}</select>
+    <label>القسم</label><select id="c" onchange="postCatChanged()">${meta.categories.map(c => `<option value="${c.id}">${esc(c.icon || '📦')} ${c.name}</option>`).join('')}</select>
     <label>المدينة</label><select id="city" onchange="postSuggestion()">${meta.cities.map(c => `<option>${c}</option>`).join('')}</select>
     <div id="postSpecs">${specInputsHtml('cars')}</div>
     <div id="suggestionBox" class="steps"></div>
@@ -788,7 +797,7 @@ async function orders() {
   if (!d.orders.length) { app.innerHTML = '<div class="empty">لا توجد صفقات بعد 🛡️<br>اشترِ أي إعلان بالضمان وستظهر صفقتك هنا.</div>'; return; }
   app.innerHTML = `<div class="row"><button class="btn blue small" onclick="exportCsv('orders')">⬇️ تصدير صفقاتي CSV</button></div>`
     + d.orders.map(o => `<div class="order">
-    <div style="font-size:30px">${o.icon}</div>
+    <div style="font-size:30px">${esc(o.icon || '📦')}</div>
     <b>${esc(o.listingTitle)}</b> <span class="badge b-${o.status}">${STATUS[o.status]}</span><br>
     ${o.role === 'buyer' ? 'أنت الشاري' : 'أنت البائع'} • الطرف الآخر: ${esc(o.role === 'buyer' ? o.sellerName : o.buyerName)}<br>
     ${o.auctionId ? '🔨 صفقة مزاد • ' : ''}${o.deliveryMethod === 'shipping' ? '🚚 شحن' : '🤝 استلام شخصي'} • الدفع: ${o.paymentMethod === 'wallet' ? '👛 من محفظة الشاري' : '💳 مباشر بالمحاكاة'}<br>
@@ -1009,12 +1018,12 @@ window.deleteSaved = async (id) => {
 // ---- الأدمن ----
 function admin() {
   app.innerHTML = `<div class="panel"><h2>👑 لوحة الأدمن</h2>
-    <label>رمز الأدمن (ADMIN_TOKEN)</label><input id="at" type="password" value="${esc(sessionStorage.getItem('souqAdmin') || '')}">
+    <label>رمز الأدمن (ADMIN_TOKEN)</label><input id="at" type="password" value="" autocomplete="off">
     <button class="btn" onclick="loadAdmin()">عرض الإحصائيات والنزاعات والبلاغات</button>
     <div id="adminOut"></div></div>`;
 }
 window.loadAdmin = async () => {
-  const t = $('#at').value; sessionStorage.setItem('souqAdmin', t);
+  const t = $('#at').value; adminTokenMemory = t;
   try {
     const d = await api('/api/admin/stats', { headers: { 'x-admin-token': t } });
     $('#adminOut').innerHTML = `
@@ -1146,17 +1155,17 @@ window.loadAdmin = async () => {
   } catch (e) { $('#adminOut').innerHTML = msg(e.message, false); }
 };
 window.resolveDispute = async (id, decision) => {
-  try { await api(`/api/admin/orders/${id}/resolve`, { method: 'POST', headers: { 'x-admin-token': sessionStorage.getItem('souqAdmin') || '' }, body: JSON.stringify({ decision }) });
+  try { await api(`/api/admin/orders/${id}/resolve`, { method: 'POST', headers: { 'x-admin-token': adminTokenMemory }, body: JSON.stringify({ decision }) });
     loadAdmin();
   } catch (e) { alert(e.message); }
 };
 window.resolveReport = async (id, action) => {
-  try { await api(`/api/admin/reports/${id}/resolve`, { method: 'POST', headers: { 'x-admin-token': sessionStorage.getItem('souqAdmin') || '' }, body: JSON.stringify({ action }) });
+  try { await api(`/api/admin/reports/${id}/resolve`, { method: 'POST', headers: { 'x-admin-token': adminTokenMemory }, body: JSON.stringify({ action }) });
     loadAdmin();
   } catch (e) { alert(e.message); }
 };
 
-const adminHeaders = () => ({ 'x-admin-token': sessionStorage.getItem('souqAdmin') || '' });
+const adminHeaders = () => ({ 'x-admin-token': adminTokenMemory });
 window.togglePreModeration = async (on) => {
   try { await api('/api/admin/settings', { method: 'POST', headers: adminHeaders(), body: JSON.stringify({ preModeration: on }) }); loadAdmin(); }
   catch (e) { alert(e.message); }
@@ -1177,7 +1186,7 @@ window.toggleCoupon = async (id, activate) => {
   catch (e) { alert(e.message); }
 };
 window.resolveVerification = async (id, decision) => {
-  try { await api(`/api/admin/verification/${id}/resolve`, { method: 'POST', headers: { 'x-admin-token': sessionStorage.getItem('souqAdmin') || '' }, body: JSON.stringify({ decision }) });
+  try { await api(`/api/admin/verification/${id}/resolve`, { method: 'POST', headers: { 'x-admin-token': adminTokenMemory }, body: JSON.stringify({ decision }) });
     loadAdmin();
   } catch (e) { alert(e.message); }
 };
@@ -1243,6 +1252,7 @@ window.initApp = async function () {
     }
     return;
   }
+  try { me = await api('/api/me'); } catch (e) { me = null; }
   if (me) { try { const d = await api('/api/favorites'); favIds = new Set(d.listings.map(l => l.id)); } catch (e) { /* جلسة منتهية */ } }
   renderAuth(); refreshBadges();
   try {

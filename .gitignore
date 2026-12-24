@@ -1,2 +1,6 @@
 node_modules/
-data/store.json
+data/
+.env
+.env.*
+*.pre-restore-*.json
+ghali-backup*.json

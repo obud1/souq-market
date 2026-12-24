@@ -266,19 +266,20 @@ function emptyStore() {
 function createApp(options = {}) {
   const dataFile = options.dataFile || process.env.DATA_FILE || path.join(__dirname, '..', 'data', 'store.json');
   const uploadDir = options.uploadDir || process.env.UPLOAD_DIR || path.join(path.dirname(dataFile), 'uploads');
-  const commissionRate = options.commissionRate != null ? options.commissionRate
-    : (process.env.COMMISSION_RATE != null ? Number(process.env.COMMISSION_RATE) : 0.05);
+  const clampNum = (v, lo, hi, dflt) => { const n = Number(v); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : dflt; };
+  const commissionRate = clampNum(options.commissionRate != null ? options.commissionRate
+    : (process.env.COMMISSION_RATE != null ? process.env.COMMISSION_RATE : 0.05), 0, 0.5, 0.05);
   const featuredPricePerDay = options.featuredPricePerDay != null ? options.featuredPricePerDay
-    : (process.env.FEATURED_PRICE_PER_DAY != null ? Number(process.env.FEATURED_PRICE_PER_DAY) : 20);
+    : (process.env.FEATURED_PRICE_PER_DAY != null ? clampNum(process.env.FEATURED_PRICE_PER_DAY, 0, 10000, 20) : 20);
   const adminToken = options.adminToken != null ? options.adminToken : (process.env.ADMIN_TOKEN || '');
   const shippingFee = options.shippingFee != null ? options.shippingFee
-    : (process.env.SHIPPING_FEE != null ? Number(process.env.SHIPPING_FEE) : 30);
+    : (process.env.SHIPPING_FEE != null ? clampNum(process.env.SHIPPING_FEE, 0, 10000, 30) : 30);
   const storePricePerMonth = options.storePricePerMonth != null ? options.storePricePerMonth
-    : (process.env.STORE_PRICE_PER_MONTH != null ? Number(process.env.STORE_PRICE_PER_MONTH) : 99);
+    : (process.env.STORE_PRICE_PER_MONTH != null ? clampNum(process.env.STORE_PRICE_PER_MONTH, 0, 100000, 99) : 99);
   const freeListingLimit = options.freeListingLimit != null ? options.freeListingLimit : 5;
   const storeListingLimit = options.storeListingLimit != null ? options.storeListingLimit : 50;
   const nowFn = options.now || (() => Date.now());
-  const rateLimits = { listings: { max: 30, windowMs: 3600e3 }, messages: { max: 120, windowMs: 3600e3 }, bids: { max: 120, windowMs: 3600e3 }, ...(options.rateLimits || {}) };
+  const rateLimits = { listings: { max: 30, windowMs: 3600e3 }, messages: { max: 120, windowMs: 3600e3 }, bids: { max: 120, windowMs: 3600e3 }, offers: { max: 60, windowMs: 3600e3 }, orders: { max: 30, windowMs: 3600e3 }, topup: { max: 20, windowMs: 3600e3 }, reports: { max: 20, windowMs: 3600e3 }, uploads: { max: 60, windowMs: 3600e3 }, ...(options.rateLimits || {}) };
   const rateEvents = new Map();
 
   let store;
@@ -337,14 +338,28 @@ function createApp(options = {}) {
   normalizeStore();
 
   function persist() {
-    fs.mkdirSync(path.dirname(dataFile), { recursive: true });
+    fs.mkdirSync(path.dirname(dataFile), { recursive: true, mode: 0o700 });
     const tmp = dataFile + '.tmp';
-    fs.writeFileSync(tmp, JSON.stringify(store, null, 2));
+    fs.writeFileSync(tmp, JSON.stringify(store, null, 2), { mode: 0o600 });
     fs.renameSync(tmp, dataFile);
   }
   persist();
   const id = (p) => p + '-' + crypto.randomBytes(8).toString('hex');
-  const hashPw = (pw, salt) => crypto.scryptSync(pw, salt, 64).toString('hex');
+  const SCRYPT = { N: 32768, r: 8, p: 1, maxmem: 128 * 1024 * 1024 };
+  const hashPw = (pw, salt) => crypto.scryptSync(String(pw), salt, 64, SCRYPT).toString('hex');
+  const hashPwLegacy = (pw, salt) => crypto.scryptSync(String(pw), salt, 64).toString('hex');
+  const DUMMY_SALT = '0'.repeat(32);
+  const DUMMY_HASH = hashPw('ghali-dummy-password-for-timing', DUMMY_SALT);
+  function verifyPw(pw, user) {
+    const candidate = Buffer.from(hashPw(pw, user ? user.salt : DUMMY_SALT), 'hex');
+    const expected = Buffer.from(user ? user.pwHash : DUMMY_HASH, 'hex');
+    if (candidate.length === expected.length && crypto.timingSafeEqual(candidate, expected)) return true;
+    if (user && user.pwVersion !== 2) { // حسابات قديمة بمعايير scrypt الافتراضية
+      const legacy = Buffer.from(hashPwLegacy(pw, user.salt), 'hex');
+      return legacy.length === expected.length && crypto.timingSafeEqual(legacy, expected);
+    }
+    return false;
+  }
   const tokenHash = (t) => crypto.createHash('sha256').update(t).digest('hex');
   const round2 = (n) => Math.round(n * 100) / 100;
 
@@ -516,7 +531,8 @@ function createApp(options = {}) {
   }
   function publicListing(l) {
     const seller = store.users.find(u => u.id === l.sellerId);
-    const out = { ...l, images: l.images || [], imageCount: (l.images || []).length,
+    const safeImages = (Array.isArray(l.images) ? l.images : []).filter(x => typeof x === 'string' && /^\/uploads\/[a-f0-9]{32}\.(?:png|jpg|webp|gif)$/.test(x));
+    const out = { ...l, images: safeImages, imageCount: safeImages.length,
       isSeed: isSeedListing(l), publishedAt: l.publishedAt || l.createdAt || null,
       views: l.views || 0, type: l.type || 'fixed',
       featured: !!(l.featuredUntil && l.featuredUntil > nowFn()),
@@ -551,28 +567,81 @@ function createApp(options = {}) {
     const mine = store.ratings.find(r => r.orderId === o.id && r.raterId === userId);
     return { ...o, role: o.buyerId === userId ? 'buyer' : 'seller', myRating: mine ? mine.stars : null };
   }
-  function authUser(req) {
+  function parseCookies(req) {
+    const out = {};
+    for (const part of String(req.headers.cookie || '').split(';')) {
+      const i = part.indexOf('='); if (i < 0) continue;
+      try { out[part.slice(0, i).trim()] = decodeURIComponent(part.slice(i + 1).trim()); } catch (e) {}
+    }
+    return out;
+  }
+  function sessionToken(req) {
     const h = req.headers.authorization || '';
-    const t = h.startsWith('Bearer ') ? h.slice(7) : '';
-    if (!t) return null;
+    if (h.startsWith('Bearer ')) return h.slice(7);
+    return parseCookies(req).ghali_session || '';
+  }
+  function authUser(req) {
+    const t = sessionToken(req);
+    if (!t || t.length > 200) return null;
     const s = store.sessions.find(x => x.tokenHash === tokenHash(t) && x.expiresAt > nowFn());
     if (!s) return null;
     return store.users.find(u => u.id === s.userId) || null;
   }
+  const isHttps = (req) => !!(req.socket && req.socket.encrypted)
+    || String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() === 'https';
+  function sessionCookie(req, token, maxAgeSec) {
+    return 'ghali_session=' + encodeURIComponent(token) + '; Path=/; HttpOnly; SameSite=Lax; Max-Age=' + maxAgeSec
+      + (isHttps(req) ? '; Secure' : '');
+  }
+  // حدود محاولات الدخول/التسجيل/الأدمن حسب IP والحساب
+  const authAttempts = new Map();
+  function clientIp(req) {
+    const fwd = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
+    return (fwd && /^[0-9a-fA-F.:]+$/.test(fwd) ? fwd : (req.socket && req.socket.remoteAddress) || 'unknown');
+  }
+  function authRateLimited(key, max, windowMs) {
+    const rows = (authAttempts.get(key) || []).filter(t => nowFn() - t < windowMs);
+    authAttempts.set(key, rows);
+    return rows.length >= max;
+  }
+  function recordAuthAttempt(key) {
+    const rows = authAttempts.get(key) || []; rows.push(nowFn()); authAttempts.set(key, rows);
+    if (authAttempts.size > 10000) authAttempts.clear();
+  }
+  function clearAuthAttempts(key) { authAttempts.delete(key); }
   function isAdmin(req) {
     if (!adminToken) return false;
-    const t = req.headers['x-admin-token'] || '';
-    return t.length === adminToken.length && crypto.timingSafeEqual(Buffer.from(t), Buffer.from(adminToken));
+    const t = String(req.headers['x-admin-token'] || '');
+    if (!t || t.length > 500) return false;
+    return crypto.timingSafeEqual(crypto.createHash('sha256').update(t).digest(),
+      crypto.createHash('sha256').update(adminToken).digest());
   }
-  function send(res, code, obj) {
-    res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8' });
+  function securityHeaders(req) {
+    const h = {
+      'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'; worker-src 'self'; manifest-src 'self'",
+      'X-Content-Type-Options': 'nosniff',
+      'X-Frame-Options': 'DENY',
+      'Referrer-Policy': 'same-origin',
+      'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=()',
+      'Cross-Origin-Opener-Policy': 'same-origin',
+      'Cross-Origin-Resource-Policy': 'same-origin',
+      'X-Permitted-Cross-Domain-Policies': 'none',
+    };
+    if (isHttps(req)) h['Strict-Transport-Security'] = 'max-age=31536000; includeSubDomains';
+    return h;
+  }
+  function send(res, code, obj, extraHeaders) {
+    res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store',
+      ...(res._secHeaders || {}), ...(extraHeaders || {}) });
     res.end(JSON.stringify(obj));
   }
   function readBody(req) {
+    const limit = req._bodyLimit || 256 * 1024;
     return new Promise((resolve) => {
-      let d = '', tooBig = false;
-      req.on('data', c => { d += c; if (d.length > 16e6) { tooBig = true; req.destroy(); } });
-      req.on('end', () => { if (tooBig) return resolve(null); try { resolve(d ? JSON.parse(d) : {}); } catch { resolve(null); } });
+      const chunks = []; let size = 0, tooBig = false;
+      req.on('data', c => { size += c.length; if (size > limit) { tooBig = true; return; } chunks.push(c); });
+      req.on('end', () => { if (tooBig) return resolve(null);
+        try { const d = Buffer.concat(chunks).toString('utf8'); resolve(d ? JSON.parse(d) : {}); } catch (e) { resolve(null); } });
       req.on('error', () => resolve(null));
     });
   }
@@ -598,7 +667,7 @@ function createApp(options = {}) {
     const lim = rateLimits[kind]; if (!lim) return null;
     const key = kind + ':' + userId;
     const rows = (rateEvents.get(key) || []).filter(t => nowFn() - t < lim.windowMs);
-    if (rows.length >= lim.max) { rateEvents.set(key, rows); return 'تجاوزت حد ' + ({ listings: 'نشر الإعلانات', messages: 'الرسائل', bids: 'المزايدات' }[kind] || kind) + ' المسموح مؤقتًا — حاول لاحقًا.'; }
+    if (rows.length >= lim.max) { rateEvents.set(key, rows); return 'تجاوزت حد ' + ({ listings: 'نشر الإعلانات', messages: 'الرسائل', bids: 'المزايدات', offers: 'العروض', orders: 'الشراء', topup: 'شحن المحفظة', reports: 'البلاغات', uploads: 'رفع الصور' }[kind] || kind) + ' المسموح مؤقتًا — حاول لاحقًا.'; }
     rows.push(nowFn()); rateEvents.set(key, rows);
     return null;
   }
@@ -663,7 +732,7 @@ function createApp(options = {}) {
     if (row.some(x => x.trim() !== '')) rows.push(row);
     return rows;
   }
-  const csvCell = (v) => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+  const csvCell = (v) => { let t = String(v == null ? '' : v); if (/^[=+\-@\t\r]/.test(t)) t = "'" + t; return '"' + t.replace(/"/g, '""') + '"'; };
   const toCsv = (headers, rows) => '\uFEFF' + [headers, ...rows].map(r => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
 
   // ---- v4: مواصفات القسم ----
@@ -751,7 +820,7 @@ function createApp(options = {}) {
     if (images.length > max) return { error: 'الحد الأقصى ' + max + ' صور ' + (label || 'للإعلان') };
     const urls = [], saved = [];
     try {
-      fs.mkdirSync(uploadDir, { recursive: true });
+      fs.mkdirSync(uploadDir, { recursive: true, mode: 0o700 });
       for (const img of images) {
         const m = typeof img === 'string' && img.match(/^data:(image\/(?:png|jpeg|webp|gif));base64,([A-Za-z0-9+/=]+)$/);
         if (!m) throw new Error('صيغة صورة غير مدعومة — استخدم PNG أو JPG أو WebP أو GIF');
@@ -760,7 +829,7 @@ function createApp(options = {}) {
         if (!IMAGE_TYPES[m[1]].magic(buf)) throw new Error('محتوى الملف لا يطابق نوع الصورة المعلن');
         const name = crypto.randomBytes(16).toString('hex') + '.' + IMAGE_TYPES[m[1]].ext;
         const fp = path.join(uploadDir, name);
-        fs.writeFileSync(fp, buf); saved.push(fp);
+        fs.writeFileSync(fp, buf, { mode: 0o644 }); saved.push(fp);
         urls.push('/uploads/' + name);
       }
       return { urls };
@@ -772,32 +841,61 @@ function createApp(options = {}) {
 
   async function handler(req, res) {
     sweepDeadlines();
+    res._secHeaders = securityHeaders(req);
     const url = new URL(req.url, 'http://x');
     const p = url.pathname;
     const method = req.method;
+    if (!['GET', 'HEAD', 'POST', 'PATCH', 'DELETE'].includes(method))
+      return send(res, 405, { error: 'طريقة غير مسموحة' });
+    if (['POST', 'PATCH', 'DELETE'].includes(method) && p.startsWith('/api/')) {
+      const imageRoute = p === '/api/listings' || /^\/api\/listings\/[\w-]+$/.test(p)
+        || /\/messages$/.test(p) || /\/dispute\/evidence$/.test(p);
+      req._bodyLimit = p === '/api/admin/restore' ? 16 * 1024 * 1024
+        : imageRoute ? 14 * 1024 * 1024 : 256 * 1024;
+      const declared = Number(req.headers['content-length'] || 0);
+      if (declared > req._bodyLimit) return send(res, 413, { error: 'حجم الطلب أكبر من المسموح' });
+      const ctype = String(req.headers['content-type'] || '');
+      if (declared > 0 && !/^application\/json(\s*;|$)/i.test(ctype))
+        return send(res, 415, { error: 'يجب إرسال البيانات بصيغة JSON' });
+      // حماية CSRF: طلبات المتصفح المغيّرة يجب أن تأتي من نفس الأصل وتحمل ترويسة مخصصة
+      const origin = req.headers.origin;
+      if (origin) {
+        let originHost = '';
+        try { originHost = new URL(origin).host; } catch (e) {}
+        if (!originHost || originHost !== req.headers.host)
+          return send(res, 403, { error: 'طلب من مصدر غير موثوق' });
+      }
+      const secFetchSite = String(req.headers['sec-fetch-site'] || '');
+      if (secFetchSite && !['same-origin', 'same-site', 'none'].includes(secFetchSite))
+        return send(res, 403, { error: 'طلب من مصدر غير موثوق' });
+    }
 
+    if (method === 'HEAD' && (p === '/' || p === '/health')) {
+      res.writeHead(200, { 'Content-Type': p === '/health' ? 'application/json; charset=utf-8' : 'text/html; charset=utf-8', ...res._secHeaders });
+      return res.end();
+    }
     if (method === 'GET' && (p === '/' || p === '/index.html' || p === '/app.js' || p === '/styles.css')) {
       const file = p === '/' ? 'index.html' : p.slice(1);
       const fp = path.join(__dirname, '..', 'public', file);
       const types = { 'index.html': 'text/html', 'app.js': 'text/javascript', 'styles.css': 'text/css' };
       try {
-        res.writeHead(200, { 'Content-Type': types[file] + '; charset=utf-8' });
+        res.writeHead(200, { 'Content-Type': types[file] + '; charset=utf-8', 'Cache-Control': file === 'index.html' ? 'no-cache' : 'public, max-age=3600', ...res._secHeaders });
         return res.end(fs.readFileSync(fp));
       } catch { return send(res, 404, { error: 'غير موجود' }); }
     }
     if (method === 'GET' && p === '/manifest.webmanifest') {
-      res.writeHead(200, { 'Content-Type': 'application/manifest+json; charset=utf-8' });
+      res.writeHead(200, { 'Content-Type': 'application/manifest+json; charset=utf-8', ...res._secHeaders });
       return res.end(JSON.stringify({ name: 'غالي — إعلانات مبوبة مع ضمان', short_name: 'غالي', lang: 'ar', dir: 'rtl',
         start_url: '/', scope: '/', display: 'standalone', background_color: '#f5f2ff', theme_color: '#17113f',
         icons: [{ src: '/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }] }));
     }
     if (method === 'GET' && p === '/icon.svg') {
-      res.writeHead(200, { 'Content-Type': 'image/svg+xml; charset=utf-8' });
+      res.writeHead(200, { 'Content-Type': 'image/svg+xml; charset=utf-8', 'Content-Security-Policy': "default-src 'none'; sandbox", ...res._secHeaders });
       return res.end('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#17113f"/><stop offset=".58" stop-color="#6d28d9"/><stop offset="1" stop-color="#ff4d6d"/></linearGradient></defs><rect width="512" height="512" rx="112" fill="url(#g)"/><circle cx="414" cy="78" r="112" fill="#ff8a3d" opacity=".72"/><text x="256" y="348" font-family="Arial,sans-serif" font-size="270" font-weight="900" fill="#ffffff" text-anchor="middle">غ</text></svg>');
     }
     if (method === 'GET' && p === '/sw.js') {
-      res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Service-Worker-Allowed': '/' });
-      return res.end("const C='ghali-v13';self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(['/','/app.js?v=13','/styles.css?v=13','/manifest.webmanifest','/icon.svg'])).then(()=>self.skipWaiting()))});"
+      res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Service-Worker-Allowed': '/', 'Cache-Control': 'no-cache', ...res._secHeaders });
+      return res.end("const C='ghali-v14';self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(['/','/app.js?v=14','/styles.css?v=14','/manifest.webmanifest','/icon.svg'])).then(()=>self.skipWaiting()))});"
         + "self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});"
         + "self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||e.request.url.includes('/api/'))return;e.respondWith(fetch(e.request).then(r=>{const cp=r.clone();caches.open(C).then(c=>c.put(e.request,cp));return r}).catch(()=>caches.match(e.request)))})");
     }
@@ -807,13 +905,15 @@ function createApp(options = {}) {
       const l = store.listings.find(x => x.id === shareMatch[1]);
       if (!l || ['hidden', 'deleted'].includes(l.status) || !isVisibleCategory(l.category)) return send(res, 404, { error: 'الإعلان غير موجود' });
       const escHtml = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-      const origin = 'http://' + (req.headers.host || 'localhost');
+      const hostOk = /^[a-zA-Z0-9.-]+(:\d{1,5})?$/.test(String(req.headers.host || ''));
+      const origin = (isHttps(req) ? 'https://' : 'http://') + (hostOk ? req.headers.host : 'localhost');
       const shareUrl = origin + '/ad/' + l.id;
-      const img = l.images && l.images.length ? origin + l.images[0] : origin + '/icon.svg';
+      const firstImg = (l.images || []).find(x => /^\/uploads\/[a-f0-9]{32}\.(?:png|jpg|webp|gif)$/.test(String(x)));
+      const img = firstImg ? origin + firstImg : origin + '/icon.svg';
       const desc = (l.description || '') + ' — ' + l.price + ' ر.س في ' + l.city + '، والشراء بالضمان في غالي.';
       const specRows = (SPEC_FIELDS[l.category] || []).filter(f => l.specs && l.specs[f.key] != null)
         .map(f => '<tr><th>' + escHtml(f.label) + '</th><td>' + escHtml(l.specs[f.key]) + '</td></tr>').join('');
-      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', ...res._secHeaders });
       return res.end('<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">'
         + '<meta name="viewport" content="width=device-width, initial-scale=1">'
         + '<title>' + escHtml(l.title) + ' — غالي</title>'
@@ -826,7 +926,7 @@ function createApp(options = {}) {
         + '<meta property="og:image" content="' + escHtml(img) + '">'
         + '<meta name="twitter:card" content="summary_large_image">'
         + '<link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon.svg">'
-        + '<link rel="stylesheet" href="/styles.css?v=13"></head><body>'
+        + '<link rel="stylesheet" href="/styles.css?v=14"></head><body>'
         + '<header><div class="header-inner"><div class="brand-row"><div class="brand-mark">غ</div><div><div class="logo">غالي<span class="logo-dot">.</span></div><div class="tagline">بيع واشترِ بضمان</div></div></div></div></header>'
         + '<main><div class="panel"><div class="big-icon">' + escHtml(l.icon) + '</div>'
         + '<h2>' + escHtml(l.title) + '</h2><div class="price" style="font-size:26px">' + l.price + ' ر.س</div>'
@@ -843,7 +943,7 @@ function createApp(options = {}) {
       const types = { png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif' };
       try {
         const data = fs.readFileSync(fp);
-        res.writeHead(200, { 'Content-Type': types[uploadMatch[1].split('.')[1]], 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'public, max-age=86400' });
+        res.writeHead(200, { 'Content-Type': types[uploadMatch[1].split('.')[1]], 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'public, max-age=86400, immutable', 'Content-Security-Policy': "default-src 'none'; sandbox", 'Content-Disposition': 'inline', ...res._secHeaders });
         return res.end(data);
       } catch { return send(res, 404, { error: 'الصورة غير موجودة' }); }
     }
@@ -856,10 +956,10 @@ function createApp(options = {}) {
     if (method === 'GET' && legalPages[p]) {
       const [title, paras] = legalPages[p];
       const escHtml = (t) => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', ...res._secHeaders });
       return res.end('<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">'
         + '<meta name="viewport" content="width=device-width, initial-scale=1"><title>' + escHtml(title) + ' — غالي</title>'
-        + '<link rel="stylesheet" href="/styles.css?v=13"></head><body>'
+        + '<link rel="stylesheet" href="/styles.css?v=14"></head><body>'
         + '<header><div class="header-inner"><div class="brand-row"><div class="brand-mark">غ</div><div><div class="logo">غالي<span class="logo-dot">.</span></div><div class="tagline">بيع واشترِ بضمان</div></div></div></div></header>'
         + '<main><div class="panel"><h2>' + escHtml(title) + '</h2>'
         + '<div class="msg err">⚠️ مسودة للنسخة التجريبية — تحتاج مراجعة واعتمادًا قانونيًا قبل الإنتاج الحقيقي، والدفع حاليًا محاكاة بدون فلوس حقيقية.</div>'
@@ -873,6 +973,9 @@ function createApp(options = {}) {
 
     // ---- الحسابات ----
     if (p === '/api/register' && method === 'POST') {
+      const regKey = 'register:' + clientIp(req);
+      if (authRateLimited(regKey, 60, 3600e3)) return send(res, 429, { error: 'محاولات إنشاء حساب كثيرة — حاول بعد ساعة' });
+      recordAuthAttempt(regKey);
       const b = await readBody(req); if (!b) return send(res, 400, { error: 'بيانات غير صالحة' });
       const name = clean(b.name, 60), password = String(b.password || '');
       const email = normalizeEmail(b.email);
@@ -890,9 +993,9 @@ function createApp(options = {}) {
       } else {
         return send(res, 400, { error: 'اكتب الإيميل لإنشاء الحساب' });
       }
-      if (password.length < 6) return send(res, 400, { error: 'كلمة المرور 6 أحرف على الأقل' });
+      if (password.length < 8 || password.length > 200) return send(res, 400, { error: 'كلمة المرور 8 أحرف على الأقل' });
       const salt = crypto.randomBytes(16).toString('hex');
-      const user = { id: id('user'), name, username, email: email || null, salt, pwHash: hashPw(password, salt), createdAt: nowFn(),
+      const user = { id: id('user'), name, username, email: email || null, salt, pwHash: hashPw(password, salt), pwVersion: 2, createdAt: nowFn(),
         walletBalance: 0, verified: false, store: null };
       store.users.push(user); persist();
       return send(res, 201, { ok: true, user: { id: user.id, name: user.name, username: user.username, email: user.email } });
@@ -900,13 +1003,52 @@ function createApp(options = {}) {
     if (p === '/api/login' && method === 'POST') {
       const b = await readBody(req); if (!b) return send(res, 400, { error: 'بيانات غير صالحة' });
       const identifier = clean(b.email || b.username || b.identifier, 254).toLowerCase();
+      const ipKey = 'login-ip:' + clientIp(req);
+      const idKey = 'login-id:' + identifier;
+      if (authRateLimited(ipKey, 30, 15 * 60e3) || authRateLimited(idKey, 10, 15 * 60e3))
+        return send(res, 429, { error: 'محاولات دخول كثيرة — انتظر 15 دقيقة ثم حاول مجددًا' });
       const user = store.users.find(u => (u.email && u.email.toLowerCase() === identifier) || u.username === identifier);
-      if (!user || hashPw(String(b.password || ''), user.salt) !== user.pwHash)
+      if (!verifyPw(String(b.password || ''), user || null) || !user) {
+        recordAuthAttempt(ipKey); recordAuthAttempt(idKey);
         return send(res, 401, { error: 'الإيميل أو كلمة المرور غير صحيحة' });
+      }
+      clearAuthAttempts(idKey);
+      if (user.pwVersion !== 2) { // ترقية هاش الحسابات القديمة عند أول دخول ناجح
+        user.salt = crypto.randomBytes(16).toString('hex');
+        user.pwHash = hashPw(String(b.password || ''), user.salt); user.pwVersion = 2;
+      }
+      store.sessions = store.sessions.filter(x => x.expiresAt > nowFn());
+      const mine = store.sessions.filter(x => x.userId === user.id);
+      if (mine.length >= 10) store.sessions = store.sessions.filter(x => x.userId !== user.id || mine.slice(-9).includes(x));
       const token = crypto.randomBytes(32).toString('hex');
-      store.sessions.push({ tokenHash: tokenHash(token), userId: user.id, expiresAt: nowFn() + 30 * 24 * 3600e3 });
+      store.sessions.push({ tokenHash: tokenHash(token), userId: user.id, createdAt: nowFn(), expiresAt: nowFn() + 30 * 24 * 3600e3 });
       persist();
-      return send(res, 200, { token, user: { id: user.id, name: user.name, username: user.username, email: user.email || null } });
+      return send(res, 200, { token, user: { id: user.id, name: user.name, username: user.username, email: user.email || null } },
+        { 'Set-Cookie': sessionCookie(req, token, 30 * 24 * 3600) });
+    }
+    if (p === '/api/logout' && method === 'POST') {
+      const t = sessionToken(req);
+      if (t) store.sessions = store.sessions.filter(x => x.tokenHash !== tokenHash(t));
+      persist();
+      return send(res, 200, { ok: true }, { 'Set-Cookie': sessionCookie(req, '', 0) });
+    }
+    if (p === '/api/change-password' && method === 'POST') {
+      const u = authUser(req); if (!u) return send(res, 401, { error: 'سجل الدخول أولًا' });
+      const pwKey = 'change-pw:' + u.id;
+      if (authRateLimited(pwKey, 5, 15 * 60e3)) return send(res, 429, { error: 'محاولات كثيرة — انتظر 15 دقيقة' });
+      const b = await readBody(req); if (!b) return send(res, 400, { error: 'بيانات غير صالحة' });
+      if (!verifyPw(String(b.currentPassword || ''), u)) {
+        recordAuthAttempt(pwKey);
+        return send(res, 401, { error: 'كلمة المرور الحالية غير صحيحة' });
+      }
+      const next = String(b.newPassword || '');
+      if (next.length < 8 || next.length > 200) return send(res, 400, { error: 'كلمة المرور الجديدة 8 أحرف على الأقل' });
+      u.salt = crypto.randomBytes(16).toString('hex');
+      u.pwHash = hashPw(next, u.salt); u.pwVersion = 2;
+      store.sessions = store.sessions.filter(x => x.userId !== u.id); // إبطال كل الجلسات
+      persist();
+      return send(res, 200, { ok: true, note: 'تم تغيير كلمة المرور وإنهاء كل الجلسات — سجل الدخول من جديد' },
+        { 'Set-Cookie': sessionCookie(req, '', 0) });
     }
     if (p === '/api/me') {
       const u = authUser(req); if (!u) return send(res, 401, { error: 'سجل الدخول أولًا' });
@@ -926,6 +1068,7 @@ function createApp(options = {}) {
     }
     if (p === '/api/wallet/topup' && method === 'POST') {
       const u = authUser(req); if (!u) return send(res, 401, { error: 'سجل الدخول أولًا' });
+      const rateTop = checkRate(u.id, 'topup'); if (rateTop) return send(res, 429, { error: rateTop });
       const b = await readBody(req) || {};
       const amount = round2(Number(b.amount));
       if (!(amount > 0) || amount > 100000) return send(res, 400, { error: 'أدخل مبلغ شحن تجريبي صحيحًا (حتى 100,000 ر.س)' });
@@ -1059,7 +1202,7 @@ function createApp(options = {}) {
         const cityRaw = col.city >= 0 ? clean(r[col.city], 60) : 'الرياض';
         const description = col.description >= 0 ? clean(r[col.description], 2000) : '';
         if (!title) return errors.push({ row: rowNo, error: 'العنوان فارغ' });
-        if (!(price > 0)) return errors.push({ row: rowNo, error: 'السعر غير صحيح' });
+        if (!(price > 0) || price > 100000000) return errors.push({ row: rowNo, error: 'السعر غير صحيح' });
         if (!category) return errors.push({ row: rowNo, error: 'قسم غير متاح الآن: ' + (catRaw || '(فارغ)') + ' — الأقسام المتاحة: سيارات، أجهزة، حيوانات، عقارات، أثاث، مستحضرات تجميل، معدات، أواني منزلية، ملابس وأزياء، ساعات ومجوهرات، ألعاب إلكترونية، خدمات، وظائف' });
         if (!CITIES.includes(cityRaw)) return errors.push({ row: rowNo, error: 'مدينة غير معروفة: ' + cityRaw });
         const banned = checkBanned(title + ' ' + description);
@@ -1102,7 +1245,7 @@ function createApp(options = {}) {
           store.orders.filter(o => o.buyerId === u.id || o.sellerId === u.id)
             .map(o => [o.id, o.listingTitle, o.buyerId === u.id ? 'buyer' : 'seller', o.amount, o.shippingFee || 0, o.couponDiscount || 0, o.totalHeld, o.commission, o.sellerPayout, o.status, new Date(o.createdAt).toISOString()]));
       }
-      res.writeHead(200, { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="' + filename + '"' });
+      res.writeHead(200, { 'Content-Type': 'text/csv; charset=utf-8', 'Cache-Control': 'no-store', ...res._secHeaders, 'Content-Disposition': 'attachment; filename="' + filename + '"' });
       return res.end(csv);
     }
 
@@ -1214,7 +1357,7 @@ function createApp(options = {}) {
       const category = CATEGORIES.some(c => c.id === b.category) ? b.category : '';
       if (!category) return send(res, 400, { error: 'الأقسام المتاحة الآن: سيارات، أجهزة، حيوانات، عقارات، أثاث، مستحضرات تجميل، معدات، أواني منزلية، ملابس وأزياء، ساعات ومجوهرات، ألعاب إلكترونية، خدمات، وظائف فقط' });
       const city = CITIES.includes(b.city) ? b.city : 'الرياض';
-      if (!title || !(price > 0)) return send(res, 400, { error: 'أدخل عنوانًا وسعرًا صحيحًا' });
+      if (!title || !(price > 0) || price > 100000000) return send(res, 400, { error: 'أدخل عنوانًا وسعرًا صحيحًا (حتى 100 مليون ريال)' });
       const banned = checkBanned(title + ' ' + description);
       if (banned.error) return send(res, 400, { error: banned.error });
       const earlySpecs = sanitizeSpecs(category, b.specs);
@@ -1312,7 +1455,7 @@ function createApp(options = {}) {
       if (b.city != null && CITIES.includes(b.city)) listing.city = b.city;
       if (b.price != null) {
         const price = Math.round(Number(b.price));
-        if (!(price > 0)) return send(res, 400, { error: 'أدخل سعرًا صحيحًا' });
+        if (!(price > 0) || price > 100000000) return send(res, 400, { error: 'أدخل سعرًا صحيحًا (حتى 100 مليون ريال)' });
         if (price !== oldPrice) {
           listing.price = price;
           if (listing.type === 'auction') listing.startPrice = price;
@@ -1390,6 +1533,7 @@ function createApp(options = {}) {
     const reportMatch = p.match(/^\/api\/listings\/([\w-]+)\/report$/);
     if (reportMatch && method === 'POST') {
       const u = authUser(req); if (!u) return send(res, 401, { error: 'سجل الدخول أولًا للإبلاغ' });
+      const rateReport = checkRate(u.id, 'reports'); if (rateReport) return send(res, 429, { error: rateReport });
       const listing = store.listings.find(l => l.id === reportMatch[1]);
       if (!listing) return send(res, 404, { error: 'الإعلان غير موجود' });
       if (listing.sellerId === u.id) return send(res, 400, { error: 'لا يمكنك الإبلاغ عن إعلانك' });
@@ -1421,7 +1565,7 @@ function createApp(options = {}) {
       const b = await readBody(req) || {};
       const amount = Math.round(Number(b.amount));
       const minBid = listing.currentBid ? listing.currentBid + 1 : listing.startPrice;
-      if (!(amount >= minBid)) return send(res, 400, { error: 'مزايدتك يجب أن تكون ' + minBid + ' ر.س على الأقل' });
+      if (!(amount >= minBid) || amount > 100000000) return send(res, 400, { error: 'مزايدتك يجب أن تكون ' + minBid + ' ر.س على الأقل وحتى 100 مليون ريال' });
       const deliveryMethod = b.deliveryMethod === 'shipping' ? 'shipping' : 'pickup';
       const paymentMethod = b.paymentMethod === 'wallet' ? 'wallet' : 'direct';
       let bidCouponDiscount = 0;
@@ -1502,7 +1646,10 @@ function createApp(options = {}) {
     const favMatch = p.match(/^\/api\/favorites\/([\w-]+)$/);
     if (favMatch && method === 'POST') {
       const u = authUser(req); if (!u) return send(res, 401, { error: 'سجل الدخول أولًا' });
+      const favListing = store.listings.find(l => l.id === favMatch[1] && l.status !== 'deleted' && l.status !== 'hidden' && isVisibleCategory(l.category));
+      if (!favListing) return send(res, 404, { error: 'الإعلان غير موجود' });
       const ids = store.favorites[u.id] = store.favorites[u.id] || [];
+      if (ids.length >= 500 && !ids.includes(favMatch[1])) return send(res, 409, { error: 'بلغت حد المفضلة (500 إعلان)' });
       const i = ids.indexOf(favMatch[1]);
       if (i >= 0) ids.splice(i, 1); else ids.push(favMatch[1]);
       persist();
@@ -1579,6 +1726,7 @@ function createApp(options = {}) {
     // ---- عروض السعر ----
     if (p === '/api/offers' && method === 'POST') {
       const u = authUser(req); if (!u) return send(res, 401, { error: 'سجل الدخول أولًا لتقديم عرض' });
+      const rateOffer = checkRate(u.id, 'offers'); if (rateOffer) return send(res, 429, { error: rateOffer });
       const b = await readBody(req); if (!b) return send(res, 400, { error: 'بيانات غير صالحة' });
       const listing = store.listings.find(l => l.id === b.listingId);
       if (!listing || !isVisibleCategory(listing.category) || listing.status !== 'active') return send(res, 404, { error: 'الإعلان غير متاح' });
@@ -1588,7 +1736,7 @@ function createApp(options = {}) {
       const vacOffer = sellerOnVacation(listing.sellerId);
       if (vacOffer) return send(res, 409, { error: '🏖️ البائع في إجازة مؤقتًا' + (vacOffer.message ? ': ' + vacOffer.message : '') + ' — تقديم العروض موقوف حتى يعود.' });
       const amount = Math.round(Number(b.amount));
-      if (!(amount > 0)) return send(res, 400, { error: 'أدخل مبلغ عرض صحيحًا' });
+      if (!(amount > 0) || amount > listing.price) return send(res, 400, { error: 'أدخل مبلغ عرض صحيحًا لا يتجاوز سعر الإعلان' });
       const offer = { id: id('offer'), listingId: listing.id, listingTitle: listing.title, icon: listing.icon,
         listPrice: listing.price, amount, buyerId: u.id, buyerName: u.name,
         deliveryMethod: b.deliveryMethod === 'shipping' ? 'shipping' : 'pickup',
@@ -1656,6 +1804,7 @@ function createApp(options = {}) {
     // ---- نظام الضمان (محاكاة) ----
     if (p === '/api/orders' && method === 'POST') {
       const u = authUser(req); if (!u) return send(res, 401, { error: 'سجل الدخول أولًا للشراء بالضمان' });
+      const rateOrder = checkRate(u.id, 'orders'); if (rateOrder) return send(res, 429, { error: rateOrder });
       const b = await readBody(req); if (!b) return send(res, 400, { error: 'بيانات غير صالحة' });
       const listing = store.listings.find(l => l.id === b.listingId);
       if (!listing || !isVisibleCategory(listing.category) || listing.status !== 'active') return send(res, 404, { error: 'الإعلان غير متاح للشراء' });
@@ -1783,7 +1932,9 @@ function createApp(options = {}) {
     // ---- لوحة الأدمن ----
     if (p.startsWith('/api/admin/')) {
       if (!adminToken) return send(res, 404, { error: 'غير موجود' });
-      if (!isAdmin(req)) return send(res, 401, { error: 'رمز الأدمن غير صحيح' });
+      const adminKey = 'admin:' + clientIp(req);
+      if (authRateLimited(adminKey, 20, 15 * 60e3)) return send(res, 429, { error: 'محاولات أدمن كثيرة — انتظر 15 دقيقة' });
+      if (!isAdmin(req)) { recordAuthAttempt(adminKey); return send(res, 401, { error: 'رمز الأدمن غير صحيح' }); }
       if (p === '/api/admin/stats') {
         const completed = store.orders.filter(o => o.status === 'completed');
         const totalCommission = round2(completed.reduce((s, o) => s + o.commission, 0));
@@ -1904,9 +2055,11 @@ function createApp(options = {}) {
       if (p === '/api/admin/backup' && method === 'GET') {
         audit('backup', 'نزّل الأدمن نسخة احتياطية من البيانات');
         persist();
-        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8',
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...res._secHeaders,
           'Content-Disposition': 'attachment; filename="ghali-backup-' + new Date(nowFn()).toISOString().slice(0, 10) + '.json"' });
-        return res.end(JSON.stringify({ app: 'ghali-market', version: 6, exportedAt: nowFn(), store }, null, 2));
+        // لا تُصدَّر الجلسات أبدًا؛ الهاشات تبقى للاستعادة فقط فاحفظ الملف مشفرًا
+        return res.end(JSON.stringify({ app: 'ghali-market', version: 6, exportedAt: nowFn(),
+          store: { ...store, sessions: [] } }, null, 2));
       }
       if (p === '/api/admin/restore' && method === 'POST') {
         const b = await readBody(req);
@@ -1926,6 +2079,9 @@ function createApp(options = {}) {
             restoredEmails.add(restoredEmail);
           }
         }
+        for (const u of candidate.users) {
+          if (u.walletBalance != null && !(Number(u.walletBalance) >= 0 && Number(u.walletBalance) <= 1000000000)) return invalid('رصيد محفظة غير صالح');
+        }
         for (const l of candidate.listings)
           if (!l || typeof l.id !== 'string' || typeof l.title !== 'string' || !(Number(l.price) > 0)) return invalid('بيانات إعلان ناقصة');
         for (const o of candidate.orders)
@@ -1933,7 +2089,8 @@ function createApp(options = {}) {
         // نسخة أمان من البيانات الحالية قبل الاستبدال
         fs.mkdirSync(path.dirname(dataFile), { recursive: true });
         const safetyFile = dataFile + '.pre-restore-' + new Date(nowFn()).toISOString().replace(/[:.]/g, '-') + '.json';
-        fs.writeFileSync(safetyFile, JSON.stringify(store, null, 2));
+        fs.writeFileSync(safetyFile, JSON.stringify(store, null, 2), { mode: 0o600 });
+        candidate.sessions = []; // لا تُستعاد الجلسات: الجميع يسجل دخوله من جديد
         store = candidate;
         normalizeStore();
         audit('restore', 'استعاد الأدمن نسخة احتياطية (' + store.users.length + ' مستخدم، ' + store.listings.length + ' إعلان) ونسخة الأمان: ' + path.basename(safetyFile));
@@ -2043,8 +2200,12 @@ function createApp(options = {}) {
   }
 
   const server = http.createServer((req, res) => {
-    handler(req, res).catch(err => { console.error(err); send(res, 500, { error: 'خطأ داخلي' }); });
+    handler(req, res).catch(err => { console.error(err); if (!res.headersSent) send(res, 500, { error: 'خطأ داخلي' }); else res.end(); });
   });
+  server.headersTimeout = 30000;
+  server.requestTimeout = 120000;
+  server.keepAliveTimeout = 5000;
+  server.maxHeadersCount = 100;
   return { server, store, persist };
 }
 
