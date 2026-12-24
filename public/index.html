@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>سوق — إعلانات مبوبة مع ضمان</title>
+<meta name="description" content="سوق — إعلانات مبوبة عربية مع شراء بالضمان وعمولة مضمونة">
+<meta name="theme-color" content="#0b7a55">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icon.svg">
+<link rel="stylesheet" href="/styles.css">
+<script>try{var t=localStorage.getItem('souqTheme'),l=localStorage.getItem('souqLang');if(t)document.documentElement.dataset.theme=t;if(l){document.documentElement.lang=l;document.documentElement.dir=l==='en'?'ltr':'rtl';}}catch(e){}</script>
+</head>
+<body>
+<a class="skip-link" href="#app" data-i18n="skip">تخطَّ إلى المحتوى</a>
+<header>
+  <div class="logo">🛍️ <span data-i18n="brand">سوق</span></div>
+  <div class="tagline" data-i18n="tagline">بيع واشترِ بضمان — فلوسك محجوزة لحد ما تستلم</div>
+  <div class="header-controls">
+    <button type="button" id="langToggle" aria-label="Switch language / تبديل اللغة" onclick="toggleLang()">🌐 English</button>
+    <button type="button" id="themeToggle" aria-label="الوضع الليلي / Dark mode" aria-pressed="false" onclick="toggleTheme()">🌙</button>
+  </div>
+  <div id="authBar"></div>
+</header>
+<div class="demo-banner" role="note" data-i18n="demo">⚠️ نسخة تجريبية: الدفع محاكاة بدون فلوس حقيقية. التشغيل الحقيقي يحتاج شركة دفع/ضمان مرخصة في السعودية.</div>
+<nav id="tabs" aria-label="أقسام التطبيق">
+  <button data-view="home" class="active">🏠 الرئيسية</button>
+  <button data-view="post">➕ انشر إعلان</button>
+  <button data-view="favorites">❤️ المفضلة</button>
+  <button data-view="my">📋 إعلاناتي</button>
+  <button data-view="chats">✉️ محادثاتي</button>
+  <button data-view="offers">💬 عروضي</button>
+  <button data-view="orders">🛡️ صفقاتي</button>
+  <button data-view="wallet">👛 محفظتي</button>
+  <button data-view="dashboard">📊 لوحة البائع</button>
+  <button data-view="store">🏪 متجري</button>
+  <button data-view="saved">🔎 بحثي المحفوظ</button>
+  <button data-view="notifications">🔔 إشعاراتي</button>
+  <button data-view="admin">👑 الأدمن</button>
+</nav>
+<main id="app" tabindex="-1" aria-live="polite"></main>
+<footer>
+  <span data-i18n="footer">سوق © — عمولة المنصة تُخصم من المبلغ المحجوز قبل تحويل الباقي للبائع، فحق المنصة وحق الطرفين مضمون.</span>
+  <nav class="legal-links" aria-label="صفحات قانونية">
+    <a href="/terms">شروط الاستخدام</a> •
+    <a href="/escrow-policy">سياسة الضمان والاسترداد والنزاعات</a> •
+    <a href="/privacy">الخصوصية</a> •
+    <a href="/faq">الأسئلة الشائعة</a>
+  </nav>
+</footer>
+<script src="/app.js"></script>
+</body>
+</html>

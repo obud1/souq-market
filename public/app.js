@@ -1,0 +1,947 @@
+'use strict';
+const $ = (s) => document.querySelector(s);
+const app = $('#app');
+let meta = { categories: [], cities: [], commissionRate: 0.05, featuredPricePerDay: 20, shippingFee: 30, storePricePerMonth: 99, freeListingLimit: 5, storeListingLimit: 50, maxImages: 5, specFields: {}, preModeration: false };
+let token = localStorage.getItem('souqToken') || '';
+let me = JSON.parse(localStorage.getItem('souqMe') || 'null');
+let favIds = new Set();
+let pendingImages = [];
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const money = (n) => Number(n).toLocaleString('ar-SA') + ' ر.س';
+const catName = (id) => (meta.categories.find(c => c.id === id) || {}).name || id;
+const stars = (avg, count) => avg == null ? 'لا تقييم بعد' : '⭐ ' + avg + ' (' + count + ')';
+const STATUS = { held: '💰 المبلغ محجوز عند المنصة', shipped: '🚚 تم الشحن/التسليم — بانتظار تأكيد الاستلام', completed: '✅ مكتملة — تم خصم العمولة وتحويل البائع', disputed: '⚠️ نزاع مفتوح — المبلغ محجوز', refunded: '↩️ ملغية/مستردة للشاري' };
+const OFFER_STATUS = { pending: '⏳ بانتظار رد البائع', accepted: '✅ مقبول — بدأ الضمان', rejected: '❌ مرفوض' };
+const SHIP_STATUS = { pending: '⏳ بانتظار تجهيز الطلب', prepared: '📦 تم تجهيز الطلب', shipped: '🚚 تم الشحن/التسليم', in_transit: '🛣️ في الطريق', delivered: '📬 تم التسليم — افحص وأكّد' };
+const timeLeft = (endsAt) => { const ms = endsAt - Date.now(); if (ms <= 0) return 'انتهى'; const h = Math.floor(ms / 3600e3), m = Math.floor(ms % 3600e3 / 60e3); return h >= 24 ? Math.floor(h / 24) + ' يوم و' + (h % 24) + ' ساعة' : h + ' ساعة و' + m + ' دقيقة'; };
+const badges = (l) => `${l.sellerVerified ? '<span class="vbadge">✔ موثق</span>' : ''} ${l.storeBadge ? `<span class="sbadge">${esc(l.storeLogo || '🏪')} ${esc(l.storeName || 'متجر موثق')}</span>` : ''}`;
+const specFields = (cat) => (meta.specFields || {})[cat] || [];
+const specsHtml = (l) => { const rows = specFields(l.category).filter(f => l.specs && l.specs[f.key] != null);
+  return rows.length ? `<table class="specs">${rows.map(f => `<tr><th>${esc(f.label)}</th><td>${esc(l.specs[f.key])}</td></tr>`).join('')}</table>` : ''; };
+const specInputsHtml = (cat, values = {}, prefix = 'spec_') => specFields(cat).map(f => f.type === 'select'
+  ? `<label>${esc(f.label)}</label><select id="${prefix}${f.key}"><option value="">— اختر —</option>${f.options.map(o => `<option ${values[f.key] === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`
+  : `<label>${esc(f.label)}</label><input id="${prefix}${f.key}" type="${f.type}" value="${esc(values[f.key] == null ? '' : values[f.key])}" placeholder="${esc(f.placeholder || '')}">`).join('');
+const collectSpecs = (cat, prefix = 'spec_') => { const out = {};
+  for (const f of specFields(cat)) { const el = document.getElementById(prefix + f.key); if (el && el.value !== '') out[f.key] = f.type === 'number' ? Number(el.value) : el.value; }
+  return out; };
+const shareUrl = (id) => location.origin + '/ad/' + id;
+window.copyShare = async (id) => { try { await navigator.clipboard.writeText(shareUrl(id)); alert('🔗 تم نسخ رابط الإعلان'); }
+  catch { prompt('انسخ رابط الإعلان:', shareUrl(id)); } };
+const suggestionHtml = (d) => d && d.count
+  ? `💡 <b>اقتراح سعر ذكي:</b> إعلانات مشابهة (${d.count}) متوسطها <b>${money(d.average)}</b> ووسيطها ${money(d.median)}، والنطاق المقترح <b>${money(d.suggestedLow)} – ${money(d.suggestedHigh)}</b>.<br><span class="meta">${esc(d.basis)}. ${esc(d.disclaimer)}</span>`
+  : `💡 لا توجد إعلانات مشابهة كافية لاقتراح سعر بعد. <span class="meta">${esc((d && d.disclaimer) || '')}</span>`;
+
+// ---- v5: عربي/إنجليزي للواجهة الرئيسية + وضع ليلي (يُحفظ الاختيار) ----
+let lang = localStorage.getItem('souqLang') || 'ar';
+let theme = localStorage.getItem('souqTheme') || 'light';
+let currentView = 'home';
+const I18N = {
+  ar: { skip: 'تخطَّ إلى المحتوى', brand: 'سوق', tagline: 'بيع واشترِ بضمان — فلوسك محجوزة لحد ما تستلم',
+    demo: '⚠️ نسخة تجريبية: الدفع محاكاة بدون فلوس حقيقية. التشغيل الحقيقي يحتاج شركة دفع/ضمان مرخصة في السعودية.',
+    footer: 'سوق © — عمولة المنصة تُخصم من المبلغ المحجوز قبل تحويل الباقي للبائع، فحق المنصة وحق الطرفين مضمون.',
+    searchPh: '🔍 ابحث عن سيارة، جوال، شقة...', allCities: 'كل المدن', priceFrom: 'السعر من', priceTo: 'السعر إلى',
+    allTypes: 'كل الأنواع', fixed: 'بيع مباشر', auctions: '🔨 مزادات', search: 'بحث', saveSearch: '🔎 احفظ البحث ونبّهني',
+    all: 'الكل', loading: 'جاري التحميل...', noResults: 'لا توجد إعلانات مطابقة 🔍', login: 'تسجيل الدخول / حساب جديد', logout: 'خروج', hello: '👋 أهلًا ' },
+  en: { skip: 'Skip to content', brand: 'Souq', tagline: 'Buy and sell with escrow — your money is held until you receive',
+    demo: '⚠️ Demo version: payments are simulated, no real money. Real operation needs a licensed Saudi payment/escrow provider.',
+    footer: 'Souq © — platform commission is deducted from the held amount before paying the seller, so everyone\'s rights are guaranteed.',
+    searchPh: '🔍 Search cars, phones, apartments...', allCities: 'All cities', priceFrom: 'Price from', priceTo: 'Price to',
+    allTypes: 'All types', fixed: 'Fixed price', auctions: '🔨 Auctions', search: 'Search', saveSearch: '🔎 Save search & alert me',
+    all: 'All', loading: 'Loading...', noResults: 'No matching listings 🔍', login: 'Log in / New account', logout: 'Log out', hello: '👋 Hello ' },
+};
+const TAB_EN = { home: '🏠 Home', post: '➕ Post ad', favorites: '❤️ Favorites', my: '📋 My ads', chats: '✉️ Chats',
+  offers: '💬 Offers', orders: '🛡️ My orders', wallet: '👛 Wallet', dashboard: '📊 Seller dashboard',
+  store: '🏪 My store', saved: '🔎 Saved search', notifications: '🔔 Notifications', admin: '👑 Admin' };
+const t = (k) => (I18N[lang] && I18N[lang][k]) || I18N.ar[k] || k;
+function applyLangTheme() {
+  document.documentElement.lang = lang;
+  document.documentElement.dir = lang === 'en' ? 'ltr' : 'rtl';
+  document.documentElement.dataset.theme = theme;
+  document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
+  document.querySelectorAll('#tabs button').forEach(b => {
+    if (!b.dataset.labelAr) b.dataset.labelAr = b.innerHTML;
+    b.dataset.label = lang === 'en' ? (TAB_EN[b.dataset.view] || b.dataset.labelAr) : b.dataset.labelAr;
+    b.innerHTML = b.dataset.label;
+    b.setAttribute('aria-label', b.dataset.label.replace(/<[^>]+>/g, ''));
+  });
+  const lt = document.getElementById('langToggle'); if (lt) lt.textContent = lang === 'en' ? '🌐 العربية' : '🌐 English';
+  const tt = document.getElementById('themeToggle');
+  if (tt) { tt.textContent = theme === 'dark' ? '☀️' : '🌙'; tt.setAttribute('aria-pressed', theme === 'dark' ? 'true' : 'false'); }
+}
+window.toggleLang = () => { lang = lang === 'en' ? 'ar' : 'en'; localStorage.setItem('souqLang', lang); applyLangTheme(); renderAuth(); refreshBadges(); show(currentView); };
+window.toggleTheme = () => { theme = theme === 'dark' ? 'light' : 'dark'; localStorage.setItem('souqTheme', theme); applyLangTheme(); };
+const downloadFile = async (path, filename, headers = {}) => {
+  const r = await fetch(path, { headers: { ...(token ? { Authorization: 'Bearer ' + token } : {}), ...headers } });
+  if (!r.ok) { const d = await r.json().catch(() => ({})); throw new Error(d.error || 'فشل التنزيل'); }
+  const blob = await r.blob();
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(a.href);
+};
+
+async function api(path, opts = {}) {
+  const r = await fetch(path, { ...opts, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}), ...(opts.headers || {}) } });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || 'حدث خطأ');
+  return data;
+}
+function msg(text, ok = true) { return `<div class="msg ${ok ? 'ok' : 'err'}">${esc(text)}</div>`; }
+function thumb(l, cls) {
+  return (l.images && l.images.length)
+    ? `<img class="${cls}" src="${esc(l.images[0])}" alt="${esc(l.title)}">`
+    : `<div class="${cls === 'thumb' ? 'icon' : 'big-icon'}">${l.icon}</div>`;
+}
+async function refreshBadges() {
+  if (!me) return;
+  try {
+    const d = await api('/api/me');
+    const set = (view, n) => { const b = document.querySelector(`#tabs button[data-view="${view}"]`); if (b) b.innerHTML = b.dataset.label + (n ? ` <span class="pill">${n}</span>` : ''); };
+    set('chats', d.unreadMessages); set('notifications', d.unreadNotifications);
+  } catch { /* جلسة منتهية */ }
+}
+function needLogin() {
+  app.innerHTML = `<div class="panel"><h2>🔐 سجل الدخول أولًا</h2>
+  <label>اسم المستخدم</label><input id="u" autocomplete="username">
+  <label>كلمة المرور</label><input id="p" type="password" autocomplete="current-password">
+  <div id="m"></div><button class="btn" onclick="login()">دخول</button>
+  <hr><h3>حساب جديد</h3>
+  <label>الاسم الظاهر</label><input id="rn">
+  <label>اسم المستخدم (إنجليزي)</label><input id="ru">
+  <label>كلمة المرور</label><input id="rp" type="password">
+  <button class="btn blue" onclick="register()">إنشاء حساب</button></div>`;
+}
+window.login = async () => {
+  try { const d = await api('/api/login', { method: 'POST', body: JSON.stringify({ username: $('#u').value, password: $('#p').value }) });
+    token = d.token; me = d.user; localStorage.setItem('souqToken', token); localStorage.setItem('souqMe', JSON.stringify(me));
+    renderAuth(); refreshBadges(); show('home'); } catch (e) { $('#m').innerHTML = msg(e.message, false); }
+};
+window.register = async () => {
+  try { await api('/api/register', { method: 'POST', body: JSON.stringify({ name: $('#rn').value, username: $('#ru').value, password: $('#rp').value }) });
+    $('#m').innerHTML = msg('تم إنشاء الحساب ✅ سجل الدخول الآن من الأعلى'); } catch (e) { $('#m').innerHTML = msg(e.message, false); }
+};
+window.logout = () => { token = ''; me = null; localStorage.removeItem('souqToken'); localStorage.removeItem('souqMe'); renderAuth(); show('home'); };
+function renderAuth() {
+  $('#authBar').innerHTML = me ? `${t('hello')}${esc(me.name)} <button onclick="logout()">${t('logout')}</button>`
+    : `<button onclick="needLogin()">${t('login')}</button>`;
+}
+window.needLogin = needLogin;
+
+function card(l, extra = '') {
+  return `<div class="card" role="button" tabindex="0" aria-label="${esc(l.title)} — ${money(l.price)}" onclick="detail('${l.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();detail('${l.id}')}">
+    <button class="fav" aria-label="المفضلة: ${esc(l.title)}" onclick="event.stopPropagation();toggleFav('${l.id}',this)">${favIds.has(l.id) ? '❤️' : '🤍'}</button>
+    ${l.featured ? '<span class="featured-badge">⭐ مميز</span>' : ''}
+    ${l.type === 'auction' ? '<span class="auction-badge">🔨 مزاد</span>' : ''}
+    ${thumb(l, 'thumb')}<h3>${esc(l.title)}</h3>
+    <div class="price">${l.type === 'auction' ? (l.currentBid ? 'أعلى مزايدة: ' + money(l.currentBid) : 'يبدأ من ' + money(l.startPrice)) : money(l.price)}</div>
+    ${l.type === 'auction' ? `<div class="meta">⏰ ينتهي خلال ${timeLeft(l.endsAt)} • ${l.bidCount || 0} مزايدة</div>` : ''}
+    <div class="meta">📍 ${esc(l.city)} • ${esc(catName(l.category))} • 👁️ ${l.views || 0}</div>
+    ${specFields(l.category).some(f => l.specs && l.specs[f.key] != null) ? `<div class="meta">${specFields(l.category).filter(f => l.specs && l.specs[f.key] != null).slice(0, 3).map(f => esc(f.label) + ': ' + esc(l.specs[f.key])).join(' • ')}</div>` : ''}
+    <div class="meta">👤 ${esc(l.sellerName)} ${badges(l)} ${l.sellerOnVacation ? '<span class="vacation-badge">🏖️ البائع في إجازة</span>' : ''} • ${stars(l.ratingAvg, l.ratingCount)} ${l.status !== 'active' ? '• ' + ({ sold: 'تم البيع', hidden: 'مخفي', ended: 'انتهى', paused: '⏸️ موقوف', pending_review: '⏳ بانتظار المراجعة', scheduled: '📅 مجدول للنشر', deleted: 'محذوف' }[l.status] || 'محجوز') : ''}</div>
+    ${extra}</div>`;
+}
+window.toggleFav = async (id, btn) => {
+  if (!me) return needLogin();
+  try { const d = await api('/api/favorites/' + id, { method: 'POST' });
+    d.favorite ? favIds.add(id) : favIds.delete(id); btn.textContent = d.favorite ? '❤️' : '🤍';
+  } catch (e) { alert(e.message); }
+};
+
+let activeCat = '';
+async function home() {
+  app.innerHTML = `<div class="filters">
+    <input id="q" placeholder="${t('searchPh')}" aria-label="${t('search')}">
+    <select id="city" aria-label="${t('allCities')}"><option value="">${t('allCities')}</option>${meta.cities.map(c => `<option>${c}</option>`).join('')}</select>
+    <input id="min" type="number" placeholder="${t('priceFrom')}" aria-label="${t('priceFrom')}">
+    <input id="max" type="number" placeholder="${t('priceTo')}" aria-label="${t('priceTo')}">
+    <select id="type" aria-label="${t('allTypes')}"><option value="">${t('allTypes')}</option><option value="fixed">${t('fixed')}</option><option value="auction">${t('auctions')}</option></select>
+    <button class="btn" style="margin:0" onclick="search()">${t('search')}</button>
+    <button class="btn blue" style="margin:0" onclick="saveSearch()">${t('saveSearch')}</button>
+    <div id="advFilters" style="grid-column:1/-1">${advFiltersHtml()}</div></div>
+    <div class="cats" role="group" aria-label="الأقسام"><button class="${!activeCat ? 'active' : ''}" onclick="setCat('')">${t('all')}</button>
+    ${meta.categories.map(c => `<button class="${activeCat === c.id ? 'active' : ''}" onclick="setCat('${c.id}')">${c.icon} ${c.name}</button>`).join('')}</div>
+    <div id="results"><div class="empty">${t('loading')}</div></div>`;
+  search();
+}
+function advFiltersHtml() {
+  const fields = specFields(activeCat);
+  if (!fields.length) return '<div class="meta">اختر قسم سيارات/عقارات/جولات لتظهر فلاتر مواصفات متقدمة.</div>';
+  return '<b>🎛️ فلاتر مواصفات ' + esc(catName(activeCat)) + ':</b><div class="adv-grid">' + fields.map(f => f.type === 'number'
+    ? `<input id="f_${f.key}_min" type="number" placeholder="${esc(f.label)} من"><input id="f_${f.key}_max" type="number" placeholder="${esc(f.label)} إلى">`
+    : f.type === 'select'
+      ? `<select id="f_${f.key}"><option value="">${esc(f.label)}: الكل</option>${f.options.map(o => `<option>${esc(o)}</option>`).join('')}</select>`
+      : `<input id="f_${f.key}" placeholder="${esc(f.label)}">`).join('') + '</div>';
+}
+window.setCat = (c) => { activeCat = c; home(); };
+window.search = async () => {
+  const params = new URLSearchParams();
+  if ($('#q').value) params.set('q', $('#q').value);
+  if ($('#city').value) params.set('city', $('#city').value);
+  if ($('#min').value) params.set('minPrice', $('#min').value);
+  if ($('#max').value) params.set('maxPrice', $('#max').value);
+  if ($('#type').value) params.set('type', $('#type').value);
+  if (activeCat) params.set('category', activeCat);
+  for (const f of specFields(activeCat)) {
+    if (f.type === 'number') {
+      const lo = document.getElementById('f_' + f.key + '_min'), hi = document.getElementById('f_' + f.key + '_max');
+      if (lo && lo.value) params.set('spec_' + f.key + '_min', lo.value);
+      if (hi && hi.value) params.set('spec_' + f.key + '_max', hi.value);
+    } else { const el = document.getElementById('f_' + f.key); if (el && el.value) params.set('spec_' + f.key, el.value); }
+  }
+  const d = await api('/api/listings?' + params);
+  $('#results').innerHTML = d.listings.length
+    ? `<div class="grid">${d.listings.map(l => card(l)).join('')}</div>`
+    : `<div class="empty">${t('noResults')}</div>`;
+};
+
+window.saveSearch = async () => {
+  if (!me) return needLogin();
+  try { await api('/api/my/saved-searches', { method: 'POST', body: JSON.stringify({ q: $('#q').value, category: activeCat, city: $('#city').value, minPrice: $('#min').value, maxPrice: $('#max').value }) });
+    alert('🔎 تم حفظ بحثك — سننبّهك داخل التطبيق عند نشر إعلان مطابق.');
+  } catch (e) { alert(e.message); }
+};
+const deliveryPaymentHtml = () => `<div class="row">
+  <select id="deliveryMethod"><option value="pickup">🤝 استلام شخصي (بدون شحن)</option><option value="shipping">🚚 شحن (+${money(meta.shippingFee)})</option></select>
+  <select id="paymentMethod"><option value="direct">💳 دفع مباشر بالمحاكاة</option><option value="wallet">👛 من محفظتي التجريبية</option></select></div>
+  <input id="couponCode" placeholder="🎟️ كوبون خصم على رسوم الشحن فقط (اختياري — لا يخصم من سعر البائع)" style="margin-top:8px">`;
+
+window.detail = async (id) => {
+  const { listing: l, bids } = await api('/api/listings/' + id);
+  const pct = Math.round(meta.commissionRate * 100);
+  const commission = Math.round(l.price * meta.commissionRate * 100) / 100;
+  const mine = me && me.id === l.sellerId;
+  app.innerHTML = `<div class="panel">
+    <button class="btn gray small" onclick="show('home')">→ رجوع</button>
+    ${l.featured ? '<span class="featured-badge static">⭐ إعلان مميز</span>' : ''}
+    ${l.images && l.images.length
+      ? `<div class="gallery">${l.images.map(src => `<img src="${esc(src)}" alt="${esc(l.title)}">`).join('')}</div>`
+      : `<div class="big-icon">${l.icon}</div>`}
+    <h2>${esc(l.title)} ${l.type === 'auction' ? '<span class="auction-badge static">🔨 مزاد</span>' : ''}</h2>
+    <div class="price" style="font-size:26px">${l.type === 'auction' ? (l.currentBid ? 'أعلى مزايدة: ' + money(l.currentBid) : 'سعر البداية: ' + money(l.startPrice)) : money(l.price)}</div>
+    ${l.type === 'auction' ? `<div class="msg ${l.auctionLive ? 'ok' : 'err'}">⏰ ${l.auctionLive ? 'ينتهي المزاد خلال ' + timeLeft(l.endsAt) + ' (' + new Date(l.endsAt).toLocaleString('ar-SA') + ')' : 'انتهى هذا المزاد'} • ${l.bidCount || 0} مزايدة${l.highestBidderName ? ' • الأعلى الآن: ' + esc(l.highestBidderName) : ''}</div>
+    ${bids && bids.length ? `<h3>سجل المزايدات</h3>${bids.map(b => `<div class="order">${money(b.amount)} — ${esc(b.bidderName)} <span class="meta">${new Date(b.at).toLocaleString('ar-SA')}</span></div>`).join('')}` : ''}` : ''}
+    <div class="meta">📍 ${esc(l.city)} • ${esc(catName(l.category))} • 👁️ ${l.views || 0} مشاهدة • 👤 البائع:
+      <a href="#" onclick="event.preventDefault();sellerPage('${l.sellerId}')">${esc(l.sellerName)}</a> ${badges(l)} • ${stars(l.ratingAvg, l.ratingCount)}</div>
+    <p style="line-height:1.9">${esc(l.description)}</p>
+    ${specsHtml(l)}
+    <div class="row"><button class="btn gray small" onclick="copyShare('${l.id}')">🔗 نسخ رابط الإعلان</button>
+    <a class="btn small" style="text-align:center;text-decoration:none;background:#25d366" target="_blank" rel="noopener"
+      href="https://wa.me/?text=${encodeURIComponent(l.title + ' — ' + money(l.price) + ' في ' + l.city + ' | الشراء بالضمان في سوق: ' + shareUrl(l.id))}">💬 مشاركة واتساب</a></div>
+    <div id="suggestionBox" class="steps" style="display:none"></div>
+    <div class="steps"><b>🛡️ الشراء بالضمان — كيف يحميك ويحمي البائع؟</b><br>
+    1️⃣ تدفع <b>${money(l.price)}</b> للمنصة، والمبلغ يُحجز عندها ولا يصل للبائع فورًا.<br>
+    2️⃣ البائع يشحن السلعة أو يسلّمها وهو مطمئن أن المبلغ موجود فعلًا.<br>
+    3️⃣ تستلم وتتأكد من سلامتها، ثم تؤكد الاستلام من صفحة «صفقاتي» (مهلة التأكيد 3 أيام بعد الشحن، وبعدها تكتمل الصفقة تلقائيًا).<br>
+    4️⃣ عند التأكيد تُخصم عمولة المنصة <b>${pct}% = ${money(commission)}</b> من المبلغ المحجوز، ويُحوَّل الباقي <b>${money(l.price - commission)}</b> للبائع — فحق المنصة مضمون لأن المبلغ عندها أصلًا.<br>
+    5️⃣ لو السلعة لم تصلك أو لم تكن كما وُصفت، افتح نزاعًا ويبقى المبلغ محجوزًا حتى تحسمه إدارة المنصة لصالحك أو لصالح البائع.</div>
+    <div id="m"></div>
+    ${l.sellerOnVacation && !mine ? `<div class="msg err">🏖️ البائع في إجازة مؤقتًا${l.vacationMessage ? ': ' + esc(l.vacationMessage) : ''} — الشراء والعروض والمزايدة موقوفة حتى يعود.</div>` : ''}
+    ${l.status === 'scheduled' && mine ? `<div class="msg ok">📅 إعلانك مجدول للنشر في ${new Date(l.scheduledAt).toLocaleString('ar-SA')} ولن يظهر قبلها.</div>` : ''}
+    ${l.status === 'active' && !mine && !l.sellerOnVacation ? (l.type === 'auction' ? `
+      ${deliveryPaymentHtml()}
+      <div class="row"><input id="bidAmount" type="number" min="${l.currentBid ? l.currentBid + 1 : l.startPrice}" placeholder="مزايدتك — على الأقل ${money(l.currentBid ? l.currentBid + 1 : l.startPrice)}">
+      <button class="btn" style="margin:0" onclick="placeBid('${l.id}')">🔨 زايد الآن</button></div>
+      <div class="meta">إن دفعت من محفظتك يُحجز مبلغ مزايدتك (+الشحن) ويُعاد إليك فورًا إن تجاوزك مزايد آخر. وعند انتهاء المزاد يبدأ الضمان للفائز تلقائيًا بسعر الفوز.</div>
+      <button class="btn gray" onclick="startChat('${l.id}')">✉️ راسل البائع داخل التطبيق</button>
+      <button class="btn red small" onclick="reportAd('${l.id}')">🚩 إبلاغ عن الإعلان</button>` : `
+      ${deliveryPaymentHtml()}
+      <button class="btn" onclick="buy('${l.id}')">🛡️ اشترِ الآن بالضمان (دفع تجريبي)</button>
+      <div class="row"><input id="offerAmount" type="number" min="1" placeholder="مبلغ عرضك بالريال">
+      <button class="btn blue" style="margin:0" onclick="makeOffer('${l.id}')">💬 قدّم عرض سعر</button></div>
+      <button class="btn gray" onclick="startChat('${l.id}')">✉️ راسل البائع داخل التطبيق</button>
+      <button class="btn red small" onclick="reportAd('${l.id}')">🚩 إبلاغ عن الإعلان</button>`)
+      : mine ? `<div class="msg ok">هذا إعلانك${l.featured ? ' وهو مميز حتى ' + new Date(l.featuredUntil).toLocaleDateString('ar-SA') : ''}${l.status === 'paused' ? ' وهو موقوف مؤقتًا' : ''}${l.status === 'pending_review' ? ' وهو بانتظار مراجعة الإدارة' : ''}.</div>
+      ${l.status === 'active' ? `<input id="couponCode" placeholder="🎟️ كوبون خصم على رسوم التمييز (اختياري)"><button class="btn blue" onclick="featureAd('${l.id}')">⭐ ميّز إعلانك 7 أيام بـ${money(7 * meta.featuredPricePerDay)} (دفع تجريبي)</button>` : ''}
+      <button class="btn gray" onclick="editAd('${l.id}')">✏️ تعديل الإعلان (سعر/وصف/صور/مواصفات)</button>
+      ${l.status === 'active' ? `<button class="btn gray" onclick="pauseAd('${l.id}','pause')">⏸️ إيقاف الإعلان مؤقتًا</button>` : ''}
+      ${l.status === 'paused' ? `<button class="btn" onclick="pauseAd('${l.id}','resume')">▶️ إعادة تفعيل الإعلان</button>` : ''}
+      <button class="btn red" onclick="deleteAd('${l.id}')">🗑️ حذف الإعلان</button>`
+      : `<div class="msg err">هذا الإعلان غير متاح للشراء حاليًا (${l.status === 'sold' ? 'تم بيعه' : 'محجوز لصفقة جارية'})</div>`}
+  </div>`;
+  loadSuggestion(l.category, l.city, (l.specs && l.specs.brand) || '', l.id, 'suggestionBox');
+};
+window.loadSuggestion = async (category, city, brand, excludeId, boxId) => {
+  const box = document.getElementById(boxId); if (!box) return;
+  try { const d = await api('/api/price-suggestion?category=' + encodeURIComponent(category) + '&city=' + encodeURIComponent(city || '') + '&brand=' + encodeURIComponent(brand || '') + '&excludeId=' + encodeURIComponent(excludeId || ''));
+    box.style.display = 'block'; box.innerHTML = suggestionHtml(d);
+  } catch { box.style.display = 'none'; }
+};
+window.buy = async (id) => {
+  if (!me) return needLogin();
+  if (!confirm('سيُحجز المبلغ عند المنصة كمحاكاة تجريبية بدون فلوس حقيقية. متابعة؟')) return;
+  try { await api('/api/orders', { method: 'POST', body: JSON.stringify({ listingId: id, deliveryMethod: $('#deliveryMethod').value, paymentMethod: $('#paymentMethod').value, couponCode: ($('#couponCode') || {}).value || '' }) });
+    alert('✅ تم حجز المبلغ عند المنصة. تابع صفقتك من «صفقاتي» وانتظر شحن البائع.');
+    show('orders');
+  } catch (e) { $('#m').innerHTML = msg(e.message, false); }
+};
+window.makeOffer = async (id) => {
+  if (!me) return needLogin();
+  try { await api('/api/offers', { method: 'POST', body: JSON.stringify({ listingId: id, amount: $('#offerAmount').value, deliveryMethod: $('#deliveryMethod').value, paymentMethod: $('#paymentMethod').value, couponCode: ($('#couponCode') || {}).value || '' }) });
+    alert('✅ تم إرسال عرضك للبائع. لو قبله يبدأ الضمان بسعر عرضك تلقائيًا.');
+    show('offers');
+  } catch (e) { $('#m').innerHTML = msg(e.message, false); }
+};
+window.placeBid = async (id) => {
+  if (!me) return needLogin();
+  try { const d = await api(`/api/listings/${id}/bid`, { method: 'POST', body: JSON.stringify({ amount: $('#bidAmount').value, deliveryMethod: $('#deliveryMethod').value, paymentMethod: $('#paymentMethod').value, couponCode: ($('#couponCode') || {}).value || '' }) });
+    alert('🔨 أنت الأعلى الآن بـ' + money(d.bid.amount) + '. إن فزت يبدأ الضمان تلقائيًا عند انتهاء المزاد.');
+    detail(id);
+  } catch (e) { $('#m').innerHTML = msg(e.message, false); }
+};
+window.reportAd = async (id) => {
+  if (!me) return needLogin();
+  const reason = prompt('سبب البلاغ (مثال: إعلان احتيالي / سلعة ممنوعة / وصف مضلل):');
+  if (!reason) return;
+  try { await api(`/api/listings/${id}/report`, { method: 'POST', body: JSON.stringify({ reason }) });
+    alert('🚩 وصل بلاغك للإدارة وسيُراجع. شكرًا لك.');
+  } catch (e) { alert(e.message); }
+};
+window.featureAd = async (id) => {
+  if (!confirm('تمييز الإعلان 7 أيام مقابل ' + money(7 * meta.featuredPricePerDay) + ' كدفع تجريبي بالمحاكاة. متابعة؟')) return;
+  try { const d = await api(`/api/listings/${id}/feature`, { method: 'POST', body: JSON.stringify({ days: 7, couponCode: ($('#couponCode') || {}).value || '' }) });
+    alert('⭐ أصبح إعلانك مميزًا ويظهر أولًا لمدة ' + d.days + ' أيام مقابل ' + money(d.fee) + (d.couponDiscount ? ' بعد خصم كوبون ' + money(d.couponDiscount) : '') + '.');
+    detail(id);
+  } catch (e) { alert(e.message); }
+};
+
+window.pauseAd = async (id, action) => {
+  try { await api(`/api/listings/${id}/${action}`, { method: 'POST', body: '{}' });
+    alert(action === 'pause' ? '⏸️ أوقفت إعلانك مؤقتًا ولن يظهر في البحث.' : '▶️ أعدت تفعيل إعلانك.');
+    detail(id);
+  } catch (e) { alert(e.message); }
+};
+window.deleteAd = async (id) => {
+  if (!confirm('حذف الإعلان نهائيًا؟ لن يظهر بعدها في سوق.')) return;
+  try { await api('/api/listings/' + id, { method: 'DELETE' }); alert('🗑️ تم حذف الإعلان.'); show('my'); }
+  catch (e) { alert(e.message); }
+};
+let editImages = [], editKeepImages = [];
+window.editAd = async (id) => {
+  const { listing: l } = await api('/api/listings/' + id);
+  editImages = []; editKeepImages = [...(l.images || [])];
+  app.innerHTML = `<div class="panel"><h2>✏️ تعديل إعلانك</h2>
+    <label>العنوان</label><input id="et" value="${esc(l.title)}">
+    <label>المدينة</label><select id="ecity">${meta.cities.map(c => `<option ${c === l.city ? 'selected' : ''}>${c}</option>`).join('')}</select>
+    <label>السعر (ريال)</label><input id="eprice" type="number" min="1" value="${l.price}">
+    <div class="meta">لو خفّضت السعر سننبّه من وضع إعلانك في المفضلة أو بحثه المحفوظ 📉</div>
+    <div id="suggestionBox" class="steps"></div>
+    <div id="especs">${specInputsHtml(l.category, l.specs || {}, 'espec_')}</div>
+    <label>الوصف</label><textarea id="ed" rows="4">${esc(l.description)}</textarea>
+    <label>الصور الحالية</label><div class="previews">${editKeepImages.map(src => `<img src="${esc(src)}">`).join('') || '<span class="meta">لا صور</span>'}</div>
+    <label>استبدال الصور بصور جديدة (اختياري، حتى ${meta.maxImages})</label>
+    <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple onchange="pickEditPhotos(this)">
+    <div id="epreviews" class="previews"></div>
+    <div id="m"></div>
+    <button class="btn" onclick="submitEdit('${l.id}','${l.category}')">حفظ التعديلات</button>
+    <button class="btn gray" onclick="detail('${l.id}')">إلغاء</button></div>`;
+  loadSuggestion(l.category, l.city, (l.specs && l.specs.brand) || '', l.id, 'suggestionBox');
+};
+window.pickEditPhotos = (input) => {
+  editImages = []; $('#epreviews').innerHTML = '';
+  for (const f of [...input.files].slice(0, meta.maxImages)) {
+    if (f.size > 2 * 1024 * 1024) { alert('الصورة ' + f.name + ' أكبر من 2MB'); continue; }
+    const r = new FileReader();
+    r.onload = () => { editImages.push(r.result); $('#epreviews').innerHTML += `<img src="${r.result}">`; };
+    r.readAsDataURL(f);
+  }
+};
+window.submitEdit = async (id, category) => {
+  try { const body = { title: $('#et').value, city: $('#ecity').value, price: $('#eprice').value,
+      description: $('#ed').value, specs: collectSpecs(category, 'espec_') };
+    if (editImages.length) body.images = editImages;
+    const d = await api('/api/listings/' + id, { method: 'PATCH', body: JSON.stringify(body) });
+    alert('✅ تم حفظ التعديلات' + (d.priceDropNotified ? ' ونبّهنا ' + d.priceDropNotified + ' مهتم بانخفاض السعر 📉' : '') + '.');
+    detail(id);
+  } catch (e) { $('#m').innerHTML = msg(e.message, false); }
+};
+window.sellerPage = async (sellerId) => {
+  const d = await api('/api/sellers/' + sellerId);
+  const s = d.seller;
+  app.innerHTML = `<div class="panel">
+    <button class="btn gray small" onclick="show('home')">→ رجوع</button>
+    <h2>👤 ${esc(s.name)} ${s.verified ? '<span class="vbadge">✔ بائع موثق</span>' : ''} ${s.storeBadge ? `<span class="sbadge">${esc(s.store.logo)} ${esc(s.store.name)}</span>` : ''}</h2>
+    ${s.store ? `<div class="steps"><b>${esc(s.store.logo)} ${esc(s.store.name)}</b>${s.storeBadge ? ' — متجر موثق بالاشتراك' : ''}<br>${esc(s.store.description || '')}</div>` : ''}
+    <div class="meta">التقييم: ${stars(s.ratingAvg, s.ratingCount)} • صفقات مكتملة كبائع: ${s.completedDeals}
+    ${s.memberSince ? ' • عضو منذ ' + new Date(s.memberSince).toLocaleDateString('ar-SA') : ''}</div>
+    <h3>إعلاناته النشطة</h3>
+    ${d.listings.length ? `<div class="grid">${d.listings.map(l => card(l)).join('')}</div>` : '<div class="empty">لا إعلانات نشطة</div>'}
+    <h3>آراء المشترين</h3>
+    ${d.ratings.length ? d.ratings.map(r => `<div class="order">${'⭐'.repeat(r.stars)} <b>${esc(r.raterName)}</b> — ${esc(r.listingTitle)}<br>${esc(r.comment || '')}</div>`).join('') : '<div class="empty">لا تقييمات بعد</div>'}
+  </div>`;
+};
+
+// ---- المحادثات ----
+window.startChat = async (listingId) => {
+  if (!me) return needLogin();
+  try { const d = await api('/api/conversations', { method: 'POST', body: JSON.stringify({ listingId }) });
+    openChat(d.conversation.id);
+  } catch (e) { alert(e.message); }
+};
+async function chats() {
+  if (!me) return needLogin();
+  const d = await api('/api/my/conversations');
+  if (!d.conversations.length) { app.innerHTML = '<div class="empty">لا محادثات بعد ✉️<br>افتح أي إعلان واضغط «راسل البائع».</div>'; return; }
+  app.innerHTML = d.conversations.map(c => `<div class="order clickable" onclick="openChat('${c.id}')">
+    <b>${c.icon} ${esc(c.listingTitle)}</b> ${c.unread ? `<span class="pill">${c.unread} جديد</span>` : ''}<br>
+    مع: ${esc(c.otherName)}<br><span class="meta">${esc(c.lastMessage || 'ابدأ المحادثة')}</span></div>`).join('');
+}
+window.openChat = async (id) => {
+  const d = await api('/api/conversations/' + id);
+  const c = d.conversation;
+  app.innerHTML = `<div class="panel">
+    <button class="btn gray small" onclick="show('chats')">→ محادثاتي</button>
+    <h3>${c.icon} ${esc(c.listingTitle)} — مع ${esc(c.otherName)}</h3>
+    <div class="msg ok">🛡️ اتفقوا هنا براحتكم، لكن الدفع الآمن يكون فقط داخل نظام الضمان في التطبيق — لا تحوّل فلوس خارج التطبيق أبدًا.</div>
+    <div class="chat-box">${d.messages.length ? d.messages.map(m => `<div class="bubble ${m.fromId === me.id ? 'mine' : ''}">${esc(m.text)}<div class="meta">${new Date(m.at).toLocaleString('ar-SA')}</div></div>`).join('') : '<div class="empty">لا رسائل بعد — قل مرحبًا 👋</div>'}</div>
+    <div class="row"><input id="chatText" placeholder="اكتب رسالتك..." onkeydown="if(event.key==='Enter')sendChat('${c.id}')">
+    <button class="btn" style="margin:0" onclick="sendChat('${c.id}')">إرسال</button></div>
+  </div>`;
+  refreshBadges();
+};
+window.sendChat = async (id) => {
+  const text = $('#chatText').value.trim(); if (!text) return;
+  try { await api(`/api/conversations/${id}/messages`, { method: 'POST', body: JSON.stringify({ text }) }); openChat(id); }
+  catch (e) { alert(e.message); }
+};
+
+// ---- عروض السعر ----
+async function offers() {
+  if (!me) return needLogin();
+  const d = await api('/api/my/offers');
+  if (!d.offers.length) { app.innerHTML = '<div class="empty">لا عروض بعد 💬<br>قدّم عرض سعر من صفحة أي إعلان.</div>'; return; }
+  app.innerHTML = d.offers.map(o => `<div class="order">
+    <b>${o.icon} ${esc(o.listingTitle)}</b> <span class="badge b-held">${OFFER_STATUS[o.status]}</span><br>
+    ${o.role === 'buyer' ? 'عرضك على البائع ' + esc(o.sellerName) : 'عرض من ' + esc(o.buyerName)} •
+    السعر المعلن: ${money(o.listPrice)} • مبلغ العرض: <b>${money(o.amount)}</b>
+    ${o.role === 'seller' && o.status === 'pending' ? `<div>
+      <button class="btn small" onclick="offerAct('${o.id}','accept')">✅ قبول — يبدأ الضمان بسعر العرض</button>
+      <button class="btn red small" onclick="offerAct('${o.id}','reject')">❌ رفض</button></div>` : ''}
+  </div>`).join('');
+}
+window.offerAct = async (id, action) => {
+  try { const d = await api(`/api/offers/${id}/${action}`, { method: 'POST', body: '{}' });
+    if (action === 'accept') alert('✅ قبلت العرض وبدأ الضمان: المبلغ محجوز عند المنصة. تابع من «صفقاتي».');
+    offers(); refreshBadges();
+  } catch (e) { alert(e.message); }
+};
+
+// ---- الإشعارات ----
+async function notifications() {
+  if (!me) return needLogin();
+  const d = await api('/api/my/notifications');
+  app.innerHTML = (d.notifications.length
+    ? d.notifications.map(n => `<div class="order">${n.read ? '' : '🔵 '}${esc(n.text)}<div class="meta">${new Date(n.at).toLocaleString('ar-SA')}</div></div>`).join('')
+    : '<div class="empty">لا إشعارات بعد 🔔</div>');
+  if (d.unread) { await api('/api/my/notifications/read', { method: 'POST', body: '{}' }); refreshBadges(); }
+}
+
+// ---- نشر إعلان ----
+function post() {
+  if (!me) return needLogin();
+  pendingImages = [];
+  app.innerHTML = `<div class="panel"><h2>➕ انشر إعلانك مجانًا</h2>
+    <label>العنوان</label><input id="t" placeholder="مثال: آيفون 14 نظيف">
+    <label>القسم</label><select id="c" onchange="postCatChanged()">${meta.categories.map(c => `<option value="${c.id}">${c.icon} ${c.name}</option>`).join('')}</select>
+    <label>المدينة</label><select id="city" onchange="postSuggestion()">${meta.cities.map(c => `<option>${c}</option>`).join('')}</select>
+    <div id="postSpecs">${specInputsHtml('cars')}</div>
+    <div id="suggestionBox" class="steps"></div>
+    <label>نوع الإعلان</label><select id="ltype" onchange="document.getElementById('auctionFields').style.display=this.value==='auction'?'block':'none'">
+      <option value="fixed">بيع مباشر بسعر ثابت</option><option value="auction">🔨 مزاد</option></select>
+    <label id="priceLabel">السعر / سعر بداية المزاد (ريال)</label><input id="price" type="number" min="1">
+    <div id="auctionFields" style="display:none"><label>مدة المزاد</label>
+    <select id="endsInMinutes"><option value="60">ساعة</option><option value="360">6 ساعات</option>
+    <option value="1440" selected>يوم</option><option value="4320">3 أيام</option><option value="10080">أسبوع</option></select>
+    <div class="meta">عند انتهاء المزاد يبدأ الضمان تلقائيًا للفائز بسعر الفوز وتُخصم عمولة المنصة قبل تحويلك.</div></div>
+    <label>الوصف</label><textarea id="d" rows="4" placeholder="اكتب حالة السلعة ومواصفاتها بصدق"></textarea>
+    <label>📅 جدولة النشر (اختياري — للإعلانات الثابتة فقط)</label>
+    <input id="publishAt" type="datetime-local" aria-label="وقت النشر المجدول">
+    <div class="meta">اتركه فارغًا للنشر فورًا. الإعلان المجدول لا يظهر في البحث حتى يحين وقته.</div>
+    <label>صور الإعلان (حتى ${meta.maxImages} صور، كل صورة 2MB كحد أقصى)</label>
+    <input id="photos" type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple onchange="pickPhotos(this)">
+    <div id="previews" class="previews"></div>
+    <div id="m"></div><button class="btn" onclick="submitPost()">نشر الإعلان</button></div>`;
+  postSuggestion();
+}
+window.postCatChanged = () => { $('#postSpecs').innerHTML = specInputsHtml($('#c').value); postSuggestion(); };
+window.postSuggestion = () => { const brandEl = document.getElementById('spec_brand');
+  loadSuggestion($('#c').value, $('#city').value, brandEl ? brandEl.value : '', '', 'suggestionBox'); };
+window.pickPhotos = (input) => {
+  const files = [...input.files].slice(0, meta.maxImages);
+  pendingImages = [];
+  $('#previews').innerHTML = '';
+  for (const f of files) {
+    if (f.size > 2 * 1024 * 1024) { alert('الصورة ' + f.name + ' أكبر من 2MB ولن تُرفع'); continue; }
+    const reader = new FileReader();
+    reader.onload = () => { pendingImages.push(reader.result); $('#previews').innerHTML += `<img src="${reader.result}">`; };
+    reader.readAsDataURL(f);
+  }
+};
+window.submitPost = async () => {
+  try { const d = await api('/api/listings', { method: 'POST', body: JSON.stringify({ title: $('#t').value, category: $('#c').value, city: $('#city').value, price: $('#price').value, description: $('#d').value, images: pendingImages, type: $('#ltype').value, endsInMinutes: $('#endsInMinutes').value, specs: collectSpecs($('#c').value), publishAt: $('#publishAt').value ? new Date($('#publishAt').value).getTime() : null }) });
+    alert(d.listing.status === 'scheduled' ? '📅 جُدول إعلانك للنشر في ' + new Date(d.listing.scheduledAt).toLocaleString('ar-SA')
+      : d.listing.status === 'pending_review' ? '⏳ وصل إعلانك وهو بانتظار مراجعة الإدارة قبل ظهوره.' : '✅ تم نشر إعلانك'); show('my');
+  } catch (e) { $('#m').innerHTML = msg(e.message, false); }
+};
+
+async function listView(path, emptyText, withFeature) {
+  if (!me) return needLogin();
+  const d = await api(path);
+  app.innerHTML = (path === '/api/my/listings' ? `<div class="row"><button class="btn blue small" onclick="exportCsv('listings')">⬇️ تصدير إعلاناتي CSV</button><button class="btn gray small" onclick="show('store')">⬆️ استيراد إعلانات CSV من متجري</button></div>` : '')
+    + (d.listings.length ? `<div class="grid">${d.listings.map(l => card(l,
+    withFeature && l.status === 'active' ? `<button class="btn blue small" onclick="event.stopPropagation();featureAd('${l.id}')">⭐ ميّز 7 أيام</button>` : '')).join('')}</div>`
+    : `<div class="empty">${emptyText}</div>`);
+}
+
+// ---- الصفقات والتقييم ----
+async function orders() {
+  if (!me) return needLogin();
+  const d = await api('/api/my/orders');
+  if (!d.orders.length) { app.innerHTML = '<div class="empty">لا توجد صفقات بعد 🛡️<br>اشترِ أي إعلان بالضمان وستظهر صفقتك هنا.</div>'; return; }
+  app.innerHTML = `<div class="row"><button class="btn blue small" onclick="exportCsv('orders')">⬇️ تصدير صفقاتي CSV</button></div>`
+    + d.orders.map(o => `<div class="order">
+    <div style="font-size:30px">${o.icon}</div>
+    <b>${esc(o.listingTitle)}</b> <span class="badge b-${o.status}">${STATUS[o.status]}</span><br>
+    ${o.role === 'buyer' ? 'أنت الشاري' : 'أنت البائع'} • الطرف الآخر: ${esc(o.role === 'buyer' ? o.sellerName : o.buyerName)}<br>
+    ${o.auctionId ? '🔨 صفقة مزاد • ' : ''}${o.deliveryMethod === 'shipping' ? '🚚 شحن' : '🤝 استلام شخصي'} • الدفع: ${o.paymentMethod === 'wallet' ? '👛 من محفظة الشاري' : '💳 مباشر بالمحاكاة'}<br>
+    حالة الشحن: <b>${SHIP_STATUS[o.shippingStatus] || o.shippingStatus}</b><br>
+    سعر السلعة: <b>${money(o.amount)}</b>${o.shippingFee ? ' + شحن ' + money(o.shippingFee) : ''}${o.couponDiscount ? ' − خصم كوبون ' + esc(o.couponCode || '') + ' على الشحن ' + money(o.couponDiscount) : ''} = المحجوز <b>${money(o.totalHeld)}</b> • عمولة المنصة ${Math.round(o.commissionRate * 100)}%: <b>${money(o.commission)}</b> • صافي البائع لمحفظته: <b>${money(o.sellerPayout)}</b>
+    ${o.confirmDeadline && o.status === 'shipped' ? `<br>⏰ مهلة تأكيد الاستلام حتى: ${new Date(o.confirmDeadline).toLocaleString('ar-SA')}` : ''}
+    ${o.disputeReason ? `<br>سبب النزاع: ${esc(o.disputeReason)}` : ''}
+    ${o.status === 'disputed' ? `<div class="steps"><b>📎 أدلة النزاع وتعليقات الطرفين</b> — تراها الإدارة قبل الحسم.
+      ${(o.disputeEvidence || []).length ? `<div class="previews">${o.disputeEvidence.map(e => `<figure style="margin:0"><img src="${esc(e.url)}"><figcaption class="meta">${e.role === 'buyer' ? 'الشاري' : 'البائع'}: ${esc(e.byName)} ${esc(e.note || '')}</figcaption></figure>`).join('')}</div>` : '<div class="meta">لا أدلة مرفوعة بعد.</div>'}
+      ${(o.disputeComments || []).map(c => `<div class="bubble ${c.byId === me.id ? 'mine' : ''}"><b>${esc(c.byName)}</b> (${c.role === 'buyer' ? 'الشاري' : 'البائع'}): ${esc(c.text)}</div>`).join('')}
+      <input type="file" id="evFiles_${o.id}" accept="image/png,image/jpeg,image/webp,image/gif" multiple>
+      <div class="row"><input id="evNote_${o.id}" placeholder="ملاحظة على الدليل (اختياري)">
+      <button class="btn blue small" style="margin:0" onclick="uploadEvidence('${o.id}')">📎 ارفع دليلًا</button></div>
+      <div class="row"><input id="dcText_${o.id}" placeholder="تعليقك في النزاع للإدارة والطرف الآخر">
+      <button class="btn small" style="margin:0" onclick="disputeComment('${o.id}')">💬 علّق</button></div></div>` : ''}
+    <div>
+    ${o.role === 'seller' && o.status === 'held' && o.shippingStatus === 'pending' ? `<button class="btn blue small" onclick="orderAct('${o.id}','prepare')">📦 جهّزت الطلب</button>` : ''}
+    ${o.role === 'seller' && o.status === 'held' ? `<button class="btn blue small" onclick="orderAct('${o.id}','ship')">🚚 أكد الشحن/التسليم</button>` : ''}
+    ${o.role === 'seller' && o.status === 'shipped' && o.shippingStatus === 'shipped' ? `<button class="btn blue small" onclick="orderAct('${o.id}','transit')">🛣️ الطلب في الطريق</button>` : ''}
+    ${o.role === 'seller' && o.status === 'shipped' && ['shipped', 'in_transit'].includes(o.shippingStatus) ? `<button class="btn blue small" onclick="orderAct('${o.id}','delivered')">📬 تم التسليم</button>` : ''}
+    ${o.role === 'buyer' && o.status === 'shipped' ? `<button class="btn small" onclick="orderAct('${o.id}','confirm')">✅ استلمت — أكد الاستلام وحوّل للبائع</button>` : ''}
+    ${o.role === 'buyer' && ['held', 'shipped'].includes(o.status) ? `<button class="btn red small" onclick="dispute('${o.id}')">⚠️ فتح نزاع</button>` : ''}
+    ${o.role === 'buyer' && o.status === 'held' ? `<button class="btn gray small" onclick="orderAct('${o.id}','cancel')">↩️ إلغاء واسترداد</button>` : ''}
+    </div>
+    ${o.status === 'completed' ? (o.myRating
+      ? `<div class="meta">تقييمك للطرف الآخر: ${'⭐'.repeat(o.myRating)}</div>`
+      : `<div class="rate-box">قيّم ${o.role === 'buyer' ? 'البائع' : 'الشاري'}:
+        ${[1, 2, 3, 4, 5].map(n => `<button class="star-btn" onclick="rateOrder('${o.id}',${n})">${'⭐'.repeat(n)}</button>`).join('')}
+        </div>`) : ''}
+    </div>`).join('');
+}
+window.uploadEvidence = async (id) => {
+  const input = document.getElementById('evFiles_' + id);
+  const files = [...(input ? input.files : [])].slice(0, meta.maxImages);
+  if (!files.length) return alert('اختر صورة دليل أولًا');
+  const dataUrls = [];
+  for (const f of files) {
+    if (f.size > 2 * 1024 * 1024) return alert('الصورة ' + f.name + ' أكبر من 2MB');
+    dataUrls.push(await new Promise(r => { const rd = new FileReader(); rd.onload = () => r(rd.result); rd.readAsDataURL(f); }));
+  }
+  try { await api(`/api/orders/${id}/dispute/evidence`, { method: 'POST', body: JSON.stringify({ files: dataUrls, note: document.getElementById('evNote_' + id).value }) });
+    alert('📎 تم رفع الدليل وستراه الإدارة قبل حسم النزاع.'); orders();
+  } catch (e) { alert(e.message); }
+};
+window.disputeComment = async (id) => {
+  const text = document.getElementById('dcText_' + id).value.trim(); if (!text) return;
+  try { await api(`/api/orders/${id}/dispute/comments`, { method: 'POST', body: JSON.stringify({ text }) }); orders(); }
+  catch (e) { alert(e.message); }
+};
+window.rateOrder = async (id, starsN) => {
+  const comment = prompt('تعليق قصير عن تجربتك (اختياري):') || '';
+  try { await api(`/api/orders/${id}/rate`, { method: 'POST', body: JSON.stringify({ stars: starsN, comment }) });
+    alert('⭐ شكرًا، تم تسجيل تقييمك.'); orders();
+  } catch (e) { alert(e.message); }
+};
+window.orderAct = async (id, action) => {
+  try { await api(`/api/orders/${id}/${action}`, { method: 'POST', body: '{}' }); orders(); refreshBadges(); }
+  catch (e) { alert(e.message); }
+};
+window.dispute = async (id) => {
+  const reason = prompt('اكتب سبب النزاع (مثال: لم تصلني السلعة / مختلفة عن الوصف):');
+  if (reason == null) return;
+  try { await api(`/api/orders/${id}/dispute`, { method: 'POST', body: JSON.stringify({ reason }) });
+    alert('⚠️ تم فتح النزاع والمبلغ يبقى محجوزًا حتى تحسمه الإدارة.'); orders();
+  } catch (e) { alert(e.message); }
+};
+
+window.exportCsv = async (kind) => {
+  try { await downloadFile('/api/my/export/' + kind + '.csv', 'souq-my-' + kind + '.csv'); }
+  catch (e) { alert(e.message); }
+};
+
+// ---- المحفظة بالمحاكاة ----
+const WTX = { topup: 'شحن تجريبي', hold_debit: 'حجز ضمان', refund_credit: 'استرداد للمحفظة', payout_credit: 'صافي بيع', bid_hold: 'حجز مزايدة', bid_release: 'إعادة حجز مزايدة', store_subscription: 'اشتراك متجر' };
+async function wallet() {
+  if (!me) return needLogin();
+  const d = await api('/api/wallet');
+  app.innerHTML = `<div class="panel"><h2>👛 محفظتي التجريبية</h2>
+    <div class="msg err">⚠️ رصيد محاكاة للتجربة فقط — ليس فلوسًا حقيقية ولا يمكن سحبه.</div>
+    <div class="stats"><div class="stat"><b>${money(d.balance)}</b>رصيدك الحالي</div></div>
+    <div class="row"><input id="topupAmount" type="number" min="1" placeholder="مبلغ الشحن التجريبي">
+    <button class="btn" style="margin:0" onclick="topup()">شحن بالمحاكاة</button></div>
+    <h3>سجل حركات المحفظة</h3>
+    ${d.transactions.length ? `<table><tr><th>النوع</th><th>المبلغ</th><th>الرصيد بعدها</th><th>ملاحظة</th></tr>
+    ${d.transactions.map(t => `<tr><td>${WTX[t.type] || t.type}</td><td>${t.amount > 0 ? '+' : ''}${money(t.amount)}</td><td>${money(t.balanceAfter)}</td><td>${esc(t.note)}</td></tr>`).join('')}</table>`
+    : '<div class="empty">لا حركات بعد — اشحن رصيدًا تجريبيًا وجرّب الشراء من المحفظة.</div>'}
+  </div>`;
+}
+window.topup = async () => {
+  try { const d = await api('/api/wallet/topup', { method: 'POST', body: JSON.stringify({ amount: $('#topupAmount').value }) });
+    alert('👛 تم الشحن التجريبي. رصيدك الآن ' + money(d.balance) + ' (محاكاة).'); wallet();
+  } catch (e) { alert(e.message); }
+};
+
+// ---- لوحة البائع ----
+async function dashboard() {
+  if (!me) return needLogin();
+  const d = await api('/api/my/dashboard');
+  app.innerHTML = `<h2>📊 لوحة البائع ${d.verified ? '<span class="vbadge">✔ موثق</span>' : ''} ${d.storeActive ? `<span class="sbadge">${esc(d.store.logo)} ${esc(d.store.name)}</span>` : ''}</h2>
+  <div class="stats">
+    <div class="stat"><b>${money(d.totalSales)}</b>مبيعات مكتملة</div>
+    <div class="stat"><b>${money(d.commissionPaid)}</b>عمولات خُصمت منك</div>
+    <div class="stat"><b>${money(d.netEarnings)}</b>صافي مستحقاتك</div>
+    <div class="stat"><b>${money(d.pendingHeld)}</b>محجوز بانتظار الإتمام</div>
+    <div class="stat"><b>${d.completedDeals}</b>صفقة مكتملة</div>
+    <div class="stat"><b>${money(d.walletBalance)}</b>رصيد محفظتك التجريبية</div>
+    <div class="stat"><b>${d.activeListings}</b>إعلان نشط</div>
+    <div class="stat"><b>${d.totalViews}</b>مشاهدة لإعلاناتك</div>
+    <div class="stat"><b>${stars(d.ratingAvg, d.ratingCount)}</b>تقييمك</div>
+  </div>
+  <div class="stats">
+    <div class="stat"><b>${d.completionRate == null ? '—' : d.completionRate + '%'}</b>معدل إتمام الصفقات</div>
+    <div class="stat"><b>${d.avgResponseMinutes == null ? '—' : d.avgResponseMinutes + ' دقيقة'}</b>متوسط زمن ردك على الرسائل (${d.responseSamples || 0} رد)</div>
+    <div class="stat"><b>${d.bestCategory ? esc(catName(d.bestCategory.category)) : '—'}</b>أفضل قسم مبيعًا${d.bestCategory ? ' (' + money(d.bestCategory.sales) + ')' : ''}</div>
+  </div>
+  <h3>📈 مبيعاتك آخر 14 يومًا</h3>
+  <div class="chart">${(d.last14Days || []).map(day => { const max = Math.max(1, ...(d.last14Days || []).map(x => x.sales));
+    return `<div class="bar-wrap" title="${day.date}: ${money(day.sales)} (${day.orders} صفقة)"><div class="bar" style="height:${Math.max(3, day.sales / max * 100)}%"></div><span>${day.date.slice(5)}</span></div>`; }).join('')}</div>
+  <h3>👁️ إعلاناتك الأكثر مشاهدة</h3>
+  ${d.topListings.length ? `<div class="grid">${d.topListings.map(l => card(l)).join('')}</div>` : '<div class="empty">لا إعلانات بعد</div>'}`;
+}
+
+// ---- متجري والتوثيق ----
+async function store() {
+  if (!me) return needLogin();
+  const d = await api('/api/me');
+  const s = d.store || {};
+  app.innerHTML = `<div class="panel"><h2>🏪 متجري</h2>
+    ${d.storeActive ? `<div class="msg ok">✅ اشتراك متجرك فعّال حتى ${new Date(s.subscribedUntil).toLocaleDateString('ar-SA')} — شارة متجر موثق وحد إعلانات ${meta.storeListingLimit} بدل ${meta.freeListingLimit}.</div>`
+      : `<div class="msg ok">اشتراك المتجر ${money(meta.storePricePerMonth)}/شهر بالمحاكاة من محفظتك التجريبية: شارة متجر موثق وحد إعلانات ${meta.storeListingLimit} بدل ${meta.freeListingLimit}.</div>`}
+    <label>اسم المتجر</label><input id="storeName" value="${esc(s.name || '')}" placeholder="مثال: متجر النخبة">
+    <label>شعار رمزي (إيموجي)</label><input id="storeLogo" value="${esc(s.logo || '🏪')}" maxlength="8">
+    <label>وصف المتجر</label><textarea id="storeDesc" rows="3">${esc(s.description || '')}</textarea>
+    <div id="m"></div>
+    <button class="btn blue" onclick="saveStore()">حفظ المتجر</button>
+    <button class="btn" onclick="subscribeStore()">اشترك شهرًا بـ${money(meta.storePricePerMonth)} من محفظتي التجريبية</button>
+    <hr><h3>✔ توثيق البائع</h3>
+    ${d.verified ? '<div class="msg ok">حسابك موثق بالمحاكاة وتظهر شارة موثق على إعلاناتك.</div>'
+      : d.verificationStatus === 'pending' ? '<div class="msg ok">طلب توثيقك قيد مراجعة الإدارة.</div>'
+      : `<div class="meta">توثيق تجريبي بالمحاكاة — التوثيق الحقيقي يحتاج تحقق هوية رسمي (نفاذ/سجل تجاري).</div>
+         <button class="btn gray" onclick="requestVerification()">اطلب التوثيق بالمحاكاة</button>`}
+    <hr><h3>🏖️ وضع الإجازة</h3>
+    ${d.vacation && d.vacation.active
+      ? `<div class="msg err">أنت في إجازة: إعلاناتك لا تظهر في البحث ولا يمكن الشراء أو تقديم عروض عليها${d.vacation.until ? ' حتى ' + new Date(d.vacation.until).toLocaleString('ar-SA') : ''}.</div>
+         <button class="btn" onclick="setVacation(false)">▶️ إنهاء الإجازة وإعادة إعلاناتي</button>`
+      : `<label>رسالة للزوار أثناء الإجازة</label><input id="vacMsg" placeholder="مثال: مسافر وأعود الأحد">
+         <label>مدة الإجازة (أيام، اتركها فارغة لإجازة مفتوحة)</label><input id="vacDays" type="number" min="1">
+         <button class="btn blue" onclick="setVacation(true)">🏖️ تفعيل وضع الإجازة</button>`}
+    <hr><h3>⬆️ استيراد إعلانات جماعي CSV</h3>
+    <div class="meta">العناوين: title,category,city,price,description — حتى 50 إعلانًا. عاين الأخطاء أولًا ثم أكّد.
+    مثال:<br><code>title,category,city,price,description<br>جوال نظيف,electronics,الرياض,900,حالة ممتازة</code></div>
+    <input type="file" id="csvFile" accept=".csv,text/csv" aria-label="ملف CSV">
+    <textarea id="csvText" rows="5" placeholder="أو الصق محتوى CSV هنا"></textarea>
+    <div id="csvOut"></div>
+    <div class="row"><button class="btn gray" style="margin:0" onclick="importCsv(true)">👁️ معاينة الأخطاء</button>
+    <button class="btn" style="margin:0" onclick="importCsv(false)">✅ تأكيد الاستيراد</button></div>
+    <div class="row"><button class="btn blue small" onclick="exportCsv('listings')">⬇️ تصدير إعلاناتي CSV</button>
+    <button class="btn blue small" onclick="exportCsv('orders')">⬇️ تصدير صفقاتي CSV</button></div>
+  </div>`;
+}
+window.setVacation = async (active) => {
+  try { const d = await api('/api/my/vacation', { method: 'POST', body: JSON.stringify({ active,
+      message: ($('#vacMsg') || {}).value || '', days: ($('#vacDays') || {}).value || '' }) });
+    alert(d.note); store();
+  } catch (e) { alert(e.message); }
+};
+window.importCsv = async (dryRun) => {
+  let csv = $('#csvText').value;
+  const file = $('#csvFile').files[0];
+  if (file) csv = await file.text();
+  if (!csv.trim()) return alert('اختر ملف CSV أو الصق محتواه أولًا');
+  try { const d = await api('/api/my/listings/import', { method: 'POST', body: JSON.stringify({ csv, dryRun }) });
+    $('#csvOut').innerHTML = dryRun
+      ? `<div class="msg ${d.errors.length ? 'err' : 'ok'}">معاينة: ${d.valid} إعلان صالح من ${d.total}${d.errors.length ? '<br>' + d.errors.map(e => 'صف ' + e.row + ': ' + esc(e.error)).join('<br>') : ' — لا أخطاء ✅'}</div>`
+      : `<div class="msg ok">✅ استُورد ${d.created} إعلانًا${d.errors.length ? ' مع تخطي ' + d.errors.length + ' صف فيه خطأ' : ''}.</div>`;
+    if (!dryRun && d.created) setTimeout(() => show('my'), 1200);
+  } catch (e) { $('#csvOut').innerHTML = msg(e.message, false); }
+};
+window.saveStore = async () => {
+  try { await api('/api/my/store', { method: 'POST', body: JSON.stringify({ name: $('#storeName').value, logo: $('#storeLogo').value, description: $('#storeDesc').value }) });
+    alert('🏪 تم حفظ متجرك.'); store();
+  } catch (e) { $('#m').innerHTML = msg(e.message, false); }
+};
+window.subscribeStore = async () => {
+  try { await api('/api/my/store', { method: 'POST', body: JSON.stringify({ name: $('#storeName').value, logo: $('#storeLogo').value, description: $('#storeDesc').value }) });
+    const d = await api('/api/my/store/subscribe', { method: 'POST', body: JSON.stringify({ months: 1 }) });
+    alert('🏪 فعّلت اشتراك متجرك بالمحاكاة. رصيد محفظتك الآن ' + money(d.balance) + '.'); store();
+  } catch (e) { $('#m').innerHTML = msg(e.message, false); }
+};
+window.requestVerification = async () => {
+  try { await api('/api/verification/request', { method: 'POST', body: '{}' });
+    alert('✔ وصل طلب توثيقك للإدارة (محاكاة).'); store();
+  } catch (e) { alert(e.message); }
+};
+
+// ---- البحث المحفوظ ----
+async function saved() {
+  if (!me) return needLogin();
+  const d = await api('/api/my/saved-searches');
+  const bids = await api('/api/my/bids');
+  app.innerHTML = `<h2>🔎 بحثي المحفوظ</h2>
+  ${d.savedSearches.length ? d.savedSearches.map(s => `<div class="order">
+    ${s.q ? '«' + esc(s.q) + '» ' : ''}${s.category ? '• ' + esc(catName(s.category)) + ' ' : ''}${s.city ? '• 📍' + esc(s.city) + ' ' : ''}
+    ${s.minPrice ? '• من ' + money(s.minPrice) + ' ' : ''}${s.maxPrice ? '• حتى ' + money(s.maxPrice) : ''}
+    <button class="btn red small" onclick="deleteSaved('${s.id}')">حذف</button></div>`).join('')
+    : '<div class="empty">لا بحث محفوظ — من الرئيسية حدّد بحثك واضغط «احفظ البحث ونبّهني».</div>'}
+  <h2>🔨 مزايداتي</h2>
+  ${bids.bids.length ? bids.bids.map(b => `<div class="order"><b>${esc(b.listingTitle)}</b> — مزايدتك ${money(b.amount)}
+    ${b.leading ? '<span class="badge b-completed">أنت الأعلى الآن</span>' : ''} ${b.status === 'won' ? '<span class="badge b-completed">فزت وبدأ الضمان</span>' : ''}
+    <div class="meta">أعلى سعر الآن: ${b.currentBid ? money(b.currentBid) : '—'}${b.endsAt ? ' • ينتهي خلال ' + timeLeft(b.endsAt) : ''}</div></div>`).join('')
+    : '<div class="empty">لا مزايدات بعد 🔨</div>'}`;
+}
+window.deleteSaved = async (id) => {
+  try { await api('/api/my/saved-searches/' + id, { method: 'DELETE' }); saved(); }
+  catch (e) { alert(e.message); }
+};
+
+// ---- الأدمن ----
+function admin() {
+  app.innerHTML = `<div class="panel"><h2>👑 لوحة الأدمن</h2>
+    <label>رمز الأدمن (ADMIN_TOKEN)</label><input id="at" type="password" value="${esc(sessionStorage.getItem('souqAdmin') || '')}">
+    <button class="btn" onclick="loadAdmin()">عرض الإحصائيات والنزاعات والبلاغات</button>
+    <div id="adminOut"></div></div>`;
+}
+window.loadAdmin = async () => {
+  const t = $('#at').value; sessionStorage.setItem('souqAdmin', t);
+  try {
+    const d = await api('/api/admin/stats', { headers: { 'x-admin-token': t } });
+    $('#adminOut').innerHTML = `
+    <div class="stats" style="margin-top:14px">
+      <div class="stat"><b>${money(d.totalSales)}</b>إجمالي المبيعات المكتملة</div>
+      <div class="stat"><b>${money(d.totalCommission)}</b>عمولات المنصة (${Math.round(d.commissionRate * 100)}%)</div>
+      <div class="stat"><b>${money(d.featuredRevenue)}</b>إيراد الإعلانات المميزة (محاكاة)</div>
+      <div class="stat"><b>${money(d.storeRevenue)}</b>إيراد اشتراكات المتاجر (محاكاة)</div>
+      <div class="stat"><b>${money(d.totalRevenue)}</b>إجمالي إيراد المنصة</div>
+      <div class="stat"><b>${money(d.totalPayouts)}</b>حُوّلت للبائعين</div>
+      <div class="stat"><b>${money(d.heldAmount)}</b>محجوز الآن بالضمان</div>
+      <div class="stat"><b>${d.ordersCount}</b>صفقة</div>
+      <div class="stat"><b>${d.disputes.length}</b>نزاع مفتوح</div>
+      <div class="stat"><b>${d.reports.length}</b>بلاغ بانتظار المراجعة</div>
+      <div class="stat"><b>${d.listingsCount}</b>إعلان</div>
+      <div class="stat"><b>${d.activeAuctions}</b>مزاد نشط (${d.bidsCount} مزايدة)</div>
+      <div class="stat"><b>${d.activeStores}</b>متجر مشترك من ${d.storesCount}</div>
+      <div class="stat"><b>${d.verifiedCount}</b>بائع موثق (محاكاة)</div>
+      <div class="stat"><b>${d.usersCount}</b>مستخدم</div>
+      <div class="stat"><b>${money(d.couponDiscounts || 0)}</b>خصومات كوبونات (شحن/تمييز)</div>
+      <div class="stat"><b>${(d.moderationQueue || []).length}</b>إعلان بانتظار المراجعة</div>
+    </div>
+    <div class="panel" style="margin-bottom:14px"><h3>🛡️ المراجعة المسبقة للإعلانات</h3>
+      <div class="meta">عند تفعيلها لا يظهر الإعلان الجديد في البحث حتى تعتمده من طابور المراجعة. الإعلانات المبلغ عنها تظهر أيضًا في قسم البلاغات بالأسفل.</div>
+      <button class="btn ${d.settings && d.settings.preModeration ? 'red' : ''} small" onclick="togglePreModeration(${!(d.settings && d.settings.preModeration)})">${d.settings && d.settings.preModeration ? 'إيقاف المراجعة المسبقة' : 'تفعيل المراجعة المسبقة'}</button>
+      <h3>📥 طابور مراجعة الإعلانات الجديدة</h3>
+      ${(d.moderationQueue || []).length ? d.moderationQueue.map(l => `<div class="order"><b>${esc(l.title)}</b> — ${money(l.price)} • ${esc(catName(l.category))} • 📍${esc(l.city)} • البائع: ${esc(l.sellerName)}<br>
+        ${specsHtml(l)}${esc(l.description || '')}<br>
+        <button class="btn small" onclick="moderateAd('${l.id}','approve')">✅ اعتماد ونشر</button>
+        <button class="btn red small" onclick="moderateAd('${l.id}','hide')">🙈 إخفاء</button></div>`).join('')
+        : '<div class="empty">لا إعلانات بانتظار المراجعة 🎉</div>'}
+    </div>
+    <div class="panel" style="margin-bottom:14px"><h3>🎟️ كوبونات المنصة بالمحاكاة</h3>
+      <div class="meta">الكوبون يخصم من رسوم الشحن أو التمييز فقط، ولا يمس سعر البائع ولا عمولتك على البيع.</div>
+      <div class="adv-grid">
+        <input id="cpCode" placeholder="رمز الكوبون مثال SHIP50">
+        <select id="cpType"><option value="percent">نسبة %</option><option value="fixed">مبلغ ثابت ر.س</option></select>
+        <input id="cpValue" type="number" placeholder="القيمة">
+        <select id="cpApplies"><option value="both">شحن وتمييز</option><option value="shipping">شحن فقط</option><option value="featured">تمييز فقط</option></select>
+        <input id="cpMaxUses" type="number" placeholder="حد الاستخدام الكلي">
+        <input id="cpDays" type="number" placeholder="ينتهي بعد أيام">
+      </div>
+      <button class="btn small" onclick="createCoupon()">إنشاء كوبون</button>
+      ${(d.coupons || []).length ? `<table><tr><th>الرمز</th><th>الخصم</th><th>يُطبق على</th><th>الاستخدام</th><th>الانتهاء</th><th>الحالة</th><th></th></tr>
+      ${d.coupons.map(c => `<tr><td><b>${esc(c.code)}</b></td><td>${c.type === 'percent' ? c.value + '%' : money(c.value)}</td>
+        <td>${{ shipping: 'شحن', featured: 'تمييز', both: 'شحن وتمييز' }[c.appliesTo]}</td>
+        <td>${c.usedCount}${c.maxUses ? ' / ' + c.maxUses : ''}</td>
+        <td>${c.expiresAt ? new Date(c.expiresAt).toLocaleDateString('ar-SA') : 'بدون انتهاء'}</td>
+        <td>${c.active ? 'فعّال' : 'موقوف'}</td>
+        <td><button class="btn gray small" onclick="toggleCoupon('${c.id}',${!c.active})">${c.active ? 'إيقاف' : 'تفعيل'}</button></td></tr>`).join('')}</table>`
+        : '<div class="empty">لا كوبونات بعد 🎟️</div>'}
+    </div>
+    <h3>⚠️ النزاعات المفتوحة</h3>
+    ${d.disputes.length ? d.disputes.map(o => `<div class="order"><b>${esc(o.listingTitle)}</b> — ${money(o.amount)}<br>
+      الشاري: ${esc(o.buyerName)} • البائع: ${esc(o.sellerName)}<br>السبب: ${esc(o.disputeReason || '')}<br>
+      ${(o.disputeEvidence || []).length ? `<b>📎 الأدلة:</b><div class="previews">${o.disputeEvidence.map(e => `<figure style="margin:0"><img src="${esc(e.url)}"><figcaption class="meta">${e.role === 'buyer' ? 'الشاري' : 'البائع'}: ${esc(e.byName)} ${esc(e.note || '')}</figcaption></figure>`).join('')}</div>` : '<div class="meta">لا أدلة مرفوعة بعد.</div>'}
+      ${(o.disputeComments || []).map(c => `<div class="bubble"><b>${esc(c.byName)}</b> (${c.role === 'buyer' ? 'الشاري' : 'البائع'}): ${esc(c.text)}</div>`).join('')}
+      <button class="btn small" onclick="resolveDispute('${o.id}','release')">✅ لصالح البائع (خصم العمولة وتحويله)</button>
+      <button class="btn red small" onclick="resolveDispute('${o.id}','refund')">↩️ لصالح الشاري (استرداد كامل)</button></div>`).join('')
+      : '<div class="empty">لا نزاعات مفتوحة 🎉</div>'}
+    <h3>🚩 بلاغات الإعلانات</h3>
+    ${d.reports.length ? d.reports.map(r => `<div class="order"><b>${esc(r.listingTitle)}</b><br>
+      المُبلِّغ: ${esc(r.reporterName)} • السبب: ${esc(r.reason)}<br>
+      <button class="btn red small" onclick="resolveReport('${r.id}','hide')">🙈 إخفاء الإعلان</button>
+      <button class="btn gray small" onclick="resolveReport('${r.id}','dismiss')">تجاهل البلاغ</button></div>`).join('')
+      : '<div class="empty">لا بلاغات بانتظار المراجعة 🎉</div>'}
+    <h3>✔ طلبات توثيق البائعين (محاكاة)</h3>
+    ${d.verificationRequests.length ? d.verificationRequests.map(v => `<div class="order"><b>${esc(v.userName)}</b> (@${esc(v.username)})<br>
+      ${esc(v.note || '')}<br>
+      <button class="btn small" onclick="resolveVerification('${v.id}','approve')">✅ قبول التوثيق</button>
+      <button class="btn red small" onclick="resolveVerification('${v.id}','reject')">❌ رفض</button></div>`).join('')
+      : '<div class="empty">لا طلبات توثيق بانتظار المراجعة 🎉</div>'}
+    <div class="stats">
+      <div class="stat"><b>${d.completionRate == null ? '—' : d.completionRate + '%'}</b>نسبة إتمام الصفقات</div>
+      <div class="stat"><b>${d.disputeRate == null ? '—' : d.disputeRate + '%'}</b>نسبة النزاعات (${d.disputedEver || 0})</div>
+      <div class="stat"><b>${(d.fraudFlags || []).length}</b>إشارة احتيال مفتوحة</div>
+    </div>
+    <h3>📈 إيرادات وصفقات آخر 14 يومًا</h3>
+    <div class="chart">${(d.last14Days || []).map(day => { const max = Math.max(1, ...(d.last14Days || []).map(x => x.revenue));
+      return `<div class="bar-wrap" title="${day.date}: إيراد ${money(day.revenue)} — ${day.orders} صفقة مكتملة"><div class="bar" style="height:${Math.max(3, day.revenue / max * 100)}%"></div><span>${day.date.slice(5)}</span></div>`; }).join('')}</div>
+    <div class="adv-grid">
+      <div class="panel"><h3>🏆 أفضل البائعين</h3>
+      ${(d.topSellers || []).length ? `<table><tr><th>البائع</th><th>المبيعات</th><th>صفقات</th><th>عمولة</th></tr>
+        ${d.topSellers.map(x => `<tr><td>${esc(x.sellerName)}</td><td>${money(x.sales)}</td><td>${x.orders}</td><td>${money(x.commission)}</td></tr>`).join('')}</table>`
+        : '<div class="empty">لا مبيعات مكتملة بعد</div>'}</div>
+      <div class="panel"><h3>🏆 أفضل الأقسام</h3>
+      ${(d.topCategories || []).length ? `<table><tr><th>القسم</th><th>المبيعات</th><th>صفقات</th></tr>
+        ${d.topCategories.map(x => `<tr><td>${esc(catName(x.category))}</td><td>${money(x.sales)}</td><td>${x.orders}</td></tr>`).join('')}</table>`
+        : '<div class="empty">لا مبيعات مكتملة بعد</div>'}</div>
+    </div>
+    <div class="panel" style="margin:14px 0"><h3>🔎 بحث الأدمن</h3>
+      <div class="row"><input id="adminQ" placeholder="ابحث عن مستخدم أو إعلان أو صفقة..." aria-label="بحث الأدمن">
+      <button class="btn" style="margin:0" onclick="adminSearch()">بحث</button></div>
+      <div id="adminSearchOut"></div>
+    </div>
+    <div class="panel" style="margin-bottom:14px"><h3>🚨 إشارات الاحتيال التلقائية</h3>
+      <div class="meta">سعر منخفض جدًا عن المشابه، إعلانات مكررة، أو عبارات محظورة. راجعها واحسمها.</div>
+      ${(d.fraudFlags || []).length ? d.fraudFlags.map(f => `<div class="order"><b>${esc(f.listingTitle)}</b>
+        <span class="badge b-disputed">${{ low_price: 'سعر منخفض جدًا', duplicate: 'إعلان مكرر', banned_word: 'عبارة محظورة', banned_word_message: 'عبارة محظورة في رسالة' }[f.type] || f.type}</span><br>
+        البائع: ${esc(f.sellerName)} • ${esc(f.detail)}<br>
+        <button class="btn red small" onclick="resolveFraud('${f.id}','hide')">🙈 إخفاء الإعلان</button>
+        <button class="btn gray small" onclick="resolveFraud('${f.id}','dismiss')">تجاهل الإشارة</button></div>`).join('')
+        : '<div class="empty">لا إشارات احتيال مفتوحة 🎉</div>'}
+      <h3>🚫 الكلمات المحظورة</h3>
+      <label>عبارة في كل سطر</label>
+      <textarea id="bannedWords" rows="4">${esc(((d.settings || {}).bannedWords || []).join('\n'))}</textarea>
+      <label>عند وجودها في إعلان أو رسالة</label>
+      <select id="bannedAction">
+        <option value="block" ${(d.settings || {}).bannedWordAction !== 'flag' ? 'selected' : ''}>حجب النشر/الإرسال</option>
+        <option value="flag" ${(d.settings || {}).bannedWordAction === 'flag' ? 'selected' : ''}>السماح مع إشارة احتيال للأدمن</option>
+      </select>
+      <button class="btn small" onclick="saveBannedWords()">حفظ الكلمات المحظورة</button>
+    </div>
+    <div class="panel" style="margin-bottom:14px"><h3>💾 النسخ الاحتياطي والاستعادة</h3>
+      <div class="meta">نزّل نسخة JSON كاملة من البيانات، أو استعد نسخة سابقة. قبل أي استعادة تُحفظ نسخة أمان من البيانات الحالية تلقائيًا على الخادم.</div>
+      <button class="btn blue small" onclick="downloadBackup()">⬇️ تنزيل نسخة احتياطية</button>
+      <input type="file" id="restoreFile" accept=".json,application/json" aria-label="ملف الاستعادة">
+      <button class="btn red small" onclick="restoreBackup()">♻️ استعادة من ملف</button>
+      <div id="restoreOut"></div>
+    </div>
+    <h3>📜 سجل تدقيق إجراءات الأدمن</h3>
+    ${(d.auditLog || []).length ? `<table><tr><th>الإجراء</th><th>التفاصيل</th><th>الوقت</th></tr>
+      ${d.auditLog.map(a => `<tr><td>${esc(a.action)}</td><td>${esc(a.detail)}</td><td>${new Date(a.at).toLocaleString('ar-SA')}</td></tr>`).join('')}</table>`
+      : '<div class="empty">لا إجراءات أدمن مسجلة بعد</div>'}
+    <h3>🧾 سجل المعاملات</h3>
+    <table><tr><th>النوع</th><th>المبلغ</th><th>ملاحظة</th><th>الوقت</th></tr>
+    ${d.transactions.map(tx => `<tr><td>${{ hold: 'حجز', commission: 'عمولة', payout: 'تحويل بائع', refund: 'استرداد', featured_fee: 'تمييز إعلان', store_fee: 'اشتراك متجر', coupon_discount: 'خصم كوبون' }[tx.type] || tx.type}</td><td>${money(tx.amount)}</td><td>${esc(tx.note)}</td><td>${new Date(tx.at).toLocaleString('ar-SA')}</td></tr>`).join('')}
+    </table>`;
+  } catch (e) { $('#adminOut').innerHTML = msg(e.message, false); }
+};
+window.resolveDispute = async (id, decision) => {
+  try { await api(`/api/admin/orders/${id}/resolve`, { method: 'POST', headers: { 'x-admin-token': sessionStorage.getItem('souqAdmin') || '' }, body: JSON.stringify({ decision }) });
+    loadAdmin();
+  } catch (e) { alert(e.message); }
+};
+window.resolveReport = async (id, action) => {
+  try { await api(`/api/admin/reports/${id}/resolve`, { method: 'POST', headers: { 'x-admin-token': sessionStorage.getItem('souqAdmin') || '' }, body: JSON.stringify({ action }) });
+    loadAdmin();
+  } catch (e) { alert(e.message); }
+};
+
+const adminHeaders = () => ({ 'x-admin-token': sessionStorage.getItem('souqAdmin') || '' });
+window.togglePreModeration = async (on) => {
+  try { await api('/api/admin/settings', { method: 'POST', headers: adminHeaders(), body: JSON.stringify({ preModeration: on }) }); loadAdmin(); }
+  catch (e) { alert(e.message); }
+};
+window.moderateAd = async (id, action) => {
+  try { await api(`/api/admin/listings/${id}/moderate`, { method: 'POST', headers: adminHeaders(), body: JSON.stringify({ action }) }); loadAdmin(); }
+  catch (e) { alert(e.message); }
+};
+window.createCoupon = async () => {
+  try { const d = await api('/api/admin/coupons', { method: 'POST', headers: adminHeaders(), body: JSON.stringify({
+      code: $('#cpCode').value, type: $('#cpType').value, value: $('#cpValue').value, appliesTo: $('#cpApplies').value,
+      maxUses: $('#cpMaxUses').value, expiresInDays: $('#cpDays').value }) });
+    alert('🎟️ تم إنشاء الكوبون ' + d.coupon.code + ' — يخصم من رسوم الشحن/التمييز فقط.'); loadAdmin();
+  } catch (e) { alert(e.message); }
+};
+window.toggleCoupon = async (id, activate) => {
+  try { await api(`/api/admin/coupons/${id}/${activate ? 'activate' : 'deactivate'}`, { method: 'POST', headers: adminHeaders(), body: '{}' }); loadAdmin(); }
+  catch (e) { alert(e.message); }
+};
+window.resolveVerification = async (id, decision) => {
+  try { await api(`/api/admin/verification/${id}/resolve`, { method: 'POST', headers: { 'x-admin-token': sessionStorage.getItem('souqAdmin') || '' }, body: JSON.stringify({ decision }) });
+    loadAdmin();
+  } catch (e) { alert(e.message); }
+};
+
+window.adminSearch = async () => {
+  try { const d = await api('/api/admin/search?q=' + encodeURIComponent($('#adminQ').value), { headers: adminHeaders() });
+    $('#adminSearchOut').innerHTML =
+      '<h4>المستخدمون (' + d.users.length + ')</h4>' + (d.users.map(u => `<div class="order">👤 <b>${esc(u.name)}</b> @${esc(u.username)} ${u.verified ? '✔' : ''} ${u.vacation ? '🏖️ إجازة' : ''} • محفظة ${money(u.walletBalance)}${u.store ? ' • متجر: ' + esc(u.store) : ''}</div>`).join('') || '<div class="empty">لا نتائج</div>')
+      + '<h4>الإعلانات (' + d.listings.length + ')</h4>' + (d.listings.map(l => `<div class="order">${esc(l.title)} — ${money(l.price)} • ${esc(l.status)} • البائع: ${esc(l.sellerName)}</div>`).join('') || '<div class="empty">لا نتائج</div>')
+      + '<h4>الصفقات (' + d.orders.length + ')</h4>' + (d.orders.map(o => `<div class="order">${esc(o.listingTitle)} — ${money(o.amount)} • ${esc(o.status)} • ${esc(o.buyerName)} ← ${esc(o.sellerName)}</div>`).join('') || '<div class="empty">لا نتائج</div>');
+  } catch (e) { $('#adminSearchOut').innerHTML = msg(e.message, false); }
+};
+window.resolveFraud = async (id, action) => {
+  try { await api(`/api/admin/fraud-flags/${id}/resolve`, { method: 'POST', headers: adminHeaders(), body: JSON.stringify({ action }) }); loadAdmin(); }
+  catch (e) { alert(e.message); }
+};
+window.saveBannedWords = async () => {
+  try { await api('/api/admin/settings', { method: 'POST', headers: adminHeaders(), body: JSON.stringify({
+      bannedWords: $('#bannedWords').value, bannedWordAction: $('#bannedAction').value }) });
+    alert('🚫 تم حفظ الكلمات المحظورة وإجراء التعامل معها.'); loadAdmin();
+  } catch (e) { alert(e.message); }
+};
+window.downloadBackup = async () => {
+  try { await downloadFile('/api/admin/backup', 'souq-backup.json', adminHeaders()); }
+  catch (e) { alert(e.message); }
+};
+window.restoreBackup = async () => {
+  const file = $('#restoreFile').files[0];
+  if (!file) return alert('اختر ملف النسخة الاحتياطية أولًا');
+  if (!confirm('استعادة النسخة ستستبدل البيانات الحالية (ستُحفظ نسخة أمان منها على الخادم أولًا). متابعة؟')) return;
+  try { const backup = JSON.parse(await file.text());
+    const d = await api('/api/admin/restore', { method: 'POST', headers: adminHeaders(), body: JSON.stringify({ backup }) });
+    $('#restoreOut').innerHTML = msg('♻️ تمت الاستعادة: ' + d.users + ' مستخدم، ' + d.listings + ' إعلان. نسخة الأمان: ' + d.safetyBackup);
+    setTimeout(loadAdmin, 1000);
+  } catch (e) { $('#restoreOut').innerHTML = msg(e.message, false); }
+};
+
+const views = { home, post, favorites: () => listView('/api/favorites', 'لا مفضلة بعد ❤️ اضغط القلب على أي إعلان'),
+  my: () => listView('/api/my/listings', 'لا إعلانات لك بعد — انشر أول إعلان', true),
+  chats, offers, notifications, orders, wallet, dashboard, store, saved, admin };
+window.show = (view) => {
+  currentView = view;
+  document.querySelectorAll('#tabs button').forEach(b => { b.classList.toggle('active', b.dataset.view === view);
+    if (b.dataset.view === view) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+  views[view]().catch(e => { app.innerHTML = msg(e.message, false); });
+};
+document.querySelectorAll('#tabs button').forEach(b => { b.onclick = () => show(b.dataset.view); });
+applyLangTheme();
+
+(async () => {
+  meta = await api('/api/meta');
+  if (me) { try { const d = await api('/api/favorites'); favIds = new Set(d.listings.map(l => l.id)); } catch { /* جلسة منتهية */ } }
+  renderAuth(); refreshBadges();
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+  const adId = new URLSearchParams(location.search).get('ad');
+  if (adId) { show('home'); detail(adId).catch(() => show('home')); }
+  else show('home');
+})();

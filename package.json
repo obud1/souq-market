@@ -1,0 +1,13 @@
+{
+  "description": "سوق — تطبيق إعلانات مبوبة عربي مع نظام ضمان وعمولة (نسخة تجريبية)",
+  "engines": {
+    "node": ">=18"
+  },
+  "name": "souq-market",
+  "private": true,
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test test/*.test.js"
+  },
+  "version": "5.0.0"
+}
