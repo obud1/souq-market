@@ -104,23 +104,28 @@ async function refreshBadges() {
 }
 function needLogin() {
   app.innerHTML = `<div class="panel auth-panel"><div class="panel-kicker">أهلًا بك في غالي</div><h2>🔐 سجل الدخول أولًا</h2>
-  <label>اسم المستخدم</label><input id="u" autocomplete="username">
-  <label>كلمة المرور</label><input id="p" type="password" autocomplete="current-password">
+  <label for="u">الإيميل</label><input id="u" type="email" inputmode="email" autocomplete="email" placeholder="name@example.com">
+  <label for="p">كلمة المرور</label><input id="p" type="password" autocomplete="current-password">
   <div id="m"></div><button class="btn" onclick="login()">دخول</button>
-  <hr><h3>حساب جديد</h3>
-  <label>الاسم الظاهر</label><input id="rn">
-  <label>اسم المستخدم (إنجليزي)</label><input id="ru">
-  <label>كلمة المرور</label><input id="rp" type="password">
+  <hr><h3>حساب جديد بالإيميل</h3>
+  <label for="rn">الاسم الظاهر</label><input id="rn" autocomplete="name" placeholder="مثال: عبود">
+  <label for="re">الإيميل</label><input id="re" type="email" inputmode="email" autocomplete="email" placeholder="name@example.com">
+  <label for="rp">كلمة المرور</label><input id="rp" type="password" autocomplete="new-password" placeholder="6 أحرف على الأقل">
   <button class="btn blue" onclick="register()">إنشاء حساب</button></div>`;
 }
 window.login = async () => {
-  try { const d = await api('/api/login', { method: 'POST', body: JSON.stringify({ username: $('#u').value, password: $('#p').value }) });
+  try { const d = await api('/api/login', { method: 'POST', body: JSON.stringify({ email: $('#u').value, password: $('#p').value }) });
     token = d.token; me = d.user; storageSet('souqToken', token); storageSet('souqMe', JSON.stringify(me));
     renderAuth(); refreshBadges(); show('home'); } catch (e) { $('#m').innerHTML = msg(e.message, false); }
 };
 window.register = async () => {
-  try { await api('/api/register', { method: 'POST', body: JSON.stringify({ name: $('#rn').value, username: $('#ru').value, password: $('#rp').value }) });
-    $('#m').innerHTML = msg('تم إنشاء الحساب ✅ سجل الدخول الآن من الأعلى'); } catch (e) { $('#m').innerHTML = msg(e.message, false); }
+  try {
+    const email = $('#re').value, password = $('#rp').value;
+    await api('/api/register', { method: 'POST', body: JSON.stringify({ name: $('#rn').value, email: email, password: password }) });
+    const d = await api('/api/login', { method: 'POST', body: JSON.stringify({ email: email, password: password }) });
+    token = d.token; me = d.user; storageSet('souqToken', token); storageSet('souqMe', JSON.stringify(me));
+    renderAuth(); refreshBadges(); show('home');
+  } catch (e) { $('#m').innerHTML = msg(e.message, false); }
 };
 window.logout = () => { token = ''; me = null; storageRemove('souqToken'); storageRemove('souqMe'); renderAuth(); show('home'); };
 function renderAuth() {

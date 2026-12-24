@@ -120,6 +120,7 @@ function createApp(options = {}) {
     if (u.verified === undefined) u.verified = false;
     if (u.store === undefined) u.store = null;
     if (!u.vacation || typeof u.vacation !== 'object') u.vacation = { active: false, message: '', until: null };
+    u.email = typeof u.email === 'string' && u.email.trim() ? u.email.trim().toLowerCase() : null;
   }
   for (const l of store.listings) {
     if (!Array.isArray(l.images)) l.images = [];
@@ -368,6 +369,18 @@ function createApp(options = {}) {
     });
   }
   const clean = (s, max = 200) => String(s == null ? '' : s).trim().slice(0, max);
+  const normalizeEmail = (value) => clean(value, 254).toLowerCase();
+  const isValidEmail = (email) => email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email);
+  function usernameFromEmail(email) {
+    let base = email.split('@')[0].toLowerCase().replace(/[^a-z0-9_.-]+/g, '.').replace(/^[._-]+|[._-]+$/g, '').slice(0, 32);
+    if (base.length < 3) base = ('user.' + base).replace(/\.+$/, '').slice(0, 32);
+    let username = base, suffix = 2;
+    while (store.users.some(u => u.username === username)) {
+      const tail = '-' + suffix++;
+      username = base.slice(0, 40 - tail.length) + tail;
+    }
+    return username;
+  }
   // ---- v5: تدقيق، حدود معدل، كلمات محظورة، إجازة بائع، احتيال، CSV ----
   function audit(action, detail) {
     store.auditLog.push({ id: id('audit'), action, detail: clean(detail, 500), at: nowFn() });
@@ -574,7 +587,7 @@ function createApp(options = {}) {
     }
     if (method === 'GET' && p === '/sw.js') {
       res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Service-Worker-Allowed': '/' });
-      return res.end("const C='ghali-v7';self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(['/','/app.js?v=7','/styles.css?v=7','/manifest.webmanifest','/icon.svg'])).then(()=>self.skipWaiting()))});"
+      return res.end("const C='ghali-v8';self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(['/','/app.js?v=8','/styles.css?v=8','/manifest.webmanifest','/icon.svg'])).then(()=>self.skipWaiting()))});"
         + "self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});"
         + "self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||e.request.url.includes('/api/'))return;e.respondWith(fetch(e.request).then(r=>{const cp=r.clone();caches.open(C).then(c=>c.put(e.request,cp));return r}).catch(()=>caches.match(e.request)))})");
     }
@@ -603,7 +616,7 @@ function createApp(options = {}) {
         + '<meta property="og:image" content="' + escHtml(img) + '">'
         + '<meta name="twitter:card" content="summary_large_image">'
         + '<link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon.svg">'
-        + '<link rel="stylesheet" href="/styles.css?v=7"></head><body>'
+        + '<link rel="stylesheet" href="/styles.css?v=8"></head><body>'
         + '<header><div class="header-inner"><div class="brand-row"><div class="brand-mark">غ</div><div><div class="logo">غالي<span class="logo-dot">.</span></div><div class="tagline">بيع واشترِ بضمان</div></div></div></div></header>'
         + '<main><div class="panel"><div class="big-icon">' + escHtml(l.icon) + '</div>'
         + '<h2>' + escHtml(l.title) + '</h2><div class="price" style="font-size:26px">' + l.price + ' ر.س</div>'
@@ -636,7 +649,7 @@ function createApp(options = {}) {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
       return res.end('<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">'
         + '<meta name="viewport" content="width=device-width, initial-scale=1"><title>' + escHtml(title) + ' — غالي</title>'
-        + '<link rel="stylesheet" href="/styles.css?v=7"></head><body>'
+        + '<link rel="stylesheet" href="/styles.css?v=8"></head><body>'
         + '<header><div class="header-inner"><div class="brand-row"><div class="brand-mark">غ</div><div><div class="logo">غالي<span class="logo-dot">.</span></div><div class="tagline">بيع واشترِ بضمان</div></div></div></div></header>'
         + '<main><div class="panel"><h2>' + escHtml(title) + '</h2>'
         + '<div class="msg err">⚠️ مسودة للنسخة التجريبية — تحتاج مراجعة واعتمادًا قانونيًا قبل الإنتاج الحقيقي، والدفع حاليًا محاكاة بدون فلوس حقيقية.</div>'
@@ -651,29 +664,43 @@ function createApp(options = {}) {
     // ---- الحسابات ----
     if (p === '/api/register' && method === 'POST') {
       const b = await readBody(req); if (!b) return send(res, 400, { error: 'بيانات غير صالحة' });
-      const name = clean(b.name, 60), username = clean(b.username, 40).toLowerCase(), password = String(b.password || '');
-      if (!name || !/^[a-z0-9_.-]{3,40}$/.test(username)) return send(res, 400, { error: 'اسم مستخدم غير صالح (حروف إنجليزية وأرقام، 3 أحرف على الأقل)' });
+      const name = clean(b.name, 60), password = String(b.password || '');
+      const email = normalizeEmail(b.email);
+      let username = clean(b.username, 40).toLowerCase();
+      if (!name) return send(res, 400, { error: 'اكتب الاسم الظاهر' });
+      if (email) {
+        if (!isValidEmail(email)) return send(res, 400, { error: 'اكتب إيميل صحيح، مثال: name@example.com' });
+        if (store.users.some(u => u.email && u.email.toLowerCase() === email))
+          return send(res, 409, { error: 'هذا الإيميل مسجل من قبل، سجل الدخول به أو استخدم إيميل آخر' });
+        username = usernameFromEmail(email);
+      } else if (username) {
+        // توافق مع الحسابات/العملاء القدامى فقط؛ الواجهة الحالية تسجل بالإيميل.
+        if (!/^[a-z0-9_.-]{3,40}$/.test(username)) return send(res, 400, { error: 'اسم مستخدم غير صالح (حروف إنجليزية وأرقام، 3 أحرف على الأقل)' });
+        if (store.users.some(u => u.username === username)) return send(res, 409, { error: 'اسم المستخدم مستخدم من قبل' });
+      } else {
+        return send(res, 400, { error: 'اكتب الإيميل لإنشاء الحساب' });
+      }
       if (password.length < 6) return send(res, 400, { error: 'كلمة المرور 6 أحرف على الأقل' });
-      if (store.users.some(u => u.username === username)) return send(res, 409, { error: 'اسم المستخدم مستخدم من قبل' });
       const salt = crypto.randomBytes(16).toString('hex');
-      const user = { id: id('user'), name, username, salt, pwHash: hashPw(password, salt), createdAt: nowFn(),
+      const user = { id: id('user'), name, username, email: email || null, salt, pwHash: hashPw(password, salt), createdAt: nowFn(),
         walletBalance: 0, verified: false, store: null };
       store.users.push(user); persist();
-      return send(res, 201, { ok: true });
+      return send(res, 201, { ok: true, user: { id: user.id, name: user.name, username: user.username, email: user.email } });
     }
     if (p === '/api/login' && method === 'POST') {
       const b = await readBody(req); if (!b) return send(res, 400, { error: 'بيانات غير صالحة' });
-      const user = store.users.find(u => u.username === clean(b.username, 40).toLowerCase());
+      const identifier = clean(b.email || b.username || b.identifier, 254).toLowerCase();
+      const user = store.users.find(u => (u.email && u.email.toLowerCase() === identifier) || u.username === identifier);
       if (!user || hashPw(String(b.password || ''), user.salt) !== user.pwHash)
-        return send(res, 401, { error: 'اسم المستخدم أو كلمة المرور غير صحيحة' });
+        return send(res, 401, { error: 'الإيميل أو كلمة المرور غير صحيحة' });
       const token = crypto.randomBytes(32).toString('hex');
       store.sessions.push({ tokenHash: tokenHash(token), userId: user.id, expiresAt: nowFn() + 30 * 24 * 3600e3 });
       persist();
-      return send(res, 200, { token, user: { id: user.id, name: user.name, username: user.username } });
+      return send(res, 200, { token, user: { id: user.id, name: user.name, username: user.username, email: user.email || null } });
     }
     if (p === '/api/me') {
       const u = authUser(req); if (!u) return send(res, 401, { error: 'سجل الدخول أولًا' });
-      return send(res, 200, { id: u.id, name: u.name, username: u.username, ...ratingSummary(u.id),
+      return send(res, 200, { id: u.id, name: u.name, username: u.username, email: u.email || null, ...ratingSummary(u.id),
         walletBalance: u.walletBalance || 0, verified: !!u.verified,
         store: u.store, storeActive: storeActive(u), vacation: u.vacation || { active: false, message: '', until: null },
         verificationStatus: (store.verificationRequests.filter(v => v.userId === u.id).sort((a, b) => b.at - a.at)[0] || {}).status || null,
@@ -1644,8 +1671,16 @@ function createApp(options = {}) {
         if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate)) return invalid('ليس كائن بيانات');
         for (const k of required) if (!Array.isArray(candidate[k])) return invalid('حقل ' + k + ' مفقود أو ليس قائمة');
         if (!candidate.favorites || typeof candidate.favorites !== 'object' || Array.isArray(candidate.favorites)) return invalid('favorites غير صالحة');
-        for (const u of candidate.users)
+        const restoredEmails = new Set();
+        for (const u of candidate.users) {
           if (!u || typeof u.id !== 'string' || typeof u.username !== 'string' || typeof u.pwHash !== 'string') return invalid('بيانات مستخدم ناقصة');
+          if (u.email != null && u.email !== '') {
+            if (typeof u.email !== 'string' || !isValidEmail(normalizeEmail(u.email))) return invalid('إيميل مستخدم غير صالح');
+            const restoredEmail = normalizeEmail(u.email);
+            if (restoredEmails.has(restoredEmail)) return invalid('إيميل مستخدم مكرر');
+            restoredEmails.add(restoredEmail);
+          }
+        }
         for (const l of candidate.listings)
           if (!l || typeof l.id !== 'string' || typeof l.title !== 'string' || !(Number(l.price) > 0)) return invalid('بيانات إعلان ناقصة');
         for (const o of candidate.orders)

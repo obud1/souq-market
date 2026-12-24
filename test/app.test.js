@@ -63,6 +63,35 @@ test('الحسابات: تسجيل ودخول ورفض كلمة مرور خاط�
   assert.equal((await req('/api/my/listings')).status, 401);
 });
 
+test('الحسابات: إنشاء ودخول بالإيميل ومنع التكرار وعدم ظهوره علنًا', async () => {
+  await makeUser('email.owner', 'صاحب اسم قديم');
+  const created = await req('/api/register', { method: 'POST', body: { name: 'عبود بالإيميل', email: 'Email.Owner@Example.COM', password: 'secret123' } });
+  assert.equal(created.status, 201);
+  assert.equal(created.data.user.email, 'email.owner@example.com');
+  assert.equal(created.data.user.username, 'email.owner-2'); // اسم داخلي فريد عند تعارض الجزء قبل @
+
+  const login = await req('/api/login', { method: 'POST', body: { email: 'EMAIL.OWNER@example.com', password: 'secret123' } });
+  assert.equal(login.status, 200);
+  assert.equal(login.data.user.email, 'email.owner@example.com');
+  const me = await req('/api/me', { token: login.data.token });
+  assert.equal(me.data.email, 'email.owner@example.com');
+
+  const duplicate = await req('/api/register', { method: 'POST', body: { name: 'مكرر', email: 'email.owner@EXAMPLE.com', password: 'secret123' } });
+  assert.equal(duplicate.status, 409);
+  assert.match(duplicate.data.error, /الإيميل مسجل من قبل/);
+  const invalid = await req('/api/register', { method: 'POST', body: { name: 'خطأ', email: 'not-an-email', password: 'secret123' } });
+  assert.equal(invalid.status, 400);
+  assert.match(invalid.data.error, /إيميل صحيح/);
+
+  const ad = await req('/api/listings', { method: 'POST', token: login.data.token,
+    body: { title: 'إعلان اختبار خصوصية الإيميل', category: 'other', city: 'الرياض', price: 100, description: 'وصف' } });
+  assert.equal(ad.status, 201);
+  assert.equal(JSON.stringify(ad.data).includes('email.owner@example.com'), false);
+  const seller = await req('/api/sellers/' + created.data.user.id);
+  assert.equal(seller.status, 200);
+  assert.equal(JSON.stringify(seller.data).includes('email.owner@example.com'), false);
+});
+
 test('نشر إعلان والمفضلة وإعلاناتي', async () => {
   const seller = await makeUser('seller1', 'بائع أول');
   const created = await req('/api/listings', { method: 'POST', token: seller, body: { title: 'جوال اختبار للضمان', category: 'electronics', city: 'الرياض', price: 1000, description: 'وصف' } });
@@ -675,7 +704,7 @@ test('v4: صفحة مشاركة وPWA وبيانات وصفية', async () => {
   assert.equal((await fetch(base + '/icon.svg')).status, 200);
   const sw = await fetch(base + '/sw.js');
   assert.equal(sw.status, 200);
-  assert.match(await sw.text(), /ghali-v7/);
+  assert.match(await sw.text(), /ghali-v8/);
   const home = await (await fetch(base + '/')).text();
   assert.match(home, /manifest\.webmanifest/);
 });
