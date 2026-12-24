@@ -162,6 +162,102 @@ async function api(path, opts = {}) {
   return data;
 }
 function msg(text, ok = true) { return `<div class="msg ${ok ? 'ok' : 'err'}">${esc(text)}</div>`; }
+
+// ---- عارض الصور بملء الشاشة ----
+let lightboxState = null;
+let lightboxTouchX = null;
+let imageSetSeq = 0;
+const imageSets = {};
+function registerImages(images, title, key) {
+  if (!images || !images.length) return '';
+  const id = key ? 'set-' + String(key).replace(/[^\w-]/g, '-') : 'set-' + (++imageSetSeq);
+  imageSets[id] = { images: images.slice(), title: title || '' };
+  return id;
+}
+const arabicNum = (n) => String(n).replace(/[0-9]/g, d => '٠١٢٣٤٥٦٧٨٩'[Number(d)]);
+function lightboxEl() {
+  let el = document.getElementById('lightbox');
+  if (el) return el;
+  el = document.createElement('div');
+  el.id = 'lightbox';
+  el.className = 'lightbox';
+  el.setAttribute('role', 'dialog');
+  el.setAttribute('aria-modal', 'true');
+  el.setAttribute('aria-label', 'عارض الصور');
+  el.innerHTML = '<button type="button" class="lightbox-close" aria-label="إغلاق الصورة">✕</button>'
+    + '<div class="lightbox-counter" aria-live="polite"></div>'
+    + '<button type="button" class="lightbox-nav lightbox-prev" aria-label="الصورة السابقة">›</button>'
+    + '<div class="lightbox-stage"><img class="lightbox-img" alt="" draggable="false"></div>'
+    + '<button type="button" class="lightbox-nav lightbox-next" aria-label="الصورة التالية">‹</button>'
+    + '<div class="lightbox-caption"></div>';
+  document.body.appendChild(el);
+  el.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  el.addEventListener('click', function (e) {
+    if (e.target === el || e.target.className === 'lightbox-stage') closeLightbox();
+  });
+  el.querySelector('.lightbox-close').onclick = closeLightbox;
+  el.querySelector('.lightbox-prev').onclick = function () { stepLightbox(-1); };
+  el.querySelector('.lightbox-next').onclick = function () { stepLightbox(1); };
+  el.addEventListener('touchstart', function (e) {
+    lightboxTouchX = e.changedTouches && e.changedTouches[0] ? e.changedTouches[0].clientX : null;
+  }, { passive: true });
+  el.addEventListener('touchend', function (e) {
+    if (lightboxTouchX == null || !e.changedTouches || !e.changedTouches[0]) return;
+    const dx = e.changedTouches[0].clientX - lightboxTouchX;
+    lightboxTouchX = null;
+    if (Math.abs(dx) < 45) return;
+    stepLightbox(dx < 0 ? 1 : -1); // سحب لليسار = التالية، لليمين = السابقة
+  }, { passive: true });
+  document.addEventListener('keydown', function (e) {
+    if (!lightboxState) return;
+    if (e.key === 'Escape') closeLightbox();
+    else if (e.key === 'ArrowLeft') stepLightbox(1);
+    else if (e.key === 'ArrowRight') stepLightbox(-1);
+  });
+  return el;
+}
+function renderLightbox() {
+  if (!lightboxState) return;
+  const el = lightboxEl();
+  const img = el.querySelector('.lightbox-img');
+  img.src = lightboxState.images[lightboxState.index];
+  img.alt = lightboxState.title || 'صورة مكبرة';
+  el.querySelector('.lightbox-counter').textContent = arabicNum(lightboxState.index + 1) + ' / ' + arabicNum(lightboxState.images.length);
+  el.querySelector('.lightbox-caption').textContent = lightboxState.title || '';
+  const multi = lightboxState.images.length > 1;
+  el.querySelector('.lightbox-prev').style.display = multi ? '' : 'none';
+  el.querySelector('.lightbox-next').style.display = multi ? '' : 'none';
+}
+function openLightbox(images, index, title) {
+  if (!images || !images.length) return;
+  lightboxState = { images: images.slice(), index: Math.max(0, Math.min(index || 0, images.length - 1)), title: title || '' };
+  const el = lightboxEl();
+  el.classList.add('open');
+  document.body.classList.add('lightbox-open');
+  renderLightbox();
+  const closeBtn = el.querySelector('.lightbox-close');
+  if (closeBtn) closeBtn.focus();
+}
+function closeLightbox() {
+  lightboxState = null;
+  const el = document.getElementById('lightbox');
+  if (el) el.classList.remove('open');
+  document.body.classList.remove('lightbox-open');
+}
+function stepLightbox(delta) {
+  if (!lightboxState || lightboxState.images.length < 2) return;
+  const n = lightboxState.images.length;
+  lightboxState.index = (lightboxState.index + delta + n) % n;
+  renderLightbox();
+}
+window.openImageSet = function (id, index, event) {
+  if (event) { event.preventDefault(); event.stopPropagation(); }
+  const set = imageSets[id];
+  if (set) openLightbox(set.images, index, set.title);
+};
+window.closeLightbox = closeLightbox;
+window.stepLightbox = stepLightbox;
+
 function thumb(l, cls) {
   return (l.images && l.images.length)
     ? `<img class="${cls}" src="${esc(l.images[0])}" alt="${esc(l.title)}">`
@@ -208,11 +304,12 @@ function renderAuth() {
 window.needLogin = needLogin;
 
 function card(l, extra = '') {
+  const imgSet = registerImages(l.images, l.title, 'card-' + l.id);
   return `<div class="card" role="button" tabindex="0" aria-label="${esc(l.title)} — ${money(l.price)}" onclick="detail('${l.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();detail('${l.id}')}">
     <button class="fav" aria-label="المفضلة: ${esc(l.title)}" onclick="event.stopPropagation();toggleFav('${l.id}',this)">${favIds.has(l.id) ? '❤️' : '🤍'}</button>
     ${l.featured ? '<span class="featured-badge">⭐ مميز</span>' : ''}
     ${l.type === 'auction' ? '<span class="auction-badge">🔨 مزاد</span>' : ''}
-    ${thumb(l, 'thumb')}${l.images && l.images.length ? `<span class="photo-count">📷 ${l.images.length}</span>` : ''}<div class="card-body">${l.category === 'jobs' ? '<span class="escrow-badge">💼 إعلان وظيفة — تواصل فقط</span>' : '<span class="escrow-badge">🛡️ شراء بالضمان</span>'}<h3>${esc(l.title)}</h3>
+    ${thumb(l, 'thumb')}${l.images && l.images.length ? `<span class="photo-count">📷 ${l.images.length}</span><button type="button" class="zoom-btn" aria-label="تكبير صور ${esc(l.title)}" title="تكبير الصور" onclick="openImageSet('${imgSet}',0,event)">🔍</button>` : ''}<div class="card-body">${l.category === 'jobs' ? '<span class="escrow-badge">💼 إعلان وظيفة — تواصل فقط</span>' : '<span class="escrow-badge">🛡️ شراء بالضمان</span>'}<h3>${esc(l.title)}</h3>
     <div class="price">${l.type === 'auction' ? (l.currentBid ? 'أعلى مزايدة: ' + money(l.currentBid) : 'يبدأ من ' + money(l.startPrice)) : money(l.price)}</div>
     ${l.type === 'auction' ? `<div class="meta">⏰ ينتهي خلال ${timeLeft(l.endsAt)} • ${l.bidCount || 0} مزايدة</div>` : ''}
     <div class="meta">📍 ${esc(l.city)} • ${esc(catName(l.category))} • 🕒 ${relativeTime(l.publishedAt || l.createdAt)}${l.images && l.images.length ? ' • 📷 ' + l.images.length + (l.images.length === 1 ? ' صورة' : ' صور') : ''} • 👁️ ${l.views || 0}</div>
@@ -354,7 +451,7 @@ window.detail = async (id) => {
     <button class="btn gray small" onclick="show('home')">→ رجوع</button>
     ${l.featured ? '<span class="featured-badge static">⭐ إعلان مميز</span>' : ''}
     ${l.images && l.images.length
-      ? `<div class="gallery">${l.images.map(src => `<img src="${esc(src)}" alt="${esc(l.title)}">`).join('')}</div>`
+      ? `<div class="gallery">${l.images.map((src, i) => `<img class="zoomable" src="${esc(src)}" alt="${esc(l.title)}" title="اضغط لتكبير الصورة" role="button" tabindex="0" draggable="false" oncontextmenu="return false" onclick="openImageSet('${registerImages(l.images, l.title, 'detail-' + l.id)}',${i},event)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openImageSet('${registerImages(l.images, l.title, 'detail-' + l.id)}',${i},event)}">`).join('')}</div><div class="meta gallery-hint">🔍 اضغط أي صورة لتكبيرها بملء الشاشة</div>`
       : `<div class="big-icon">${l.icon}</div>`}
     <h2>${esc(l.title)} ${l.type === 'auction' ? '<span class="auction-badge static">🔨 مزاد</span>' : ''}</h2>
     <div class="price" style="font-size:26px">${l.type === 'auction' ? (l.currentBid ? 'أعلى مزايدة: ' + money(l.currentBid) : 'سعر البداية: ' + money(l.startPrice)) : money(l.price)}</div>
@@ -542,7 +639,7 @@ window.openChat = async (id) => {
     <button class="btn gray small" onclick="show('chats')">→ محادثاتي</button>
     <h3>${c.icon} ${esc(c.listingTitle)} — مع ${esc(c.otherName)}</h3>
     <div class="msg ok">🛡️ اتفقوا هنا براحتكم، لكن الدفع الآمن يكون فقط داخل نظام الضمان في التطبيق — لا تحوّل فلوس خارج التطبيق أبدًا.</div>
-    <div class="chat-box">${d.messages.length ? d.messages.map(m => `<div class="bubble ${m.fromId === me.id ? 'mine' : ''}">${m.images && m.images.length ? `<div class="chat-images">${m.images.map(src => `<a href="${esc(src)}" target="_blank" rel="noopener"><img src="${esc(src)}" alt="صورة مرسلة في المحادثة"></a>`).join('')}</div>` : ''}${esc(m.text)}<div class="meta">${new Date(m.at).toLocaleString('ar-SA')}</div></div>`).join('') : '<div class="empty">لا رسائل بعد — قل مرحبًا 👋</div>'}</div>
+    <div class="chat-box">${d.messages.length ? d.messages.map((m, mi) => `<div class="bubble ${m.fromId === me.id ? 'mine' : ''}">${m.images && m.images.length ? `<div class="chat-images">${m.images.map((src, i) => `<img class="zoomable" src="${esc(src)}" alt="صورة مرسلة في المحادثة" title="اضغط لتكبير الصورة" draggable="false" oncontextmenu="return false" onclick="openImageSet('${registerImages(m.images, 'صورة من المحادثة', 'chat-' + c.id + '-' + mi)}',${i},event)">`).join('')}</div>` : ''}${esc(m.text)}<div class="meta">${new Date(m.at).toLocaleString('ar-SA')}</div></div>`).join('') : '<div class="empty">لا رسائل بعد — قل مرحبًا 👋</div>'}</div>
     <label class="chat-photo-label" for="chatPhotos">📷 أرفق صورًا (حتى 3، كل صورة 2MB)</label>
     <input id="chatPhotos" type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple onchange="pickChatPhotos(this)">
     <div id="chatPreviews" class="previews"></div>
@@ -700,7 +797,7 @@ async function orders() {
     ${o.confirmDeadline && o.status === 'shipped' ? `<br>⏰ مهلة تأكيد الاستلام حتى: ${new Date(o.confirmDeadline).toLocaleString('ar-SA')}` : ''}
     ${o.disputeReason ? `<br>سبب النزاع: ${esc(o.disputeReason)}` : ''}
     ${o.status === 'disputed' ? `<div class="steps"><b>📎 أدلة النزاع وتعليقات الطرفين</b> — تراها الإدارة قبل الحسم.
-      ${(o.disputeEvidence || []).length ? `<div class="previews">${o.disputeEvidence.map(e => `<figure style="margin:0"><img src="${esc(e.url)}"><figcaption class="meta">${e.role === 'buyer' ? 'الشاري' : 'البائع'}: ${esc(e.byName)} ${esc(e.note || '')}</figcaption></figure>`).join('')}</div>` : '<div class="meta">لا أدلة مرفوعة بعد.</div>'}
+      ${(o.disputeEvidence || []).length ? `<div class="previews">${o.disputeEvidence.map((e, i) => `<figure style="margin:0"><img class="zoomable" src="${esc(e.url)}" alt="دليل نزاع" title="اضغط لتكبير الصورة" draggable="false" oncontextmenu="return false" onclick="openImageSet('${registerImages(o.disputeEvidence.map(x => x.url), 'أدلة النزاع — ' + o.listingTitle, 'evidence-' + o.id)}',${i},event)"><figcaption class="meta">${e.role === 'buyer' ? 'الشاري' : 'البائع'}: ${esc(e.byName)} ${esc(e.note || '')}</figcaption></figure>`).join('')}</div>` : '<div class="meta">لا أدلة مرفوعة بعد.</div>'}
       ${(o.disputeComments || []).map(c => `<div class="bubble ${c.byId === me.id ? 'mine' : ''}"><b>${esc(c.byName)}</b> (${c.role === 'buyer' ? 'الشاري' : 'البائع'}): ${esc(c.text)}</div>`).join('')}
       <input type="file" id="evFiles_${o.id}" accept="image/png,image/jpeg,image/webp,image/gif" multiple>
       <div class="row"><input id="evNote_${o.id}" placeholder="ملاحظة على الدليل (اختياري)">
@@ -973,7 +1070,7 @@ window.loadAdmin = async () => {
     <h3>⚠️ النزاعات المفتوحة</h3>
     ${d.disputes.length ? d.disputes.map(o => `<div class="order"><b>${esc(o.listingTitle)}</b> — ${money(o.amount)}<br>
       الشاري: ${esc(o.buyerName)} • البائع: ${esc(o.sellerName)}<br>السبب: ${esc(o.disputeReason || '')}<br>
-      ${(o.disputeEvidence || []).length ? `<b>📎 الأدلة:</b><div class="previews">${o.disputeEvidence.map(e => `<figure style="margin:0"><img src="${esc(e.url)}"><figcaption class="meta">${e.role === 'buyer' ? 'الشاري' : 'البائع'}: ${esc(e.byName)} ${esc(e.note || '')}</figcaption></figure>`).join('')}</div>` : '<div class="meta">لا أدلة مرفوعة بعد.</div>'}
+      ${(o.disputeEvidence || []).length ? `<b>📎 الأدلة:</b><div class="previews">${o.disputeEvidence.map((e, i) => `<figure style="margin:0"><img class="zoomable" src="${esc(e.url)}" alt="دليل نزاع" title="اضغط لتكبير الصورة" draggable="false" oncontextmenu="return false" onclick="openImageSet('${registerImages(o.disputeEvidence.map(x => x.url), 'أدلة النزاع — ' + o.listingTitle, 'admin-evidence-' + o.id)}',${i},event)"><figcaption class="meta">${e.role === 'buyer' ? 'الشاري' : 'البائع'}: ${esc(e.byName)} ${esc(e.note || '')}</figcaption></figure>`).join('')}</div>` : '<div class="meta">لا أدلة مرفوعة بعد.</div>'}
       ${(o.disputeComments || []).map(c => `<div class="bubble"><b>${esc(c.byName)}</b> (${c.role === 'buyer' ? 'الشاري' : 'البائع'}): ${esc(c.text)}</div>`).join('')}
       <button class="btn small" onclick="resolveDispute('${o.id}','release')">✅ لصالح البائع (خصم العمولة وتحويله)</button>
       <button class="btn red small" onclick="resolveDispute('${o.id}','refund')">↩️ لصالح الشاري (استرداد كامل)</button></div>`).join('')
