@@ -10,6 +10,12 @@ let me = null;
 try { me = JSON.parse(storageGet('souqMe') || 'null'); } catch (e) { me = null; }
 let favIds = new Set();
 let pendingImages = [];
+let pendingChatImages = [];
+let currentListing = null;
+let submittingPost = false;
+let sendingChat = false;
+let readingPostPhotos = 0;
+let readingChatPhotos = 0;
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const money = (n) => Number(n).toLocaleString('ar-SA') + ' ر.س';
 const catName = (id) => (meta.categories.find(c => c.id === id) || {}).name || id;
@@ -18,6 +24,18 @@ const STATUS = { held: '💰 المبلغ محجوز عند المنصة', shipp
 const OFFER_STATUS = { pending: '⏳ بانتظار رد البائع', accepted: '✅ مقبول — بدأ الضمان', rejected: '❌ مرفوض' };
 const SHIP_STATUS = { pending: '⏳ بانتظار تجهيز الطلب', prepared: '📦 تم تجهيز الطلب', shipped: '🚚 تم الشحن/التسليم', in_transit: '🛣️ في الطريق', delivered: '📬 تم التسليم — افحص وأكّد' };
 const timeLeft = (endsAt) => { const ms = endsAt - Date.now(); if (ms <= 0) return 'انتهى'; const h = Math.floor(ms / 3600e3), m = Math.floor(ms % 3600e3 / 60e3); return h >= 24 ? Math.floor(h / 24) + ' يوم و' + (h % 24) + ' ساعة' : h + ' ساعة و' + m + ' دقيقة'; };
+const relativeTime = (at) => {
+  if (!at) return '';
+  const diff = Math.max(0, Date.now() - at), min = Math.floor(diff / 60e3);
+  if (min < 1) return 'الآن';
+  if (min < 60) return 'منذ ' + min + (min === 1 ? ' دقيقة' : min === 2 ? ' دقيقتين' : ' دقائق');
+  const h = Math.floor(min / 60);
+  if (h < 24) return 'منذ ' + h + (h === 1 ? ' ساعة' : h === 2 ? ' ساعتين' : ' ساعات');
+  const d = Math.floor(h / 24);
+  if (d < 30) return 'منذ ' + d + (d === 1 ? ' يوم' : d === 2 ? ' يومين' : ' أيام');
+  const mo = Math.floor(d / 30);
+  return 'منذ ' + mo + (mo === 1 ? ' شهر' : mo === 2 ? ' شهرين' : ' أشهر');
+};
 const badges = (l) => `${l.sellerVerified ? '<span class="vbadge">✔ موثق</span>' : ''} ${l.storeBadge ? `<span class="sbadge">${esc(l.storeLogo || '🏪')} ${esc(l.storeName || 'متجر موثق')}</span>` : ''}`;
 const specFields = (cat) => (meta.specFields || {})[cat] || [];
 const specsHtml = (l) => { const rows = specFields(l.category).filter(f => l.specs && l.specs[f.key] != null);
@@ -44,13 +62,13 @@ const I18N = {
     demo: '⚠️ نسخة تجريبية: الدفع محاكاة بدون فلوس حقيقية. التشغيل الحقيقي يحتاج شركة دفع/ضمان مرخصة في السعودية.',
     footer: 'غالي © — عمولة المنصة تُخصم من المبلغ المحجوز قبل تحويل الباقي للبائع، فحق المنصة وحق الطرفين مضمون.',
     searchPh: '🔍 ابحث عن سيارة، جوال، شقة...', allCities: 'كل المدن', priceFrom: 'السعر من', priceTo: 'السعر إلى',
-    allTypes: 'كل الأنواع', fixed: 'بيع مباشر', auctions: '🔨 مزادات', search: 'بحث', saveSearch: '🔎 احفظ البحث ونبّهني',
+    allTypes: 'كل الأنواع', fixed: 'بيع مباشر', auctions: '🔨 مزادات', search: 'بحث', saveSearch: '🔔 نبهني عند نزول إعلان مشابه',
     all: 'الكل', loading: 'جاري التحميل...', noResults: 'لا توجد إعلانات مطابقة 🔍', login: 'تسجيل الدخول / حساب جديد', logout: 'خروج', hello: '👋 أهلًا ' },
   en: { skip: 'Skip to content', brand: 'Ghali', tagline: 'Buy and sell with escrow — your money is held until you receive',
     demo: '⚠️ Demo version: payments are simulated, no real money. Real operation needs a licensed Saudi payment/escrow provider.',
     footer: 'Ghali © — platform commission is deducted from the held amount before paying the seller, so everyone\'s rights are guaranteed.',
     searchPh: '🔍 Search cars, phones, apartments...', allCities: 'All cities', priceFrom: 'Price from', priceTo: 'Price to',
-    allTypes: 'All types', fixed: 'Fixed price', auctions: '🔨 Auctions', search: 'Search', saveSearch: '🔎 Save search & alert me',
+    allTypes: 'All types', fixed: 'Fixed price', auctions: '🔨 Auctions', search: 'Search', saveSearch: '🔔 Alert me about similar ads',
     all: 'All', loading: 'Loading...', noResults: 'No matching listings 🔍', login: 'Log in / New account', logout: 'Log out', hello: '👋 Hello ' },
 };
 const TAB_EN = { home: '🏠 Home', post: '➕ Post ad', favorites: '❤️ Favorites', my: '📋 My ads', chats: '✉️ Chats',
@@ -139,10 +157,10 @@ function card(l, extra = '') {
     <button class="fav" aria-label="المفضلة: ${esc(l.title)}" onclick="event.stopPropagation();toggleFav('${l.id}',this)">${favIds.has(l.id) ? '❤️' : '🤍'}</button>
     ${l.featured ? '<span class="featured-badge">⭐ مميز</span>' : ''}
     ${l.type === 'auction' ? '<span class="auction-badge">🔨 مزاد</span>' : ''}
-    ${thumb(l, 'thumb')}<div class="card-body"><span class="escrow-badge">🛡️ شراء بالضمان</span><h3>${esc(l.title)}</h3>
+    ${thumb(l, 'thumb')}${l.images && l.images.length ? `<span class="photo-count">📷 ${l.images.length}</span>` : ''}<div class="card-body"><span class="escrow-badge">🛡️ شراء بالضمان</span><h3>${esc(l.title)}</h3>
     <div class="price">${l.type === 'auction' ? (l.currentBid ? 'أعلى مزايدة: ' + money(l.currentBid) : 'يبدأ من ' + money(l.startPrice)) : money(l.price)}</div>
     ${l.type === 'auction' ? `<div class="meta">⏰ ينتهي خلال ${timeLeft(l.endsAt)} • ${l.bidCount || 0} مزايدة</div>` : ''}
-    <div class="meta">📍 ${esc(l.city)} • ${esc(catName(l.category))} • 👁️ ${l.views || 0}</div>
+    <div class="meta">📍 ${esc(l.city)} • ${esc(catName(l.category))} • 🕒 ${relativeTime(l.publishedAt || l.createdAt)}${l.images && l.images.length ? ' • 📷 ' + l.images.length + (l.images.length === 1 ? ' صورة' : ' صور') : ''} • 👁️ ${l.views || 0}</div>
     ${specFields(l.category).some(f => l.specs && l.specs[f.key] != null) ? `<div class="meta">${specFields(l.category).filter(f => l.specs && l.specs[f.key] != null).slice(0, 3).map(f => esc(f.label) + ': ' + esc(l.specs[f.key])).join(' • ')}</div>` : ''}
     <div class="meta">👤 ${esc(l.sellerName)} ${badges(l)} ${l.sellerOnVacation ? '<span class="vacation-badge">🏖️ البائع في إجازة</span>' : ''} • ${stars(l.ratingAvg, l.ratingCount)} ${l.status !== 'active' ? '• ' + ({ sold: 'تم البيع', hidden: 'مخفي', ended: 'انتهى', paused: '⏸️ موقوف', pending_review: '⏳ بانتظار المراجعة', scheduled: '📅 مجدول للنشر', deleted: 'محذوف' }[l.status] || 'محجوز') : ''}</div>
     ${extra}</div></div>`;
@@ -156,7 +174,7 @@ window.toggleFav = async (id, btn) => {
 
 let activeCat = '';
 async function home() {
-  app.innerHTML = `<section class="hero"><div class="hero-copy"><div class="hero-kicker">🛡️ سوق سعودي بالضمان</div><h1>بيع واشترِ… وفلوسك <em>محفوظة</em> لحد ما تستلم</h1><p>المبلغ يُحجز عند المنصة، ولا يصل للبائع إلا بعد تأكيدك الاستلام. حق الشاري والبائع والمنصة مضمون من أول خطوة.</p><div class="hero-points"><span>💰 مبلغ محجوز</span><span>📦 استلام وتأكيد</span><span>⚖️ نزاع محفوظ</span></div></div><div class="hero-visual" aria-hidden="true"><div class="hero-shield">🛡️</div><h2>صفقة آمنة في 3 خطوات</h2><div class="hero-step"><b>1</b> ادفع للمنصة</div><div class="hero-step"><b>2</b> استلم وتأكد</div><div class="hero-step"><b>3</b> يصل المبلغ للبائع</div></div></section><div class="filters">
+  app.innerHTML = `<section class="hero"><div class="hero-copy"><div class="hero-kicker">🛡️ سوق سعودي بالضمان</div><h1>بيع واشترِ… وفلوسك <em>محفوظة</em> لحد ما تستلم</h1><p>المبلغ يُحجز عند المنصة، ولا يصل للبائع إلا بعد تأكيدك الاستلام. حق الشاري والبائع والمنصة مضمون من أول خطوة.</p><div class="hero-points"><span>💰 مبلغ محجوز</span><span>📦 استلام وتأكيد</span><span>⚖️ نزاع محفوظ</span></div><button type="button" class="hero-escrow-btn" onclick="show('escrow')">🛡️ كيف يعمل الضمان؟</button></div><div class="hero-visual" aria-hidden="true"><div class="hero-shield">🛡️</div><h2>صفقة آمنة في 3 خطوات</h2><div class="hero-step"><b>1</b> ادفع للمنصة</div><div class="hero-step"><b>2</b> استلم وتأكد</div><div class="hero-step"><b>3</b> يصل المبلغ للبائع</div></div></section><div class="filters">
     <input id="q" placeholder="${t('searchPh')}" aria-label="${t('search')}">
     <select id="city" aria-label="${t('allCities')}"><option value="">${t('allCities')}</option>${meta.cities.map(c => `<option>${c}</option>`).join('')}</select>
     <input id="min" type="number" placeholder="${t('priceFrom')}" aria-label="${t('priceFrom')}">
@@ -201,7 +219,7 @@ window.search = async () => {
     if (!$('#results')) return;
     $('#results').innerHTML = d.listings.length
       ? `<div class="grid">${d.listings.map(l => card(l)).join('')}</div>`
-      : `<div class="empty">${t('noResults')}</div>`;
+      : `<div class="empty">${t('noResults')}<br><button class="btn blue small" onclick="saveSearch()">🔔 نبهني عند نزول إعلان مشابه</button></div>`;
   } catch (e) {
     if ($('#results')) $('#results').innerHTML = '<div class="empty error-box">تعذّر تحميل الإعلانات. تأكد من اتصالك ثم <button class="btn small" onclick="search()">إعادة المحاولة</button></div>';
   }
@@ -209,17 +227,47 @@ window.search = async () => {
 
 window.saveSearch = async () => {
   if (!me) return needLogin();
-  try { await api('/api/my/saved-searches', { method: 'POST', body: JSON.stringify({ q: $('#q').value, category: activeCat, city: $('#city').value, minPrice: $('#min').value, maxPrice: $('#max').value }) });
-    alert('🔎 تم حفظ بحثك — سننبّهك داخل التطبيق عند نشر إعلان مطابق.');
+  if (!$('#q')) return;
+  const body = { q: $('#q').value.trim(), category: activeCat, city: $('#city').value, minPrice: $('#min').value, maxPrice: $('#max').value };
+  if (!body.q && !body.category && !body.city && !body.minPrice && !body.maxPrice)
+    return alert('اكتب كلمة بحث أو اختر قسمًا/مدينة أولًا، وبعدها اضغط «نبهني عند نزول إعلان مشابه».');
+  try { await api('/api/my/saved-searches', { method: 'POST', body: JSON.stringify(body) });
+    alert('🔔 تمام! سننبّهك داخل التطبيق عند نزول إعلان مشابه لبحثك.');
   } catch (e) { alert(e.message); }
 };
+window.alertSimilar = async () => {
+  if (!me) return needLogin();
+  if (!currentListing) return;
+  const brand = currentListing.specs && currentListing.specs.brand ? String(currentListing.specs.brand) : '';
+  try { await api('/api/my/saved-searches', { method: 'POST', body: JSON.stringify({
+      q: brand, category: currentListing.category, city: currentListing.city,
+      minPrice: '', maxPrice: Math.round(currentListing.price * 1.1) }) });
+    alert('🔔 تمام! سننبّهك عند نزول إعلان مشابه في ' + currentListing.city + '.');
+  } catch (e) { alert(e.message); }
+};
+function escrowGuide() {
+  const steps = [
+    ['💰', 'ادفع للمنصة', 'يُحجز مبلغ الشراء عند «غالي» ولا يصل للبائع فورًا.'],
+    ['📦', 'البائع يجهّز ويشحن', 'البائع مطمئن أن المبلغ موجود، فيسلّم أو يشحن السلعة.'],
+    ['🔎', 'استلم وافحص', 'عند وصول السلعة تأكد أنها مطابقة للوصف قبل التأكيد.'],
+    ['✅', 'أكّد الاستلام', 'بعد تأكيدك تُخصم عمولة المنصة 5% من المحجوز ويُحوَّل الباقي للبائع.'],
+    ['⚖️', 'لو فيه مشكلة', 'افتح نزاعًا وارفع الأدلة؛ يبقى المبلغ محجوزًا حتى تحسمه الإدارة.'],
+  ];
+  app.innerHTML = `<section class="escrow-guide"><button class="btn gray small" onclick="show('home')">→ رجوع للرئيسية</button>
+    <div class="escrow-hero"><div class="escrow-shield">🛡️</div><h2>كيف يعمل الضمان؟</h2>
+    <p>فلوسك محفوظة عند المنصة، وحق البائع محفوظ، وعمولة «غالي» تُخصم من المبلغ المحجوز قبل تحويل البائع — فلا يستطيع أحد تجاوزها.</p></div>
+    <div class="escrow-steps">${steps.map((x, i) => `<article class="escrow-step"><span class="escrow-num">${i + 1}</span><div class="escrow-icon">${x[0]}</div><h3>${x[1]}</h3><p>${x[2]}</p></article>`).join('')}</div>
+    <div class="msg err">⚠️ لا تحوّل أي مبلغ خارج «غالي». الدفع الآمن يكون داخل نظام الضمان فقط، والنسخة الحالية تجريبية بالمحاكاة.</div>
+    <div class="row"><button class="btn" onclick="show('home')">تصفح الإعلانات</button><button class="btn blue" onclick="show('post')">انشر إعلانك</button></div></section>`;
+}
 const deliveryPaymentHtml = () => `<div class="row">
   <select id="deliveryMethod"><option value="pickup">🤝 استلام شخصي (بدون شحن)</option><option value="shipping">🚚 شحن (+${money(meta.shippingFee)})</option></select>
   <select id="paymentMethod"><option value="direct">💳 دفع مباشر بالمحاكاة</option><option value="wallet">👛 من محفظتي التجريبية</option></select></div>
   <input id="couponCode" placeholder="🎟️ كوبون خصم على رسوم الشحن فقط (اختياري — لا يخصم من سعر البائع)" style="margin-top:8px">`;
 
 window.detail = async (id) => {
-  const { listing: l, bids } = await api('/api/listings/' + id);
+  const { listing: l, bids, similar } = await api('/api/listings/' + id);
+  currentListing = l;
   const pct = Math.round(meta.commissionRate * 100);
   const commission = Math.round(l.price * meta.commissionRate * 100) / 100;
   const mine = me && me.id === l.sellerId;
@@ -233,13 +281,14 @@ window.detail = async (id) => {
     <div class="price" style="font-size:26px">${l.type === 'auction' ? (l.currentBid ? 'أعلى مزايدة: ' + money(l.currentBid) : 'سعر البداية: ' + money(l.startPrice)) : money(l.price)}</div>
     ${l.type === 'auction' ? `<div class="msg ${l.auctionLive ? 'ok' : 'err'}">⏰ ${l.auctionLive ? 'ينتهي المزاد خلال ' + timeLeft(l.endsAt) + ' (' + new Date(l.endsAt).toLocaleString('ar-SA') + ')' : 'انتهى هذا المزاد'} • ${l.bidCount || 0} مزايدة${l.highestBidderName ? ' • الأعلى الآن: ' + esc(l.highestBidderName) : ''}</div>
     ${bids && bids.length ? `<h3>سجل المزايدات</h3>${bids.map(b => `<div class="order">${money(b.amount)} — ${esc(b.bidderName)} <span class="meta">${new Date(b.at).toLocaleString('ar-SA')}</span></div>`).join('')}` : ''}` : ''}
-    <div class="meta">📍 ${esc(l.city)} • ${esc(catName(l.category))} • 👁️ ${l.views || 0} مشاهدة • 👤 البائع:
+    <div class="meta">📍 ${esc(l.city)} • ${esc(catName(l.category))} • 🕒 نُشر ${relativeTime(l.publishedAt || l.createdAt)}${l.images && l.images.length ? ' • 📷 ' + l.images.length + (l.images.length === 1 ? ' صورة' : ' صور') : ''} • 👁️ ${l.views || 0} مشاهدة • 👤 البائع:
       <a href="#" onclick="event.preventDefault();sellerPage('${l.sellerId}')">${esc(l.sellerName)}</a> ${badges(l)} • ${stars(l.ratingAvg, l.ratingCount)}</div>
     <p style="line-height:1.9">${esc(l.description)}</p>
     ${specsHtml(l)}
+    <div class="share-actions"><a class="btn whatsapp-btn" target="_blank" rel="noopener"
+      href="https://wa.me/?text=${encodeURIComponent(l.title + ' — ' + money(l.price) + ' في ' + l.city + ' | الشراء بالضمان في غالي: ' + shareUrl(l.id))}">💬 شارك الإعلان في واتساب</a>
     <div class="row"><button class="btn gray small" onclick="copyShare('${l.id}')">🔗 نسخ رابط الإعلان</button>
-    <a class="btn small" style="text-align:center;text-decoration:none;background:linear-gradient(135deg,#312e81,#7c3aed)" target="_blank" rel="noopener"
-      href="https://wa.me/?text=${encodeURIComponent(l.title + ' — ' + money(l.price) + ' في ' + l.city + ' | الشراء بالضمان في غالي: ' + shareUrl(l.id))}">💬 مشاركة واتساب</a></div>
+    <button class="btn blue small" onclick="alertSimilar()">🔔 نبهني عند نزول إعلان مشابه</button></div></div>
     <div id="suggestionBox" class="steps" style="display:none"></div>
     <div class="steps"><b>🛡️ الشراء بالضمان — كيف يحميك ويحمي البائع؟</b><br>
     1️⃣ تدفع <b>${money(l.price)}</b> للمنصة، والمبلغ يُحجز عندها ولا يصل للبائع فورًا.<br>
@@ -270,7 +319,8 @@ window.detail = async (id) => {
       ${l.status === 'paused' ? `<button class="btn" onclick="pauseAd('${l.id}','resume')">▶️ إعادة تفعيل الإعلان</button>` : ''}
       <button class="btn red" onclick="deleteAd('${l.id}')">🗑️ حذف الإعلان</button>`
       : `<div class="msg err">هذا الإعلان غير متاح للشراء حاليًا (${l.status === 'sold' ? 'تم بيعه' : 'محجوز لصفقة جارية'})</div>`}
-  </div>`;
+  </div>
+  ${similar && similar.length ? `<section class="similar-section"><div class="section-head"><h2>إعلانات مشابهة</h2><span>قارن قبل ما تقرر</span></div><div class="grid">${similar.map(x => card(x)).join('')}</div></section>` : ''}`;
   loadSuggestion(l.category, l.city, (l.specs && l.specs.brand) || '', l.id, 'suggestionBox');
 };
 window.loadSuggestion = async (category, city, brand, excludeId, boxId) => {
@@ -399,22 +449,48 @@ async function chats() {
     مع: ${esc(c.otherName)}<br><span class="meta">${esc(c.lastMessage || 'ابدأ المحادثة')}</span></div>`).join('');
 }
 window.openChat = async (id) => {
+  pendingChatImages = [];
   const d = await api('/api/conversations/' + id);
   const c = d.conversation;
   app.innerHTML = `<div class="panel">
     <button class="btn gray small" onclick="show('chats')">→ محادثاتي</button>
     <h3>${c.icon} ${esc(c.listingTitle)} — مع ${esc(c.otherName)}</h3>
     <div class="msg ok">🛡️ اتفقوا هنا براحتكم، لكن الدفع الآمن يكون فقط داخل نظام الضمان في التطبيق — لا تحوّل فلوس خارج التطبيق أبدًا.</div>
-    <div class="chat-box">${d.messages.length ? d.messages.map(m => `<div class="bubble ${m.fromId === me.id ? 'mine' : ''}">${esc(m.text)}<div class="meta">${new Date(m.at).toLocaleString('ar-SA')}</div></div>`).join('') : '<div class="empty">لا رسائل بعد — قل مرحبًا 👋</div>'}</div>
+    <div class="chat-box">${d.messages.length ? d.messages.map(m => `<div class="bubble ${m.fromId === me.id ? 'mine' : ''}">${m.images && m.images.length ? `<div class="chat-images">${m.images.map(src => `<a href="${esc(src)}" target="_blank" rel="noopener"><img src="${esc(src)}" alt="صورة مرسلة في المحادثة"></a>`).join('')}</div>` : ''}${esc(m.text)}<div class="meta">${new Date(m.at).toLocaleString('ar-SA')}</div></div>`).join('') : '<div class="empty">لا رسائل بعد — قل مرحبًا 👋</div>'}</div>
+    <label class="chat-photo-label" for="chatPhotos">📷 أرفق صورًا (حتى 3، كل صورة 2MB)</label>
+    <input id="chatPhotos" type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple onchange="pickChatPhotos(this)">
+    <div id="chatPreviews" class="previews"></div>
     <div class="row"><input id="chatText" placeholder="اكتب رسالتك..." onkeydown="if(event.key==='Enter')sendChat('${c.id}')">
-    <button class="btn" style="margin:0" onclick="sendChat('${c.id}')">إرسال</button></div>
+    <button id="sendChatBtn" class="btn" style="margin:0" onclick="sendChat('${c.id}')">إرسال</button></div>
   </div>`;
   refreshBadges();
 };
+window.pickChatPhotos = (input) => {
+  const files = [...input.files].slice(0, 3).filter(f => {
+    if (f.size > 2 * 1024 * 1024) { alert('الصورة ' + f.name + ' أكبر من 2MB ولن تُرفع'); return false; } return true;
+  });
+  pendingChatImages = new Array(files.length);
+  $('#chatPreviews').innerHTML = '';
+  readingChatPhotos = files.length;
+  const btn = $('#sendChatBtn'); if (btn && readingChatPhotos) { btn.disabled = true; btn.textContent = 'جاري تجهيز الصور...'; }
+  files.forEach((f, i) => {
+    const reader = new FileReader();
+    reader.onload = () => { pendingChatImages[i] = reader.result; $('#chatPreviews').innerHTML += `<img src="${reader.result}" alt="معاينة صورة">`;
+      readingChatPhotos--; const b = $('#sendChatBtn'); if (b && !readingChatPhotos && !sendingChat) { b.disabled = false; b.textContent = 'إرسال'; } };
+    reader.onerror = () => { pendingChatImages[i] = null; readingChatPhotos--;
+      const b = $('#sendChatBtn'); if (b && !readingChatPhotos && !sendingChat) { b.disabled = false; b.textContent = 'إرسال'; } };
+    reader.readAsDataURL(f);
+  });
+};
 window.sendChat = async (id) => {
-  const text = $('#chatText').value.trim(); if (!text) return;
-  try { await api(`/api/conversations/${id}/messages`, { method: 'POST', body: JSON.stringify({ text }) }); openChat(id); }
+  if (sendingChat || readingChatPhotos) return;
+  const text = $('#chatText').value.trim();
+  if (!text && !pendingChatImages.length) return;
+  sendingChat = true;
+  const btn = $('#sendChatBtn'); if (btn) { btn.disabled = true; btn.textContent = 'جاري الإرسال...'; }
+  try { await api(`/api/conversations/${id}/messages`, { method: 'POST', body: JSON.stringify({ text, images: pendingChatImages.filter(Boolean) }) }); pendingChatImages = []; await openChat(id); }
   catch (e) { alert(e.message); }
+  finally { sendingChat = false; const b = $('#sendChatBtn'); if (b) { b.disabled = false; b.textContent = 'إرسال'; } }
 };
 
 // ---- عروض السعر ----
@@ -466,34 +542,41 @@ function post() {
     <option value="1440" selected>يوم</option><option value="4320">3 أيام</option><option value="10080">أسبوع</option></select>
     <div class="meta">عند انتهاء المزاد يبدأ الضمان تلقائيًا للفائز بسعر الفوز وتُخصم عمولة المنصة قبل تحويلك.</div></div>
     <label>الوصف</label><textarea id="d" rows="4" placeholder="اكتب حالة السلعة ومواصفاتها بصدق"></textarea>
-    <label>📅 جدولة النشر (اختياري — للإعلانات الثابتة فقط)</label>
-    <input id="publishAt" type="datetime-local" aria-label="وقت النشر المجدول">
-    <div class="meta">اتركه فارغًا للنشر فورًا. الإعلان المجدول لا يظهر في البحث حتى يحين وقته.</div>
     <label>صور الإعلان (حتى ${meta.maxImages} صور، كل صورة 2MB كحد أقصى)</label>
     <input id="photos" type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple onchange="pickPhotos(this)">
     <div id="previews" class="previews"></div>
-    <div id="m"></div><button class="btn" onclick="submitPost()">نشر الإعلان</button></div>`;
+    <div id="m"></div><button id="submitPostBtn" class="btn" onclick="submitPost()">نشر الإعلان الآن</button></div>`;
   postSuggestion();
 }
 window.postCatChanged = () => { $('#postSpecs').innerHTML = specInputsHtml($('#c').value); postSuggestion(); };
 window.postSuggestion = () => { const brandEl = document.getElementById('spec_brand');
   loadSuggestion($('#c').value, $('#city').value, brandEl ? brandEl.value : '', '', 'suggestionBox'); };
 window.pickPhotos = (input) => {
-  const files = [...input.files].slice(0, meta.maxImages);
-  pendingImages = [];
+  const files = [...input.files].slice(0, meta.maxImages).filter(f => {
+    if (f.size > 2 * 1024 * 1024) { alert('الصورة ' + f.name + ' أكبر من 2MB ولن تُرفع'); return false; } return true;
+  });
+  pendingImages = new Array(files.length);
   $('#previews').innerHTML = '';
-  for (const f of files) {
-    if (f.size > 2 * 1024 * 1024) { alert('الصورة ' + f.name + ' أكبر من 2MB ولن تُرفع'); continue; }
+  readingPostPhotos = files.length;
+  const btn = $('#submitPostBtn'); if (btn && readingPostPhotos) { btn.disabled = true; btn.textContent = 'جاري تجهيز الصور...'; }
+  files.forEach((f, i) => {
     const reader = new FileReader();
-    reader.onload = () => { pendingImages.push(reader.result); $('#previews').innerHTML += `<img src="${reader.result}">`; };
+    reader.onload = () => { pendingImages[i] = reader.result; $('#previews').innerHTML += `<img src="${reader.result}" alt="معاينة صورة الإعلان">`;
+      readingPostPhotos--; const b = $('#submitPostBtn'); if (b && !readingPostPhotos && !submittingPost) { b.disabled = false; b.textContent = 'نشر الإعلان الآن'; } };
+    reader.onerror = () => { pendingImages[i] = null; readingPostPhotos--;
+      const b = $('#submitPostBtn'); if (b && !readingPostPhotos && !submittingPost) { b.disabled = false; b.textContent = 'نشر الإعلان الآن'; } };
     reader.readAsDataURL(f);
-  }
+  });
 };
 window.submitPost = async () => {
-  try { const d = await api('/api/listings', { method: 'POST', body: JSON.stringify({ title: $('#t').value, category: $('#c').value, city: $('#city').value, price: $('#price').value, description: $('#d').value, images: pendingImages, type: $('#ltype').value, endsInMinutes: $('#endsInMinutes').value, specs: collectSpecs($('#c').value), publishAt: $('#publishAt').value ? new Date($('#publishAt').value).getTime() : null }) });
-    alert(d.listing.status === 'scheduled' ? '📅 جُدول إعلانك للنشر في ' + new Date(d.listing.scheduledAt).toLocaleString('ar-SA')
-      : d.listing.status === 'pending_review' ? '⏳ وصل إعلانك وهو بانتظار مراجعة الإدارة قبل ظهوره.' : '✅ تم نشر إعلانك'); show('my');
-  } catch (e) { $('#m').innerHTML = msg(e.message, false); }
+  if (submittingPost || readingPostPhotos) return;
+  submittingPost = true;
+  const btn = $('#submitPostBtn');
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ جاري نشر إعلانك...'; }
+  try { const d = await api('/api/listings', { method: 'POST', body: JSON.stringify({ title: $('#t').value, category: $('#c').value, city: $('#city').value, price: $('#price').value, description: $('#d').value, images: pendingImages.filter(Boolean), type: $('#ltype').value, endsInMinutes: $('#endsInMinutes').value, specs: collectSpecs($('#c').value), publishMode: 'now' }) });
+    alert(d.listing.status === 'pending_review' ? '⏳ وصل إعلانك وهو بانتظار مراجعة الإدارة قبل ظهوره.' : '✅ تم نشر إعلانك الآن'); show('my');
+  } catch (e) { if ($('#m')) $('#m').innerHTML = msg(e.message, false); }
+  finally { submittingPost = false; const b = $('#submitPostBtn'); if (b) { b.disabled = false; b.textContent = 'نشر الإعلان الآن'; } }
 };
 
 async function listView(path, emptyText, withFeature) {
@@ -718,7 +801,7 @@ async function saved() {
     ${s.q ? '«' + esc(s.q) + '» ' : ''}${s.category ? '• ' + esc(catName(s.category)) + ' ' : ''}${s.city ? '• 📍' + esc(s.city) + ' ' : ''}
     ${s.minPrice ? '• من ' + money(s.minPrice) + ' ' : ''}${s.maxPrice ? '• حتى ' + money(s.maxPrice) : ''}
     <button class="btn red small" onclick="deleteSaved('${s.id}')">حذف</button></div>`).join('')
-    : '<div class="empty">لا بحث محفوظ — من الرئيسية حدّد بحثك واضغط «احفظ البحث ونبّهني».</div>'}
+    : '<div class="empty">لا بحث محفوظ — من الرئيسية حدّد بحثك واضغط «نبهني عند نزول إعلان مشابه».</div>'}
   <h2>🔨 مزايداتي</h2>
   ${bids.bids.length ? bids.bids.map(b => `<div class="order"><b>${esc(b.listingTitle)}</b> — مزايدتك ${money(b.amount)}
     ${b.leading ? '<span class="badge b-completed">أنت الأعلى الآن</span>' : ''} ${b.status === 'won' ? '<span class="badge b-completed">فزت وبدأ الضمان</span>' : ''}
@@ -939,7 +1022,7 @@ window.restoreBackup = async () => {
   } catch (e) { $('#restoreOut').innerHTML = msg(e.message, false); }
 };
 
-const views = { home, post, favorites: () => listView('/api/favorites', 'لا مفضلة بعد ❤️ اضغط القلب على أي إعلان'),
+const views = { home, post, escrow: escrowGuide, favorites: () => listView('/api/favorites', 'لا مفضلة بعد ❤️ اضغط القلب على أي إعلان'),
   my: () => listView('/api/my/listings', 'لا إعلانات لك بعد — انشر أول إعلان', true),
   chats, offers, notifications, orders, wallet, dashboard, store, saved, admin };
 let userNavigated = false;

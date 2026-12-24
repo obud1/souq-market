@@ -9,7 +9,7 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/icon.svg">
-<link rel="stylesheet" href="/styles.css?v=8">
+<link rel="stylesheet" href="/styles.css?v=9">
 <script>(function(){try{var ghaliTheme=localStorage.getItem('souqTheme'),ghaliLang=localStorage.getItem('souqLang');if(ghaliTheme)document.documentElement.dataset.theme=ghaliTheme;if(ghaliLang){document.documentElement.lang=ghaliLang;document.documentElement.dir=ghaliLang==='en'?'ltr':'rtl';}}catch(e){}})();</script>
 </head>
 <body>
@@ -35,6 +35,7 @@
     <span>🛡️ مبلغك محجوز عند المنصة</span>
     <span>🤝 لا تحويل للبائع قبل الاستلام</span>
     <span>⚖️ نزاعك محفوظ حتى الحسم</span>
+    <button type="button" class="trust-link" onclick="show('escrow')">🛡️ كيف يعمل الضمان؟</button>
   </div>
 </header>
 <div class="demo-banner" role="note" data-i18n="demo">⚠️ نسخة تجريبية: الدفع محاكاة بدون فلوس حقيقية. التشغيل الحقيقي يحتاج شركة دفع/ضمان مرخصة في السعودية.</div>
@@ -64,9 +65,10 @@
     <a href="/terms">شروط الاستخدام</a> •
     <a href="/escrow-policy">سياسة الضمان والاسترداد والنزاعات</a> •
     <a href="/privacy">الخصوصية</a> •
-    <a href="/faq">الأسئلة الشائعة</a>
+    <a href="/faq">الأسئلة الشائعة</a> •
+    <a href="#" onclick="event.preventDefault();show('escrow')">كيف يعمل الضمان؟</a>
   </nav>
 </footer>
-<script src="/app.js?v=8"></script>
+<script src="/app.js?v=9"></script>
 </body>
 </html>

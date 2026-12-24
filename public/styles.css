@@ -201,3 +201,25 @@ html[data-theme="dark"] .star-btn{background:#33162e;border-color:#5b2748;color:
 html[data-theme="dark"] .btn.gray{background:#241a55;color:#e9e4ff;border-color:#3b2a78}
 html[data-theme="dark"] .panel label{color:#e9e4ff}
 html[data-theme="dark"] .spinner{border-color:#352a6e;border-top-color:#ff4d6d}
+
+/* ===== v6: تجربة مستخدمين حقيقيين ===== */
+.trust-strip button.trust-link{background:linear-gradient(135deg,#ff8a3d,#ff4d6d);color:#fff;border:1px solid rgba(255,255,255,.45);border-radius:999px;padding:7px 15px;margin:0 0 7px 7px;font-size:13px;font-weight:900;cursor:pointer;box-shadow:0 8px 20px rgba(255,77,109,.3)}
+.hero-escrow-btn{background:linear-gradient(135deg,#ff8a3d,#ff4d6d);color:#fff;border:1px solid rgba(255,255,255,.45);border-radius:999px;padding:11px 19px;font-size:15px;font-weight:900;cursor:pointer;box-shadow:0 12px 26px rgba(255,77,109,.34)}
+.photo-count{position:absolute;bottom:12px;inset-inline-start:12px;background:rgba(23,17,63,.86);color:#fff;border-radius:999px;padding:4px 10px;font-size:12px;font-weight:900;z-index:3;box-shadow:0 6px 16px rgba(23,17,63,.28)}
+.card .photo-count{bottom:auto;top:128px}
+@media(max-width:420px){.card .photo-count{top:118px}}
+.share-actions{margin:14px 0}.share-actions .row{margin-top:4px}
+.btn.whatsapp-btn{display:block;text-align:center;text-decoration:none;background:linear-gradient(135deg,#16a34a,#25d366);box-shadow:0 12px 26px rgba(22,163,74,.3);font-size:17px}
+.similar-section{margin-top:22px}
+.escrow-guide{max-width:980px;margin:0 auto}
+.escrow-hero{text-align:center;background:radial-gradient(circle at 88% 0%,rgba(255,138,61,.4),rgba(255,138,61,0) 36%),linear-gradient(132deg,#17113f,#4c1d95);color:#fff;border-radius:28px;padding:30px 22px;margin:12px 0 16px;box-shadow:0 20px 44px rgba(49,24,120,.28)}
+.escrow-hero h2{color:#fff;font-size:32px;margin:12px 0 8px}.escrow-hero p{color:#e9e4ff;max-width:700px;margin:0 auto;line-height:1.9}
+.escrow-shield{font-size:58px;background:linear-gradient(145deg,#fff,#ffe4d6);width:98px;height:98px;line-height:98px;border-radius:30px;margin:0 auto;box-shadow:0 16px 34px rgba(0,0,0,.25);transform:rotate(-3deg)}
+.escrow-steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));grid-gap:13px}
+.escrow-step{position:relative;background:#fff;border:1px solid #e7e0ff;border-radius:23px;padding:22px 17px 17px;text-align:center;box-shadow:0 12px 30px rgba(49,24,120,.1)}
+.escrow-step h3{margin:8px 0 6px;color:#24105e}.escrow-step p{color:#6d6396;line-height:1.8;margin:0;font-size:14px}
+.escrow-icon{font-size:43px}.escrow-num{position:absolute;top:12px;inset-inline-start:12px;width:30px;height:30px;line-height:30px;border-radius:50%;background:linear-gradient(135deg,#ff8a3d,#ff4d6d);color:#fff;font-weight:900}
+.chat-photo-label{display:block;margin:14px 0 6px;font-weight:900;color:#342a63}
+.chat-images{display:flex;flex-wrap:wrap;margin-bottom:7px}.chat-images img{width:150px;height:150px;object-fit:cover;border-radius:16px;margin:0 0 7px 7px;box-shadow:0 8px 20px rgba(49,24,120,.16)}
+button:disabled{opacity:.62;cursor:wait;transform:none}
+html[data-theme="dark"] .escrow-step{background:#18113d;border-color:#2e2360}html[data-theme="dark"] .escrow-step h3{color:#ffd6c2}html[data-theme="dark"] .escrow-step p,html[data-theme="dark"] .chat-photo-label{color:#b8addd}

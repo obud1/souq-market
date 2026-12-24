@@ -139,8 +139,9 @@ test('مسار شراء كامل: حجز ← شحن ← تأكيد ← خصم ع
 });
 
 test('إلغاء قبل الشحن يسترد المبلغ ويعيد الإعلان', async () => {
+  const seller = await makeUser('seller3', 'بائع ثالث');
   const buyer = await makeUser('buyer3', 'شاري ثالث');
-  const ad = (await req('/api/listings?category=furniture')).data.listings[0];
+  const ad = (await req('/api/listings', { method: 'POST', token: seller, body: { title: 'كنب إلغاء قبل الشحن', category: 'furniture', city: 'الرياض', price: 900, description: '' } })).data.listing;
   const order = (await req('/api/orders', { method: 'POST', token: buyer, body: { listingId: ad.id } })).data.order;
   const cancelled = await req(`/api/orders/${order.id}/cancel`, { method: 'POST', token: buyer, body: {} });
   assert.equal(cancelled.data.order.status, 'refunded');
@@ -342,7 +343,7 @@ test('v2: إشعارات تحديثات الضمان والنزاع وقراءت
   assert.ok((await req('/api/my/notifications', { token: seller })).data.notifications.some(n => n.type === 'dispute'));
   await req('/api/my/notifications/read', { method: 'POST', token: seller, body: {} });
   assert.equal((await req('/api/my/notifications', { token: seller })).data.unread, 0);
-  assert.equal((await req('/health')).data.version, 5);
+  assert.equal((await req('/health')).data.version, 6);
 });
 
 // ---------- اختبارات النسخة الثالثة ----------
@@ -535,7 +536,7 @@ test('v3: بحث محفوظ ينبّه عند إعلان مطابق وعدّاد
   // حذف البحث المحفوظ
   assert.equal((await req('/api/my/saved-searches/' + saved.data.savedSearch.id, { method: 'DELETE', token: watcher })).status, 200);
   assert.equal((await req('/api/my/saved-searches', { token: watcher })).data.savedSearches.length, 0);
-  assert.equal((await req('/health')).data.version, 5);
+  assert.equal((await req('/health')).data.version, 6);
 });
 
 // ---------- اختبارات النسخة الرابعة ----------
@@ -704,7 +705,7 @@ test('v4: صفحة مشاركة وPWA وبيانات وصفية', async () => {
   assert.equal((await fetch(base + '/icon.svg')).status, 200);
   const sw = await fetch(base + '/sw.js');
   assert.equal(sw.status, 200);
-  assert.match(await sw.text(), /ghali-v8/);
+  assert.match(await sw.text(), /ghali-v9/);
   const home = await (await fetch(base + '/')).text();
   assert.match(home, /manifest\.webmanifest/);
 });
@@ -730,7 +731,7 @@ test('v4: مراجعة مسبقة اختيارية وطابور أدمن اعت�
   await req('/api/admin/settings', { method: 'POST', admin: ADMIN, body: { preModeration: false } });
   const instant = await req('/api/listings', { method: 'POST', token: seller, body: { title: 'إعلان فوري بعد إيقاف المراجعة', category: 'other', city: 'جدة', price: 100, description: '' } });
   assert.equal(instant.data.listing.status, 'active');
-  assert.equal((await req('/health')).data.version, 5);
+  assert.equal((await req('/health')).data.version, 6);
 });
 
 test('v5: جدولة نشر إعلان ووضع إجازة البائع يمنع الشراء والعروض ثم إعادة تفعيل', async () => {
@@ -811,7 +812,11 @@ test('v5: إشارات احتيال سعر منخفض ومكرر وكلمات م
   // إعلان مكرر مطابق
   const dupBody = { title: 'طاولة مكررة للاختبار', category: 'furniture', city: 'الرياض', price: 2000, description: '' };
   await req('/api/listings', { method: 'POST', token: seller, body: dupBody });
+  const blockedDup = await req('/api/listings', { method: 'POST', token: seller, body: dupBody });
+  assert.equal(blockedDup.status, 409); // منع الضغط المزدوج خلال دقائق
+  now += 11 * 60e3; // بعد نافذة منع التكرار تبقى إشارة الاحتيال للمكرر
   const dup2 = await req('/api/listings', { method: 'POST', token: seller, body: dupBody });
+  assert.equal(dup2.status, 201);
   assert.ok(dup2.data.fraudSignals >= 1);
   let stats = (await req('/api/admin/stats', { admin: ADMIN })).data;
   assert.ok(stats.fraudFlags.some(f => f.type === 'low_price'));
@@ -894,7 +899,7 @@ test('v5: نسخ احتياطي واستعادة بتحقق صارم ونسخة 
   assert.equal(backupRes.status, 200);
   const backup = await backupRes.json();
   assert.equal(backup.app, 'ghali-market');
-  assert.equal(backup.version, 5);
+  assert.equal(backup.version, 6);
   assert.ok(Array.isArray(backup.store.users) && backup.store.users.length > 0);
   // استعادة غير صالحة تُرفض
   assert.equal((await req('/api/admin/restore', { method: 'POST', admin: ADMIN, body: { backup: { store: { users: [] } } } })).status, 400);
@@ -904,8 +909,8 @@ test('v5: نسخ احتياطي واستعادة بتحقق صارم ونسخة 
   assert.equal(restored.status, 200);
   assert.ok(restored.data.safetyBackup.includes('pre-restore'));
   assert.equal(restored.data.users, backup.store.users.length);
-  assert.equal((await req('/health')).data.version, 5);
-  assert.ok((await req('/api/listings')).data.listings.length >= 12);
+  assert.equal((await req('/health')).data.version, 6);
+  assert.ok((await req('/api/listings')).data.listings.length >= 1); assert.ok((await req('/api/listings')).data.listings.every(l => !l.isSeed)); // التجريبية مخفية بعد وجود إعلانات حقيقية
   const stats = (await req('/api/admin/stats', { admin: ADMIN })).data;
   assert.ok(stats.auditLog.some(a => a.action === 'restore'));
   assert.ok(stats.auditLog.some(a => a.action === 'backup'));
@@ -933,4 +938,80 @@ test('v5: صفحات قانونية وواجهة عربي/إنجليزي ووض�
   const css = await (await fetch(base + '/styles.css')).text();
   assert.match(css, /data-theme="dark"/);
   assert.match(css, /:focus-visible/);
+});
+
+test('v6: إخفاء التجريبية بعد الحقيقي ومنع التكرار والنشر الفوري بلا جدولة', async () => {
+  const seller = await makeUser('v6seller', 'بائع سادس');
+  const body = { title: 'شفروليه سبارك تجربة سادسة', category: 'cars', city: 'الرياض', price: 10000,
+    description: 'نظيفة', specs: { brand: 'شفروليه', model: 'سبارك', year: 2019 },
+    publishMode: 'now', publishAt: now - 3600e3 }; // وقت قديم متبقٍّ لا يرفض النشر الفوري
+  const created = await req('/api/listings', { method: 'POST', token: seller, body });
+  assert.equal(created.status, 201);
+  assert.equal(created.data.listing.status, 'active');
+  assert.equal(created.data.listing.isSeed, false);
+  assert.ok(created.data.listing.publishedAt);
+  const duplicate = await req('/api/listings', { method: 'POST', token: seller, body });
+  assert.equal(duplicate.status, 409);
+  assert.equal(duplicate.data.duplicate, true);
+  assert.equal(duplicate.data.listingId, created.data.listing.id);
+  const list = await req('/api/listings');
+  assert.equal(list.data.demoListingsHidden, true);
+  assert.ok(list.data.listings.length >= 1);
+  assert.ok(list.data.listings.every(l => !l.isSeed && !String(l.id).startsWith('seed-')));
+  const js = await (await fetch(base + '/app.js?v=9')).text();
+  assert.doesNotMatch(js, /id="publishAt"|جدولة النشر|وقت النشر المجدول/);
+  assert.match(js, /submitPostBtn/);
+  assert.match(js, /btn\.disabled = true/);
+  assert.match(js, /publishMode: 'now'/);
+});
+
+test('v6: صور المحادثة وإعلانات مشابهة وواتساب وتنبيه وبطاقة وشرح الضمان', async () => {
+  const seller = await makeUser('v6chatSeller', 'بائع محادثة سادس');
+  const buyer = await makeUser('v6chatBuyer', 'شاري محادثة سادس');
+  const ad = (await req('/api/listings', { method: 'POST', token: seller, body: {
+    title: 'هيونداي أكسنت مشابهة سادسة', category: 'cars', city: 'جدة', price: 22000, description: 'حالة ممتازة',
+    specs: { brand: 'هيونداي', model: 'أكسنت', year: 2020 }, images: [PNG_1PX, PNG_1PX] } })).data.listing;
+  const similarAd = (await req('/api/listings', { method: 'POST', token: seller, body: {
+    title: 'هيونداي إلنترا مشابهة سادسة', category: 'cars', city: 'جدة', price: 24000, description: 'قريبة',
+    specs: { brand: 'هيونداي', model: 'إلنترا', year: 2021 } } })).data.listing;
+  assert.equal(ad.imageCount, 2);
+  const detail = await req('/api/listings/' + ad.id, { token: buyer });
+  assert.equal(detail.status, 200);
+  assert.ok(detail.data.similar.some(l => l.id === similarAd.id));
+  assert.ok(detail.data.similar.every(l => l.id !== ad.id && !l.isSeed));
+
+  const conv = (await req('/api/conversations', { method: 'POST', token: buyer, body: { listingId: ad.id } })).data.conversation;
+  const photoMsg = await req(`/api/conversations/${conv.id}/messages`, { method: 'POST', token: buyer,
+    body: { text: 'هذه صورة توضيحية', images: [PNG_1PX] } });
+  assert.equal(photoMsg.status, 201);
+  assert.equal(photoMsg.data.message.images.length, 1);
+  assert.match(photoMsg.data.message.images[0], /^\/uploads\//);
+  const imageOnly = await req(`/api/conversations/${conv.id}/messages`, { method: 'POST', token: seller,
+    body: { images: [PNG_1PX, PNG_1PX] } });
+  assert.equal(imageOnly.status, 201);
+  assert.equal(imageOnly.data.message.text, '');
+  assert.equal((await req(`/api/conversations/${conv.id}/messages`, { method: 'POST', token: buyer,
+    body: { images: ['data:image/png;base64,aGVsbG8gd29ybGQ='] } })).status, 400);
+  assert.equal((await req(`/api/conversations/${conv.id}/messages`, { method: 'POST', token: buyer,
+    body: { images: Array(4).fill(PNG_1PX) } })).status, 400);
+  const opened = await req('/api/conversations/' + conv.id, { token: buyer });
+  assert.equal(opened.data.messages.filter(m => m.images && m.images.length).length, 2);
+  const convList = await req('/api/my/conversations', { token: buyer });
+  assert.ok(convList.data.conversations.some(c => c.id === conv.id && c.lastMessage === '📷 صورة'));
+
+  const home = await (await fetch(base + '/')).text();
+  assert.match(home, /styles\.css\?v=9/);
+  assert.match(home, /app\.js\?v=9/);
+  assert.match(home, /كيف يعمل الضمان/);
+  const js = await (await fetch(base + '/app.js?v=9')).text();
+  assert.match(js, /إعلانات مشابهة/);
+  assert.match(js, /whatsapp-btn/);
+  assert.match(js, /شارك الإعلان في واتساب/);
+  assert.match(js, /نبهني عند نزول إعلان مشابه/);
+  assert.match(js, /relativeTime/);
+  assert.match(js, /photo-count/);
+  assert.match(js, /escrowGuide/);
+  assert.match(js, /chatPhotos/);
+  assert.equal((await req('/health')).data.version, 6);
+  assert.equal((await req('/api/meta')).data.version, 6);
 });

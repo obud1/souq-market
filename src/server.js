@@ -130,6 +130,7 @@ function createApp(options = {}) {
     if (!l.specs || typeof l.specs !== 'object') l.specs = {};
     if (!Array.isArray(l.priceHistory)) l.priceHistory = [];
     if (l.scheduledAt === undefined) l.scheduledAt = null;
+    if (!l.publishedAt && l.status === 'active') l.publishedAt = l.createdAt || null;
     if (l.type === 'auction') {
       if (l.startPrice === undefined) l.startPrice = l.price;
       if (l.currentBid === undefined) l.currentBid = null;
@@ -137,6 +138,7 @@ function createApp(options = {}) {
       if (!l.auctionStatus) l.auctionStatus = 'active';
     }
   }
+  for (const m of store.messages) { if (!Array.isArray(m.images)) m.images = []; if (typeof m.text !== 'string') m.text = ''; }
   for (const o of store.orders) {
     if (!o.deliveryMethod) o.deliveryMethod = 'pickup';
     if (typeof o.shippingFee !== 'number') o.shippingFee = 0;
@@ -311,9 +313,32 @@ function createApp(options = {}) {
     const rows = store.ratings.filter(r => r.rateeId === userId);
     return { ratingAvg: rows.length ? Math.round(rows.reduce((s, r) => s + r.stars, 0) / rows.length * 10) / 10 : null, ratingCount: rows.length };
   }
+  const isSeedListing = (l) => !!l && (String(l.id || '').startsWith('seed-') || String(l.sellerId || '').startsWith('seed-seller-'));
+  const hasRealActiveListings = () => store.listings.some(l => l.status === 'active' && !isSeedListing(l) && !sellerOnVacation(l.sellerId));
+  function similarListings(listing, limit) {
+    const hideSeed = hasRealActiveListings();
+    return store.listings
+      .filter(l => l.id !== listing.id && l.status === 'active' && !sellerOnVacation(l.sellerId) && (!hideSeed || !isSeedListing(l)))
+      .map(l => {
+        let score = 0;
+        if (l.category === listing.category) score += 50;
+        if (l.city === listing.city) score += 18;
+        if (l.type === listing.type) score += 6;
+        const brand = listing.specs && listing.specs.brand;
+        if (brand && l.specs && String(l.specs.brand || '').includes(brand)) score += 22;
+        if (listing.price > 0 && l.price > 0) score += Math.max(0, 20 - Math.abs(Math.log(l.price / listing.price)) * 12);
+        if (l.featuredUntil && l.featuredUntil > nowFn()) score += 3;
+        return { l, score };
+      })
+      .filter(x => x.l.category === listing.category || x.score >= 45)
+      .sort((a, b) => b.score - a.score || (b.l.publishedAt || b.l.createdAt || 0) - (a.l.publishedAt || a.l.createdAt || 0))
+      .slice(0, limit || 6).map(x => publicListing(x.l));
+  }
   function publicListing(l) {
     const seller = store.users.find(u => u.id === l.sellerId);
-    return { ...l, images: l.images || [], views: l.views || 0, type: l.type || 'fixed',
+    const out = { ...l, images: l.images || [], imageCount: (l.images || []).length,
+      isSeed: isSeedListing(l), publishedAt: l.publishedAt || l.createdAt || null,
+      views: l.views || 0, type: l.type || 'fixed',
       featured: !!(l.featuredUntil && l.featuredUntil > nowFn()),
       sellerVerified: !!(seller && seller.verified),
       storeName: seller && seller.store ? seller.store.name : null,
@@ -323,6 +348,8 @@ function createApp(options = {}) {
       sellerOnVacation: !!sellerOnVacation(l.sellerId),
       vacationMessage: (sellerOnVacation(l.sellerId) || {}).message || '',
       ...ratingSummary(l.sellerId) };
+    delete out.submissionKey;
+    return out;
   }
   function matchesSavedSearch(s, l) {
     if (s.category && l.category !== s.category) return false;
@@ -535,10 +562,11 @@ function createApp(options = {}) {
   }
 
   // التحقق من الصور المرفوعة (data URL) وحفظها بأسماء عشوائية آمنة
-  function saveImages(images) {
+  function saveImages(images, maxImages, label) {
     if (images == null) return { urls: [] };
     if (!Array.isArray(images)) return { error: 'الصور غير صالحة' };
-    if (images.length > MAX_IMAGES) return { error: 'الحد الأقصى ' + MAX_IMAGES + ' صور للإعلان' };
+    const max = maxImages || MAX_IMAGES;
+    if (images.length > max) return { error: 'الحد الأقصى ' + max + ' صور ' + (label || 'للإعلان') };
     const urls = [], saved = [];
     try {
       fs.mkdirSync(uploadDir, { recursive: true });
@@ -587,7 +615,7 @@ function createApp(options = {}) {
     }
     if (method === 'GET' && p === '/sw.js') {
       res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Service-Worker-Allowed': '/' });
-      return res.end("const C='ghali-v8';self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(['/','/app.js?v=8','/styles.css?v=8','/manifest.webmanifest','/icon.svg'])).then(()=>self.skipWaiting()))});"
+      return res.end("const C='ghali-v9';self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(['/','/app.js?v=9','/styles.css?v=9','/manifest.webmanifest','/icon.svg'])).then(()=>self.skipWaiting()))});"
         + "self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});"
         + "self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||e.request.url.includes('/api/'))return;e.respondWith(fetch(e.request).then(r=>{const cp=r.clone();caches.open(C).then(c=>c.put(e.request,cp));return r}).catch(()=>caches.match(e.request)))})");
     }
@@ -616,7 +644,7 @@ function createApp(options = {}) {
         + '<meta property="og:image" content="' + escHtml(img) + '">'
         + '<meta name="twitter:card" content="summary_large_image">'
         + '<link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon.svg">'
-        + '<link rel="stylesheet" href="/styles.css?v=8"></head><body>'
+        + '<link rel="stylesheet" href="/styles.css?v=9"></head><body>'
         + '<header><div class="header-inner"><div class="brand-row"><div class="brand-mark">غ</div><div><div class="logo">غالي<span class="logo-dot">.</span></div><div class="tagline">بيع واشترِ بضمان</div></div></div></div></header>'
         + '<main><div class="panel"><div class="big-icon">' + escHtml(l.icon) + '</div>'
         + '<h2>' + escHtml(l.title) + '</h2><div class="price" style="font-size:26px">' + l.price + ' ر.س</div>'
@@ -649,7 +677,7 @@ function createApp(options = {}) {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
       return res.end('<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">'
         + '<meta name="viewport" content="width=device-width, initial-scale=1"><title>' + escHtml(title) + ' — غالي</title>'
-        + '<link rel="stylesheet" href="/styles.css?v=8"></head><body>'
+        + '<link rel="stylesheet" href="/styles.css?v=9"></head><body>'
         + '<header><div class="header-inner"><div class="brand-row"><div class="brand-mark">غ</div><div><div class="logo">غالي<span class="logo-dot">.</span></div><div class="tagline">بيع واشترِ بضمان</div></div></div></div></header>'
         + '<main><div class="panel"><h2>' + escHtml(title) + '</h2>'
         + '<div class="msg err">⚠️ مسودة للنسخة التجريبية — تحتاج مراجعة واعتمادًا قانونيًا قبل الإنتاج الحقيقي، والدفع حاليًا محاكاة بدون فلوس حقيقية.</div>'
@@ -658,8 +686,8 @@ function createApp(options = {}) {
         + '<a href="/terms">الشروط</a> • <a href="/escrow-policy">سياسة الضمان والاسترداد</a> • <a href="/privacy">الخصوصية</a> • <a href="/faq">الأسئلة الشائعة</a> • <a href="/">الرئيسية</a></nav>'
         + '</div></main></body></html>');
     }
-    if (p === '/health') return send(res, 200, { ok: true, app: 'ghali-market', version: 5 });
-    if (p === '/api/meta') return send(res, 200, { categories: CATEGORIES, cities: CITIES, commissionRate, featuredPricePerDay, shippingFee, storePricePerMonth, freeListingLimit, storeListingLimit, maxImages: MAX_IMAGES, specFields: SPEC_FIELDS, preModeration: !!store.settings.preModeration, version: 5, demo: true });
+    if (p === '/health') return send(res, 200, { ok: true, app: 'ghali-market', version: 6 });
+    if (p === '/api/meta') return send(res, 200, { categories: CATEGORIES, cities: CITIES, commissionRate, featuredPricePerDay, shippingFee, storePricePerMonth, freeListingLimit, storeListingLimit, maxImages: MAX_IMAGES, specFields: SPEC_FIELDS, preModeration: !!store.settings.preModeration, version: 6, demo: true });
 
     // ---- الحسابات ----
     if (p === '/api/register' && method === 'POST') {
@@ -867,7 +895,7 @@ function createApp(options = {}) {
         const listing = { id: id('ad'), ...v, icon: cat.icon, images: [], featuredUntil: null, views: 0,
           specs: {}, priceHistory: [], type: 'fixed', scheduledAt: null,
           sellerId: u.id, sellerName: u.name,
-          status: store.settings.preModeration ? 'pending_review' : 'active', createdAt: nowFn() };
+          status: store.settings.preModeration ? 'pending_review' : 'active', createdAt: nowFn(), publishedAt: store.settings.preModeration ? null : nowFn() };
         store.listings.push(listing);
         scanFraud(listing);
         if (listing.status === 'active') alertSavedSearches(listing);
@@ -955,7 +983,8 @@ function createApp(options = {}) {
       const city = url.searchParams.get('city') || '';
       const min = Number(url.searchParams.get('minPrice')) || 0;
       const max = Number(url.searchParams.get('maxPrice')) || Infinity;
-      let rows = store.listings.filter(l => l.status === 'active' && !sellerOnVacation(l.sellerId));
+      const realActive = hasRealActiveListings();
+      let rows = store.listings.filter(l => l.status === 'active' && !sellerOnVacation(l.sellerId) && (!realActive || !isSeedListing(l)));
       const type = url.searchParams.get('type') || '';
       if (type) rows = rows.filter(l => (l.type || 'fixed') === type);
       if (cat) rows = rows.filter(l => l.category === cat);
@@ -975,7 +1004,7 @@ function createApp(options = {}) {
       }
       // المميزة أولًا ثم الأحدث
       rows.sort((a, b) => ((b.featuredUntil > nowFn()) - (a.featuredUntil > nowFn())) || (b.createdAt - a.createdAt));
-      return send(res, 200, { listings: rows.map(publicListing) });
+      return send(res, 200, { listings: rows.map(publicListing), demoListingsHidden: realActive });
     }
     const listingMatch = p.match(/^\/api\/listings\/([\w-]+)$/);
     if (listingMatch && method === 'GET') {
@@ -989,7 +1018,7 @@ function createApp(options = {}) {
         ? store.bids.filter(b => b.listingId === l.id).sort((a, b) => b.amount - a.amount)
             .map(b => ({ amount: b.amount, bidderName: b.bidderName, at: b.at }))
         : [];
-      return send(res, 200, { listing: publicListing(l), bids });
+      return send(res, 200, { listing: publicListing(l), bids, similar: similarListings(l, 6) });
     }
     if (p === '/api/listings' && method === 'POST') {
       const u = authUser(req); if (!u) return send(res, 401, { error: 'سجل الدخول أولًا لنشر إعلان' });
@@ -1001,10 +1030,28 @@ function createApp(options = {}) {
       if (!title || !(price > 0)) return send(res, 400, { error: 'أدخل عنوانًا وسعرًا صحيحًا' });
       const banned = checkBanned(title + ' ' + description);
       if (banned.error) return send(res, 400, { error: banned.error });
+      const earlySpecs = sanitizeSpecs(category, b.specs);
+      const imageKey = Array.isArray(b.images) ? b.images.map(x => crypto.createHash('sha256').update(String(x)).digest('hex')).join(',') : '';
+      const submissionKey = crypto.createHash('sha256').update(JSON.stringify({
+        title: title.replace(/\s+/g, ' ').toLowerCase(), description: description.replace(/\s+/g, ' '),
+        category, city, price, type: b.type === 'auction' ? 'auction' : 'fixed', specs: earlySpecs, imageKey,
+      })).digest('hex');
+      const duplicate = store.listings.find(l => l.sellerId === u.id
+        && ['active', 'scheduled', 'pending_review'].includes(l.status)
+        && nowFn() - (l.createdAt || 0) <= 10 * 60e3
+        && (l.submissionKey === submissionKey || (!l.submissionKey
+          && clean(l.title, 120).replace(/\s+/g, ' ').toLowerCase() === title.replace(/\s+/g, ' ').toLowerCase()
+          && clean(l.description, 2000).replace(/\s+/g, ' ') === description.replace(/\s+/g, ' ')
+          && l.category === category && l.city === city && l.price === price
+          && (l.type || 'fixed') === (b.type === 'auction' ? 'auction' : 'fixed'))));
+      if (duplicate) return send(res, 409, { error: 'يبدو أنك نشرت هذا الإعلان للتو — منعنا تكراره بالضغط المزدوج. تجده في «إعلاناتي».', listingId: duplicate.id, duplicate: true });
       const rateErr = checkRate(u.id, 'listings');
       if (rateErr) return send(res, 429, { error: rateErr });
       let scheduledAt = null;
-      if (b.publishAt || Number(b.publishInMinutes) > 0) {
+      const publishMode = b.publishMode === 'now' || b.publishMode === 'scheduled' ? b.publishMode : null;
+      if (publishMode === 'scheduled' && !b.publishAt && !(Number(b.publishInMinutes) > 0))
+        return send(res, 400, { error: 'اختر وقت النشر المجدول أو اختر «النشر الآن»' });
+      if (publishMode !== 'now' && (b.publishAt || Number(b.publishInMinutes) > 0)) {
         scheduledAt = b.publishAt ? Number(b.publishAt) : nowFn() + Math.round(Number(b.publishInMinutes)) * 60e3;
         if (!(scheduledAt > nowFn()) || scheduledAt > nowFn() + 90 * 24 * 3600e3)
           return send(res, 400, { error: 'وقت النشر المجدول يجب أن يكون في المستقبل وخلال 90 يومًا' });
@@ -1024,14 +1071,15 @@ function createApp(options = {}) {
       const saved = saveImages(b.images);
       if (saved.error) return send(res, 400, { error: saved.error });
       const cat = CATEGORIES.find(c => c.id === category);
-      const specs = sanitizeSpecs(category, b.specs);
+      const specs = earlySpecs;
       const listing = { id: id('ad'), category, title, price, city, icon: cat.icon, description,
         images: saved.urls, featuredUntil: null, views: 0, specs, priceHistory: [],
         type: isAuction ? 'auction' : 'fixed',
         ...(isAuction ? { startPrice: price, currentBid: null, bidCount: 0,
           highestBidderId: null, highestBidderName: null, endsAt, auctionStatus: 'active' } : {}),
-        sellerId: u.id, sellerName: u.name, scheduledAt,
-        status: scheduledAt ? 'scheduled' : (store.settings.preModeration ? 'pending_review' : 'active'), createdAt: nowFn() };
+        sellerId: u.id, sellerName: u.name, scheduledAt, submissionKey,
+        status: scheduledAt ? 'scheduled' : (store.settings.preModeration ? 'pending_review' : 'active'),
+        createdAt: nowFn(), publishedAt: scheduledAt ? null : nowFn() };
       store.listings.push(listing);
       const fraudFlags = scanFraud(listing);
       if (listing.status === 'active') alertSavedSearches(listing);
@@ -1296,7 +1344,7 @@ function createApp(options = {}) {
           const last = msgs[msgs.length - 1];
           return { ...c, otherName: c.buyerId === u.id ? c.sellerName : c.buyerName,
             unread: msgs.filter(m => m.toId === u.id && !m.readAt).length,
-            lastMessage: last ? last.text : '', lastAt: last ? last.at : c.createdAt };
+            lastMessage: last ? (last.text || (last.images && last.images.length ? '📷 صورة' : '')) : '', lastAt: last ? last.at : c.createdAt };
         });
       return send(res, 200, { conversations: rows, unreadTotal: rows.reduce((s, c) => s + c.unread, 0) });
     }
@@ -1316,19 +1364,23 @@ function createApp(options = {}) {
       if (method === 'POST' && convMatch[2]) {
         const b = await readBody(req); if (!b) return send(res, 400, { error: 'بيانات غير صالحة' });
         const text = clean(b.text, 1000);
-        if (!text) return send(res, 400, { error: 'اكتب رسالة' });
+        const imageInputs = b.images == null ? [] : b.images;
+        if (!text && (!Array.isArray(imageInputs) || !imageInputs.length)) return send(res, 400, { error: 'اكتب رسالة أو أرفق صورة' });
         const bannedMsg = checkBanned(text);
         if (bannedMsg.error) return send(res, 400, { error: bannedMsg.error });
         const rateMsg = checkRate(u.id, 'messages');
         if (rateMsg) return send(res, 429, { error: rateMsg });
+        const savedChatImages = saveImages(imageInputs, 3, 'في الرسالة الواحدة');
+        if (savedChatImages.error) return send(res, 400, { error: savedChatImages.error });
         const toId = conv.buyerId === u.id ? conv.sellerId : conv.buyerId;
-        const message = { id: id('msg'), conversationId: conv.id, fromId: u.id, fromName: u.name, toId, text, at: nowFn(), readAt: null };
+        const message = { id: id('msg'), conversationId: conv.id, fromId: u.id, fromName: u.name, toId, text,
+          images: savedChatImages.urls, at: nowFn(), readAt: null };
         store.messages.push(message); conv.lastAt = nowFn();
         if (bannedMsg.word) {
           const lst = store.listings.find(l => l.id === conv.listingId);
           if (lst) addFraudFlag(lst, 'banned_word_message', 'عبارة محظورة في رسالة من ' + u.name + ': «' + bannedMsg.word + '»');
         }
-        notify(toId, 'message', 'رسالة جديدة من ' + u.name + ' عن «' + conv.listingTitle + '»', conv.id);
+        notify(toId, 'message', (message.images.length && !text ? 'صورة جديدة من ' : 'رسالة جديدة من ') + u.name + ' عن «' + conv.listingTitle + '»', conv.id);
         persist();
         return send(res, 201, { message });
       }
@@ -1661,7 +1713,7 @@ function createApp(options = {}) {
         persist();
         res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8',
           'Content-Disposition': 'attachment; filename="ghali-backup-' + new Date(nowFn()).toISOString().slice(0, 10) + '.json"' });
-        return res.end(JSON.stringify({ app: 'ghali-market', version: 5, exportedAt: nowFn(), store }, null, 2));
+        return res.end(JSON.stringify({ app: 'ghali-market', version: 6, exportedAt: nowFn(), store }, null, 2));
       }
       if (p === '/api/admin/restore' && method === 'POST') {
         const b = await readBody(req);
