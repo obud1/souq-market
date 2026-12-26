@@ -1,7 +1,7 @@
 'use strict';
 const $ = (s) => document.querySelector(s);
 const app = $('#app');
-let meta = { categories: [{id:'cars',name:'سيارات',icon:'🚗'},{id:'electronics',name:'أجهزة',icon:'📱'},{id:'animals',name:'حيوانات',icon:'🐾'},{id:'realestate',name:'عقارات',icon:'🏠'},{id:'furniture',name:'أثاث',icon:'🛋️'},{id:'cosmetics',name:'مستحضرات تجميل',icon:'💄'},{id:'equipment',name:'معدات',icon:'🏗️'},{id:'kitchenware',name:'أواني منزلية',icon:'🍳'},{id:'fashion',name:'ملابس وأزياء',icon:'👗'},{id:'watches',name:'ساعات ومجوهرات',icon:'⌚'},{id:'gaming',name:'ألعاب إلكترونية',icon:'🎮'},{id:'services',name:'خدمات',icon:'🛠️'},{id:'jobs',name:'وظائف',icon:'💼'}], cities: ['الرياض','جدة','مكة المكرمة','المدينة المنورة','الدمام','الخبر','الطائف','تبوك','أبها','حائل','القصيم','جازان'], commissionRate: 0.05, featuredPricePerDay: 20, shippingFee: 30, storePricePerMonth: 99, freeListingLimit: 5, storeListingLimit: 50, maxImages: 5, specFields: {}, carMakes: {}, preModeration: false };
+let meta = { categories: [{id:'cars',name:'سيارات',icon:'🚗'},{id:'electronics',name:'أجهزة',icon:'📱'},{id:'animals',name:'حيوانات',icon:'🐾'},{id:'realestate',name:'عقارات',icon:'🏠'},{id:'furniture',name:'أثاث',icon:'🛋️'},{id:'cosmetics',name:'مستحضرات تجميل',icon:'💄'},{id:'equipment',name:'معدات',icon:'🏗️'},{id:'kitchenware',name:'أواني منزلية',icon:'🍳'},{id:'fashion',name:'ملابس وأزياء',icon:'👗'},{id:'watches',name:'ساعات ومجوهرات',icon:'⌚'},{id:'gaming',name:'ألعاب إلكترونية',icon:'🎮'},{id:'services',name:'خدمات',icon:'🛠️'},{id:'jobs',name:'وظائف',icon:'💼'}], cities: ['الرياض','جدة','مكة المكرمة','المدينة المنورة','الدمام','الخبر','الطائف','تبوك','أبها','حائل','القصيم','جازان'], commissionRate: 0.025, featuredPricePerDay: 20, shippingFee: 30, storePricePerMonth: 99, freeListingLimit: 5, storeListingLimit: 50, maxImages: null, maxImageBytes: 2097152, googleEnabled: false, specFields: {}, carMakes: {}, preModeration: false };
 function storageGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
 function storageSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
 function storageRemove(k) { try { localStorage.removeItem(k); } catch (e) {} }
@@ -19,6 +19,7 @@ let readingPostPhotos = 0;
 let readingChatPhotos = 0;
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const money = (n) => Number(n).toLocaleString('ar-SA') + ' ر.س';
+const pctText = (rate) => String(Math.round((Number(rate) || 0) * 10000) / 100);
 const LEGACY_CAT_NAMES = { other: 'أخرى' };
 const catName = (id) => (meta.categories.find(c => c.id === id) || {}).name || LEGACY_CAT_NAMES[id] || id;
 const stars = (avg, count) => avg == null ? 'لا تقييم بعد' : '⭐ ' + avg + ' (' + count + ')';
@@ -274,14 +275,15 @@ async function refreshBadges() {
 }
 function needLogin() {
   app.innerHTML = `<div class="panel auth-panel"><div class="panel-kicker">أهلًا بك في غالي</div><h2>🔐 سجل الدخول أولًا</h2>
+  ${meta.googleEnabled ? '<a class="btn google-btn btn-big" href="/api/auth/google">الدخول بجوجل — بضغطة واحدة</a><div class="auth-divider"><span>أو بالإيميل</span></div>' : ''}
   <label for="u">الإيميل</label><input id="u" type="email" inputmode="email" autocomplete="email" placeholder="name@example.com">
   <label for="p">كلمة المرور</label><input id="p" type="password" autocomplete="current-password">
-  <div id="m"></div><button class="btn" onclick="login()">دخول</button>
-  <hr><h3>حساب جديد بالإيميل</h3>
+  <div id="m"></div><button class="btn btn-big" onclick="login()">دخول</button>
+  <hr><h3>جديد هنا؟ حساب جديد بالإيميل</h3>
   <label for="rn">الاسم الظاهر</label><input id="rn" autocomplete="name" placeholder="مثال: عبود">
   <label for="re">الإيميل</label><input id="re" type="email" inputmode="email" autocomplete="email" placeholder="name@example.com">
   <label for="rp">كلمة المرور</label><input id="rp" type="password" autocomplete="new-password" placeholder="8 أحرف على الأقل">
-  <button class="btn blue" onclick="register()">إنشاء حساب</button></div>`;
+  <button class="btn blue btn-big" onclick="register()">إنشاء حساب والدخول فورًا</button></div>`;
 }
 window.login = async () => {
   try { const d = await api('/api/login', { method: 'POST', body: JSON.stringify({ email: $('#u').value, password: $('#p').value }) });
@@ -435,7 +437,7 @@ function escrowGuide() {
     ['💰', 'ادفع للمنصة', 'يُحجز مبلغ الشراء عند «غالي» ولا يصل للبائع فورًا.'],
     ['📦', 'البائع يجهّز ويشحن', 'البائع مطمئن أن المبلغ موجود، فيسلّم أو يشحن السلعة.'],
     ['🔎', 'استلم وافحص', 'عند وصول السلعة تأكد أنها مطابقة للوصف قبل التأكيد.'],
-    ['✅', 'أكّد الاستلام', 'بعد تأكيدك تُخصم عمولة المنصة 5% من المحجوز ويُحوَّل الباقي للبائع.'],
+    ['✅', 'أكّد الاستلام', 'بعد تأكيدك تُخصم عمولة المنصة ' + pctText(meta.commissionRate) + '% من المحجوز ويُحوَّل الباقي للبائع.'],
     ['⚖️', 'لو فيه مشكلة', 'افتح نزاعًا وارفع الأدلة؛ يبقى المبلغ محجوزًا حتى تحسمه الإدارة.'],
   ];
   app.innerHTML = `<section class="escrow-guide"><button class="btn gray small" onclick="show('home')">→ رجوع للرئيسية</button>
@@ -453,7 +455,7 @@ const deliveryPaymentHtml = () => `<div class="row">
 window.detail = async (id) => {
   const { listing: l, bids, similar } = await api('/api/listings/' + id);
   currentListing = l;
-  const pct = Math.round(meta.commissionRate * 100);
+  const pct = pctText(meta.commissionRate);
   const commission = Math.round(l.price * meta.commissionRate * 100) / 100;
   const mine = me && me.id === l.sellerId;
   app.innerHTML = `<div class="panel">
@@ -512,7 +514,7 @@ window.detail = async (id) => {
       <button class="btn red" onclick="deleteAd('${l.id}')">🗑️ حذف الإعلان</button>`
       : `<div class="msg err">هذا الإعلان غير متاح للشراء حاليًا (${l.status === 'sold' ? 'تم بيعه' : 'محجوز لصفقة جارية'})</div>`}
   </div>
-  ${similar && similar.length ? `<section class="similar-section"><div class="section-head"><h2>إعلانات مشابهة</h2><span>قارن قبل ما تقرر</span></div><div class="grid">${similar.map(x => card(x)).join('')}</div></section>` : ''}`;
+  <section class="similar-section" aria-label="سلع مشابهة"><div class="section-head"><h2>سلع مشابهة</h2><span>قارن قبل ما تقرر</span></div>${similar && similar.length ? `<div class="grid">${similar.map(x => card(x)).join('')}</div>` : '<div class="empty">لا توجد سلع مشابهة بعد — انشر إعلانك وكن أول من يبيع في هذا القسم.</div>'}</section>`;
   loadSuggestion(l.category, l.city, (l.specs && l.specs.brand) || '', l.id, 'suggestionBox');
 };
 window.loadSuggestion = async (category, city, brand, excludeId, boxId) => {
@@ -583,7 +585,7 @@ window.editAd = async (id) => {
     <div id="especs">${specInputsHtml(l.category, l.specs || {}, 'espec_')}</div>
     <label>الوصف</label><textarea id="ed" rows="4">${esc(l.description)}</textarea>
     <label>الصور الحالية</label><div class="previews">${editKeepImages.map(src => `<img src="${esc(src)}">`).join('') || '<span class="meta">لا صور</span>'}</div>
-    <label>استبدال الصور بصور جديدة (اختياري، حتى ${meta.maxImages})</label>
+    <label>استبدال الصور بصور جديدة (اختياري، عدد مفتوح، كل صورة 2MB)</label>
     <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple onchange="pickEditPhotos(this)">
     <div id="epreviews" class="previews"></div>
     <div id="m"></div>
@@ -593,7 +595,7 @@ window.editAd = async (id) => {
 };
 window.pickEditPhotos = (input) => {
   editImages = []; $('#epreviews').innerHTML = '';
-  for (const f of [...input.files].slice(0, meta.maxImages)) {
+  for (const f of [...input.files]) {
     if (f.size > 2 * 1024 * 1024) { alert('الصورة ' + f.name + ' أكبر من 2MB'); continue; }
     const r = new FileReader();
     r.onload = () => { editImages.push(r.result); $('#epreviews').innerHTML += `<img src="${r.result}">`; };
@@ -721,11 +723,13 @@ function post() {
   if (!me) return needLogin();
   pendingImages = [];
   app.innerHTML = `<div class="panel post-panel"><div class="panel-kicker">بيع بثقة، والمشتري يدفع بالضمان</div><h2>➕ انشر إعلانك مجانًا</h2>
+    <div class="step-head"><span>1</span> وش تبيع؟</div>
     <label>العنوان</label><input id="t" placeholder="مثال: آيفون 14 نظيف">
     <label>القسم</label><select id="c" onchange="postCatChanged()">${meta.categories.map(c => `<option value="${c.id}">${esc(c.icon || '📦')} ${c.name}</option>`).join('')}</select>
     <label>المدينة</label><select id="city" onchange="postSuggestion()">${meta.cities.map(c => `<option>${c}</option>`).join('')}</select>
     <div id="postSpecs">${specInputsHtml('cars')}</div>
     <div id="suggestionBox" class="steps"></div>
+    <div class="step-head"><span>2</span> السعر والوصف</div>
     <label>نوع الإعلان</label><select id="ltype" onchange="document.getElementById('auctionFields').style.display=this.value==='auction'?'block':'none'">
       <option value="fixed">بيع مباشر بسعر ثابت</option><option value="auction">🔨 مزاد</option></select>
     <label id="priceLabel">السعر / سعر بداية المزاد (ريال)</label><input id="price" type="number" min="1">
@@ -734,10 +738,11 @@ function post() {
     <option value="1440" selected>يوم</option><option value="4320">3 أيام</option><option value="10080">أسبوع</option></select>
     <div class="meta">عند انتهاء المزاد يبدأ الضمان تلقائيًا للفائز بسعر الفوز وتُخصم عمولة المنصة قبل تحويلك.</div></div>
     <label>الوصف</label><textarea id="d" rows="4" placeholder="اكتب حالة السلعة ومواصفاتها بصدق"></textarea>
-    <label>صور الإعلان (حتى ${meta.maxImages} صور، كل صورة 2MB كحد أقصى)</label>
+    <div class="step-head"><span>3</span> الصور — عدد مفتوح</div>
+    <label>صور الإعلان (عدد مفتوح، كل صورة 2MB كحد أقصى — صوّر من كل الزوايا)</label>
     <input id="photos" type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple onchange="pickPhotos(this)">
     <div id="previews" class="previews"></div>
-    <div id="m"></div><button id="submitPostBtn" class="btn" onclick="submitPost()">نشر الإعلان الآن</button></div>`;
+    <div id="m"></div><button id="submitPostBtn" class="btn btn-big" onclick="submitPost()">نشر الإعلان الآن</button></div>`;
   postSuggestion();
 }
 const CAT_POST_NOTICES = {
@@ -754,7 +759,7 @@ window.postCatChanged = () => { const cat = $('#c').value;
 window.postSuggestion = () => {
   loadSuggestion($('#c').value, $('#city').value, specValue('spec_', 'brand'), '', 'suggestionBox'); };
 window.pickPhotos = (input) => {
-  const files = [...input.files].slice(0, meta.maxImages).filter(f => {
+  const files = [...input.files].filter(f => {
     if (f.size > 2 * 1024 * 1024) { alert('الصورة ' + f.name + ' أكبر من 2MB ولن تُرفع'); return false; } return true;
   });
   pendingImages = new Array(files.length);
@@ -802,7 +807,7 @@ async function orders() {
     ${o.role === 'buyer' ? 'أنت الشاري' : 'أنت البائع'} • الطرف الآخر: ${esc(o.role === 'buyer' ? o.sellerName : o.buyerName)}<br>
     ${o.auctionId ? '🔨 صفقة مزاد • ' : ''}${o.deliveryMethod === 'shipping' ? '🚚 شحن' : '🤝 استلام شخصي'} • الدفع: ${o.paymentMethod === 'wallet' ? '👛 من محفظة الشاري' : '💳 مباشر بالمحاكاة'}<br>
     حالة الشحن: <b>${SHIP_STATUS[o.shippingStatus] || o.shippingStatus}</b><br>
-    سعر السلعة: <b>${money(o.amount)}</b>${o.shippingFee ? ' + شحن ' + money(o.shippingFee) : ''}${o.couponDiscount ? ' − خصم كوبون ' + esc(o.couponCode || '') + ' على الشحن ' + money(o.couponDiscount) : ''} = المحجوز <b>${money(o.totalHeld)}</b> • عمولة المنصة ${Math.round(o.commissionRate * 100)}%: <b>${money(o.commission)}</b> • صافي البائع لمحفظته: <b>${money(o.sellerPayout)}</b>
+    سعر السلعة: <b>${money(o.amount)}</b>${o.shippingFee ? ' + شحن ' + money(o.shippingFee) : ''}${o.couponDiscount ? ' − خصم كوبون ' + esc(o.couponCode || '') + ' على الشحن ' + money(o.couponDiscount) : ''} = المحجوز <b>${money(o.totalHeld)}</b> • عمولة المنصة ${pctText(o.commissionRate)}%: <b>${money(o.commission)}</b> • صافي البائع لمحفظته: <b>${money(o.sellerPayout)}</b>
     ${o.confirmDeadline && o.status === 'shipped' ? `<br>⏰ مهلة تأكيد الاستلام حتى: ${new Date(o.confirmDeadline).toLocaleString('ar-SA')}` : ''}
     ${o.disputeReason ? `<br>سبب النزاع: ${esc(o.disputeReason)}` : ''}
     ${o.status === 'disputed' ? `<div class="steps"><b>📎 أدلة النزاع وتعليقات الطرفين</b> — تراها الإدارة قبل الحسم.
@@ -831,7 +836,7 @@ async function orders() {
 }
 window.uploadEvidence = async (id) => {
   const input = document.getElementById('evFiles_' + id);
-  const files = [...(input ? input.files : [])].slice(0, meta.maxImages);
+  const files = [...(input ? input.files : [])].slice(0, 5);
   if (!files.length) return alert('اختر صورة دليل أولًا');
   const dataUrls = [];
   for (const f of files) {
@@ -1029,7 +1034,7 @@ window.loadAdmin = async () => {
     $('#adminOut').innerHTML = `
     <div class="stats" style="margin-top:14px">
       <div class="stat"><b>${money(d.totalSales)}</b>إجمالي المبيعات المكتملة</div>
-      <div class="stat"><b>${money(d.totalCommission)}</b>عمولات المنصة (${Math.round(d.commissionRate * 100)}%)</div>
+      <div class="stat"><b>${money(d.totalCommission)}</b>عمولات المنصة (${pctText(d.commissionRate)}%)</div>
       <div class="stat"><b>${money(d.featuredRevenue)}</b>إيراد الإعلانات المميزة (محاكاة)</div>
       <div class="stat"><b>${money(d.storeRevenue)}</b>إيراد اشتراكات المتاجر (محاكاة)</div>
       <div class="stat"><b>${money(d.totalRevenue)}</b>إجمالي إيراد المنصة</div>
@@ -1241,6 +1246,7 @@ renderAuth();
 
 let metaLoaded = false;
 window.initApp = async function () {
+  if (location.search.indexOf('authError=google') >= 0) { setTimeout(function () { alert('تعذر الدخول بجوجل — جرّب مرة أخرى أو ادخل بالإيميل.'); }, 300); }
   if (!userNavigated) app.innerHTML = '<div class="empty loading-box"><div class="spinner"></div>جاري تحميل غالي...</div>';
   try {
     meta = await api('/api/meta');

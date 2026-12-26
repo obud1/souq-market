@@ -207,8 +207,13 @@ const CAR_MAKES = {
 };
 
 const CONFIRM_WINDOW_MS = 3 * 24 * 60 * 60 * 1000;
+const APP_VERSION = 7;
+const ASSET_VERSION = 15;
+// صور الإعلان: عدد مفتوح (طلب Obud 2026-12-26). الحماية على حجم كل صورة ومجموع طلب واحد،
+// ويمكن إضافة المزيد بالتعديل على دفعات. MAX_IMAGES يبقى لصور المحادثة/أدلة النزاع فقط.
 const MAX_IMAGES = 5;
 const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
+const MAX_IMAGES_TOTAL_BYTES = 32 * 1024 * 1024;
 const IMAGE_TYPES = {
   'image/png': { ext: 'png', magic: (b) => b.length > 8 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47 },
   'image/jpeg': { ext: 'jpg', magic: (b) => b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff },
@@ -281,6 +286,24 @@ function createApp(options = {}) {
   const nowFn = options.now || (() => Date.now());
   const rateLimits = { listings: { max: 30, windowMs: 3600e3 }, messages: { max: 120, windowMs: 3600e3 }, bids: { max: 120, windowMs: 3600e3 }, offers: { max: 60, windowMs: 3600e3 }, orders: { max: 30, windowMs: 3600e3 }, topup: { max: 20, windowMs: 3600e3 }, reports: { max: 20, windowMs: 3600e3 }, uploads: { max: 60, windowMs: 3600e3 }, ...(options.rateLimits || {}) };
   const rateEvents = new Map();
+  const fetchImpl = options.fetchImpl || (typeof fetch === 'function' ? fetch : null);
+  // ---- الحفظ الخارجي الدائم (اختياري، يُفعَّل بمتغيرات البيئة فقط) ----
+  // Supabase: جدول ghali_state (حالة JSONB) + Storage bucket للصور، فيبقى الاثنان معًا بعد أي تحديث.
+  // بدون هذه المتغيرات يعمل الوضع الحالي (ملف محلي) كما هو للتجربة المحلية.
+  const supabaseUrl = String(options.supabaseUrl || process.env.SUPABASE_URL || '').replace(/\/+$/, '');
+  const supabaseKey = options.supabaseKey || process.env.SUPABASE_SERVICE_ROLE_KEY || '';
+  const supabaseBucket = options.supabaseBucket || process.env.SUPABASE_PHOTOS_BUCKET || 'ghali-photos';
+  const stateId = options.stateId || process.env.GHALI_STATE_ID || 'main';
+  const externalEnabled = !!(supabaseUrl && supabaseKey && fetchImpl);
+  const persistence = { mode: externalEnabled ? 'supabase' : 'file', ready: !externalEnabled,
+    loadFailed: false, lastError: null, lastSavedAt: null, pendingPhotos: 0 };
+  // ---- دخول جوجل (اختياري، يُفعَّل بمتغيرات البيئة فقط، لا أسرار في الكود) ----
+  const googleClientId = options.googleClientId || process.env.GOOGLE_CLIENT_ID || '';
+  const googleClientSecret = options.googleClientSecret || process.env.GOOGLE_CLIENT_SECRET || '';
+  const googleRedirectUriEnv = options.googleRedirectUri || process.env.GOOGLE_REDIRECT_URI || '';
+  const publicBaseUrl = String(options.publicBaseUrl || process.env.PUBLIC_BASE_URL || '').replace(/\/+$/, '');
+  const googleEnabled = !!(googleClientId && googleClientSecret && fetchImpl);
+  const commissionPctText = () => String(Math.round(commissionRate * 10000) / 100);
 
   let store;
   try { store = JSON.parse(fs.readFileSync(dataFile, 'utf8')); }
@@ -302,6 +325,7 @@ function createApp(options = {}) {
     if (u.store === undefined) u.store = null;
     if (!u.vacation || typeof u.vacation !== 'object') u.vacation = { active: false, message: '', until: null };
     u.email = typeof u.email === 'string' && u.email.trim() ? u.email.trim().toLowerCase() : null;
+    if (u.googleSub === undefined) u.googleSub = null;
   }
   for (const l of store.listings) {
     if (!Array.isArray(l.images)) l.images = [];
@@ -337,13 +361,90 @@ function createApp(options = {}) {
   }
   normalizeStore();
 
-  function persist() {
+  function persistLocal() {
     fs.mkdirSync(path.dirname(dataFile), { recursive: true, mode: 0o700 });
     const tmp = dataFile + '.tmp';
     fs.writeFileSync(tmp, JSON.stringify(store, null, 2), { mode: 0o600 });
     fs.renameSync(tmp, dataFile);
   }
-  persist();
+  const sbHeaders = (extra) => Object.assign({ apikey: supabaseKey, Authorization: 'Bearer ' + supabaseKey }, extra || {});
+  let externalSaveChain = Promise.resolve();
+  let externalSnapshot = null;
+  function scheduleExternalSave() {
+    if (!externalEnabled || persistence.loadFailed) return; // لا نكتب فوق بيانات خارجية لم نقرأها
+    externalSnapshot = JSON.stringify(store);
+    externalSaveChain = externalSaveChain.then(async () => {
+      if (externalSnapshot == null) return;
+      const body = externalSnapshot; externalSnapshot = null;
+      try {
+        const r = await fetchImpl(supabaseUrl + '/rest/v1/ghali_state?on_conflict=id', {
+          method: 'POST',
+          headers: sbHeaders({ 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=minimal' }),
+          body: JSON.stringify([{ id: stateId, state: JSON.parse(body), updated_at: new Date(nowFn()).toISOString() }]),
+        });
+        if (!r.ok) throw new Error('Supabase state save HTTP ' + r.status);
+        persistence.lastSavedAt = nowFn(); persistence.lastError = null;
+      } catch (e) {
+        persistence.lastError = 'state-save: ' + e.message;
+        console.error('Ghali persistence:', persistence.lastError);
+        if (externalSnapshot == null) externalSnapshot = body; // إعادة محاولة مع الحفظ التالي/التفريغ
+      }
+    });
+  }
+  const photoUploads = new Map(); // name -> {buf, type}
+  function queuePhotoUpload(name, buf, type) {
+    if (!externalEnabled) return;
+    photoUploads.set(name, { buf, type });
+    persistence.pendingPhotos = photoUploads.size;
+    externalSaveChain = externalSaveChain.then(async () => {
+      const item = photoUploads.get(name);
+      if (!item) return;
+      try {
+        const r = await fetchImpl(supabaseUrl + '/storage/v1/object/' + encodeURIComponent(supabaseBucket) + '/' + encodeURIComponent(name), {
+          method: 'POST', headers: sbHeaders({ 'Content-Type': item.type, 'x-upsert': 'true' }), body: item.buf,
+        });
+        if (!r.ok) throw new Error('Supabase photo upload HTTP ' + r.status);
+        photoUploads.delete(name); persistence.pendingPhotos = photoUploads.size;
+      } catch (e) {
+        persistence.lastError = 'photo-upload: ' + e.message;
+        console.error('Ghali persistence:', persistence.lastError);
+      }
+    });
+  }
+  async function flushPersistence() {
+    scheduleExternalSave();
+    await externalSaveChain;
+    return { mode: persistence.mode, ready: persistence.ready, loadFailed: persistence.loadFailed,
+      lastError: persistence.lastError, lastSavedAt: persistence.lastSavedAt, pendingPhotos: photoUploads.size };
+  }
+  function persist() {
+    persistLocal();
+    scheduleExternalSave();
+  }
+  // التحميل الخارجي عند الإقلاع: إن وُجدت حالة خارجية نعتمدها، وإن لم توجد نرفع الحالة المحلية الحالية
+  // كترحيل أول مرة (لا فقدان). عند فشل القراءة نوقف الكتابة الخارجية حتى لا نمسح بيانات لم نقرأها.
+  const readyPromise = (async () => {
+    if (!externalEnabled) { persistLocal(); return persistence; }
+    try {
+      const r = await fetchImpl(supabaseUrl + '/rest/v1/ghali_state?id=eq.' + encodeURIComponent(stateId) + '&select=state',
+        { headers: sbHeaders({ Accept: 'application/json' }) });
+      if (!r.ok) throw new Error('Supabase state load HTTP ' + r.status);
+      const rows = await r.json();
+      if (Array.isArray(rows) && rows[0] && rows[0].state && typeof rows[0].state === 'object') {
+        store = rows[0].state;
+        normalizeStore();
+      }
+      persistence.ready = true;
+      persist(); // كاش محلي + ترحيل/تثبيت الحالة الخارجية
+      await flushPersistence();
+    } catch (e) {
+      persistence.loadFailed = true; persistence.ready = false;
+      persistence.lastError = 'state-load: ' + e.message;
+      console.error('Ghali persistence:', persistence.lastError);
+      persistLocal();
+    }
+    return persistence;
+  })();
   const id = (p) => p + '-' + crypto.randomBytes(8).toString('hex');
   const SCRYPT = { N: 32768, r: 8, p: 1, maxmem: 128 * 1024 * 1024 };
   const hashPw = (pw, salt) => crypto.scryptSync(String(pw), salt, 64, SCRYPT).toString('hex');
@@ -351,8 +452,9 @@ function createApp(options = {}) {
   const DUMMY_SALT = '0'.repeat(32);
   const DUMMY_HASH = hashPw('ghali-dummy-password-for-timing', DUMMY_SALT);
   function verifyPw(pw, user) {
-    const candidate = Buffer.from(hashPw(pw, user ? user.salt : DUMMY_SALT), 'hex');
-    const expected = Buffer.from(user ? user.pwHash : DUMMY_HASH, 'hex');
+    if (!user || !user.pwHash || !user.salt) { hashPw(pw, DUMMY_SALT); return false; } // حساب جوجل بلا كلمة مرور
+    const candidate = Buffer.from(hashPw(pw, user.salt), 'hex');
+    const expected = Buffer.from(user.pwHash, 'hex');
     if (candidate.length === expected.length && crypto.timingSafeEqual(candidate, expected)) return true;
     if (user && user.pwVersion !== 2) { // حسابات قديمة بمعايير scrypt الافتراضية
       const legacy = Buffer.from(hashPwLegacy(pw, user.salt), 'hex');
@@ -389,7 +491,7 @@ function createApp(options = {}) {
     order.status = 'completed'; order.completedAt = nowFn(); order.completedVia = via;
     const payout = round2(order.sellerAmount + (order.shippingFee || 0));
     order.sellerPayout = payout;
-    ledger({ orderId: order.id, listingId: order.listingId, type: 'commission', amount: order.commission, note: 'عمولة المنصة ' + Math.round(commissionRate * 100) + '%' });
+    ledger({ orderId: order.id, listingId: order.listingId, type: 'commission', amount: order.commission, note: 'عمولة المنصة ' + commissionPctText() + '%' });
     ledger({ orderId: order.id, listingId: order.listingId, type: 'payout', amount: payout, note: 'تحويل صافي البائع لمحفظته بعد خصم العمولة' + (order.shippingFee ? ' شاملًا رسوم الشحن' : '') });
     const seller = store.users.find(u => u.id === order.sellerId);
     if (seller) walletTx(seller, 'payout_credit', payout, 'صافي صفقة «' + order.listingTitle + '» بعد خصم عمولة ' + order.commission + ' ر.س (محاكاة)', order.id);
@@ -816,9 +918,10 @@ function createApp(options = {}) {
   function saveImages(images, maxImages, label) {
     if (images == null) return { urls: [] };
     if (!Array.isArray(images)) return { error: 'الصور غير صالحة' };
-    const max = maxImages || MAX_IMAGES;
+    const max = maxImages === null ? Infinity : (maxImages || MAX_IMAGES);
     if (images.length > max) return { error: 'الحد الأقصى ' + max + ' صور ' + (label || 'للإعلان') };
     const urls = [], saved = [];
+    let totalBytes = 0;
     try {
       fs.mkdirSync(uploadDir, { recursive: true, mode: 0o700 });
       for (const img of images) {
@@ -826,10 +929,14 @@ function createApp(options = {}) {
         if (!m) throw new Error('صيغة صورة غير مدعومة — استخدم PNG أو JPG أو WebP أو GIF');
         const buf = Buffer.from(m[2], 'base64');
         if (!buf.length || buf.length > MAX_IMAGE_BYTES) throw new Error('حجم الصورة يجب ألا يتجاوز 2MB');
+        totalBytes += buf.length;
+        if (totalBytes > MAX_IMAGES_TOTAL_BYTES)
+          throw new Error('مجموع صور هذا الطلب أكبر من 32MB — انشر الآن ثم أضف باقي الصور بالتعديل على دفعات');
         if (!IMAGE_TYPES[m[1]].magic(buf)) throw new Error('محتوى الملف لا يطابق نوع الصورة المعلن');
         const name = crypto.randomBytes(16).toString('hex') + '.' + IMAGE_TYPES[m[1]].ext;
         const fp = path.join(uploadDir, name);
         fs.writeFileSync(fp, buf, { mode: 0o644 }); saved.push(fp);
+        queuePhotoUpload(name, buf, m[1]);
         urls.push('/uploads/' + name);
       }
       return { urls };
@@ -850,7 +957,9 @@ function createApp(options = {}) {
     if (['POST', 'PATCH', 'DELETE'].includes(method) && p.startsWith('/api/')) {
       const imageRoute = p === '/api/listings' || /^\/api\/listings\/[\w-]+$/.test(p)
         || /\/messages$/.test(p) || /\/dispute\/evidence$/.test(p);
+      const listingRoute = p === '/api/listings' || /^\/api\/listings\/[\w-]+$/.test(p);
       req._bodyLimit = p === '/api/admin/restore' ? 16 * 1024 * 1024
+        : listingRoute ? 48 * 1024 * 1024
         : imageRoute ? 14 * 1024 * 1024 : 256 * 1024;
       const declared = Number(req.headers['content-length'] || 0);
       if (declared > req._bodyLimit) return send(res, 413, { error: 'حجم الطلب أكبر من المسموح' });
@@ -895,7 +1004,7 @@ function createApp(options = {}) {
     }
     if (method === 'GET' && p === '/sw.js') {
       res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Service-Worker-Allowed': '/', 'Cache-Control': 'no-cache', ...res._secHeaders });
-      return res.end("const C='ghali-v14';self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(['/','/app.js?v=14','/styles.css?v=14','/manifest.webmanifest','/icon.svg'])).then(()=>self.skipWaiting()))});"
+      return res.end("const C='ghali-v15';self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(['/','/app.js?v=15','/styles.css?v=15','/manifest.webmanifest','/icon.svg'])).then(()=>self.skipWaiting()))});"
         + "self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});"
         + "self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||e.request.url.includes('/api/'))return;e.respondWith(fetch(e.request).then(r=>{const cp=r.clone();caches.open(C).then(c=>c.put(e.request,cp));return r}).catch(()=>caches.match(e.request)))})");
     }
@@ -926,7 +1035,7 @@ function createApp(options = {}) {
         + '<meta property="og:image" content="' + escHtml(img) + '">'
         + '<meta name="twitter:card" content="summary_large_image">'
         + '<link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon.svg">'
-        + '<link rel="stylesheet" href="/styles.css?v=14"></head><body>'
+        + '<link rel="stylesheet" href="/styles.css?v=15"></head><body>'
         + '<header><div class="header-inner"><div class="brand-row"><div class="brand-mark">غ</div><div><div class="logo">غالي<span class="logo-dot">.</span></div><div class="tagline">بيع واشترِ بضمان</div></div></div></div></header>'
         + '<main><div class="panel"><div class="big-icon">' + escHtml(l.icon) + '</div>'
         + '<h2>' + escHtml(l.title) + '</h2><div class="price" style="font-size:26px">' + l.price + ' ر.س</div>'
@@ -941,11 +1050,27 @@ function createApp(options = {}) {
     if (uploadMatch && method === 'GET') {
       const fp = path.join(uploadDir, uploadMatch[1]);
       const types = { png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif' };
-      try {
-        const data = fs.readFileSync(fp);
+      const servePhoto = (data) => {
         res.writeHead(200, { 'Content-Type': types[uploadMatch[1].split('.')[1]], 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'public, max-age=86400, immutable', 'Content-Security-Policy': "default-src 'none'; sandbox", 'Content-Disposition': 'inline', ...res._secHeaders });
         return res.end(data);
-      } catch { return send(res, 404, { error: 'الصورة غير موجودة' }); }
+      };
+      try { return servePhoto(fs.readFileSync(fp)); } catch (e) { /* ليست محليًا: جرّب التخزين الخارجي */ }
+      if (externalEnabled) {
+        try {
+          const r = await fetchImpl(supabaseUrl + '/storage/v1/object/' + encodeURIComponent(supabaseBucket) + '/' + encodeURIComponent(uploadMatch[1]),
+            { headers: sbHeaders() });
+          if (r.ok) {
+            const data = Buffer.from(await r.arrayBuffer());
+            const ext = uploadMatch[1].split('.')[1];
+            const magicOk = Object.values(IMAGE_TYPES).some(t => t.ext === ext && t.magic(data));
+            if (data.length && data.length <= MAX_IMAGE_BYTES && magicOk) {
+              try { fs.mkdirSync(uploadDir, { recursive: true, mode: 0o700 }); fs.writeFileSync(fp, data, { mode: 0o644 }); } catch (e) {}
+              return servePhoto(data);
+            }
+          }
+        } catch (e) { console.error('Ghali photo fetch:', e.message); }
+      }
+      return send(res, 404, { error: 'الصورة غير موجودة' });
     }
     const legalPages = {
       '/terms': ['شروط الاستخدام', ['باستخدامك «غالي» توافق على أن المنصة وسيط إعلانات وضمان بين الشاري والبائع، وأن البائع مسؤول عن صدق إعلانه وسلامة سلعته.', 'يُمنع نشر سلع ممنوعة أو مسروقة أو مضللة، ويحق للإدارة إخفاء أي إعلان مخالف وإيقاف الحسابات المسيئة.', 'عمولة المنصة تُخصم من المبلغ المحجوز قبل تحويل صافي البائع، ورسوم التمييز والمتجر والشحن تظهر قبل تأكيد أي عملية.']],
@@ -959,7 +1084,7 @@ function createApp(options = {}) {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', ...res._secHeaders });
       return res.end('<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">'
         + '<meta name="viewport" content="width=device-width, initial-scale=1"><title>' + escHtml(title) + ' — غالي</title>'
-        + '<link rel="stylesheet" href="/styles.css?v=14"></head><body>'
+        + '<link rel="stylesheet" href="/styles.css?v=15"></head><body>'
         + '<header><div class="header-inner"><div class="brand-row"><div class="brand-mark">غ</div><div><div class="logo">غالي<span class="logo-dot">.</span></div><div class="tagline">بيع واشترِ بضمان</div></div></div></div></header>'
         + '<main><div class="panel"><h2>' + escHtml(title) + '</h2>'
         + '<div class="msg err">⚠️ مسودة للنسخة التجريبية — تحتاج مراجعة واعتمادًا قانونيًا قبل الإنتاج الحقيقي، والدفع حاليًا محاكاة بدون فلوس حقيقية.</div>'
@@ -968,10 +1093,112 @@ function createApp(options = {}) {
         + '<a href="/terms">الشروط</a> • <a href="/escrow-policy">سياسة الضمان والاسترداد</a> • <a href="/privacy">الخصوصية</a> • <a href="/faq">الأسئلة الشائعة</a> • <a href="/">الرئيسية</a></nav>'
         + '</div></main></body></html>');
     }
-    if (p === '/health') return send(res, 200, { ok: true, app: 'ghali-market', version: 6 });
-    if (p === '/api/meta') return send(res, 200, { categories: CATEGORIES, cities: CITIES, commissionRate, featuredPricePerDay, shippingFee, storePricePerMonth, freeListingLimit, storeListingLimit, maxImages: MAX_IMAGES, specFields: SPEC_FIELDS, carMakes: CAR_MAKES, preModeration: !!store.settings.preModeration, version: 6, demo: true });
+    if (p === '/health') return send(res, 200, { ok: true, app: 'ghali-market', version: APP_VERSION,
+      persistence: { mode: persistence.mode, ready: persistence.ready, degraded: !!persistence.lastError } });
+    if (p === '/api/meta') return send(res, 200, { categories: CATEGORIES, cities: CITIES, commissionRate, featuredPricePerDay, shippingFee, storePricePerMonth, freeListingLimit, storeListingLimit, maxImages: null, maxImageBytes: MAX_IMAGE_BYTES, googleEnabled, persistenceMode: persistence.mode,
+      specFields: SPEC_FIELDS, carMakes: CAR_MAKES, preModeration: !!store.settings.preModeration, version: APP_VERSION, demo: true });
 
     // ---- الحسابات ----
+    function createSession(user) {
+      store.sessions = store.sessions.filter(x => x.expiresAt > nowFn());
+      const mine = store.sessions.filter(x => x.userId === user.id);
+      if (mine.length >= 10) store.sessions = store.sessions.filter(x => x.userId !== user.id || mine.slice(-9).includes(x));
+      const token = crypto.randomBytes(32).toString('hex');
+      store.sessions.push({ tokenHash: tokenHash(token), userId: user.id, createdAt: nowFn(), expiresAt: nowFn() + 30 * 24 * 3600e3 });
+      return token;
+    }
+    const b64url = (buf) => Buffer.from(buf).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    const fromB64url = (t) => Buffer.from(String(t).replace(/-/g, '+').replace(/_/g, '/'), 'base64');
+    function googleRedirectUri(req) {
+      if (googleRedirectUriEnv) return googleRedirectUriEnv;
+      if (publicBaseUrl) return publicBaseUrl + '/api/auth/google/callback';
+      const hostOk = /^[a-zA-Z0-9.-]+(:\d{1,5})?$/.test(String(req.headers.host || ''));
+      return (isHttps(req) ? 'https://' : 'http://') + (hostOk ? req.headers.host : 'localhost') + '/api/auth/google/callback';
+    }
+    if (p === '/api/auth/google' && method === 'GET') {
+      if (!googleEnabled) return send(res, 404, { error: 'الدخول بجوجل غير مفعّل بعد' });
+      const gKey = 'google:' + clientIp(req);
+      if (authRateLimited(gKey, 30, 15 * 60e3)) return send(res, 429, { error: 'محاولات كثيرة — انتظر قليلًا' });
+      recordAuthAttempt(gKey);
+      const state = b64url(crypto.randomBytes(24));
+      const nonce = b64url(crypto.randomBytes(24));
+      const verifier = b64url(crypto.randomBytes(48));
+      const challenge = b64url(crypto.createHash('sha256').update(verifier).digest());
+      const cookieVal = b64url(JSON.stringify({ state, nonce, verifier, exp: nowFn() + 10 * 60e3 }));
+      const params = new URLSearchParams({ client_id: googleClientId, redirect_uri: googleRedirectUri(req),
+        response_type: 'code', scope: 'openid email profile', state, nonce,
+        code_challenge: challenge, code_challenge_method: 'S256', prompt: 'select_account' });
+      res.writeHead(302, { Location: 'https://accounts.google.com/o/oauth2/v2/auth?' + params.toString(),
+        'Set-Cookie': 'ghali_oauth=' + cookieVal + '; Path=/api/auth/google; HttpOnly; SameSite=Lax; Max-Age=600' + (isHttps(req) ? '; Secure' : ''),
+        ...res._secHeaders });
+      return res.end();
+    }
+    if (p === '/api/auth/google/callback' && method === 'GET') {
+      const fail = () => { res.writeHead(302, { Location: '/?authError=google',
+        'Set-Cookie': 'ghali_oauth=; Path=/api/auth/google; HttpOnly; SameSite=Lax; Max-Age=0' + (isHttps(req) ? '; Secure' : ''),
+        ...res._secHeaders }); return res.end(); };
+      if (!googleEnabled) return send(res, 404, { error: 'الدخول بجوجل غير مفعّل بعد' });
+      try {
+        const saved = JSON.parse(fromB64url(parseCookies(req).ghali_oauth || '').toString('utf8'));
+        const state = url.searchParams.get('state') || '';
+        const code = url.searchParams.get('code') || '';
+        if (!code || !saved.state || saved.exp < nowFn()
+          || state.length !== saved.state.length
+          || !crypto.timingSafeEqual(Buffer.from(state), Buffer.from(saved.state))) return fail();
+        const tokenRes = await fetchImpl('https://oauth2.googleapis.com/token', {
+          method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: new URLSearchParams({ code, client_id: googleClientId, client_secret: googleClientSecret,
+            redirect_uri: googleRedirectUri(req), grant_type: 'authorization_code', code_verifier: saved.verifier }).toString(),
+        });
+        if (!tokenRes.ok) return fail();
+        const tokens = await tokenRes.json();
+        if (!tokens.access_token || !tokens.id_token) return fail();
+        // التحقق من توقيع id_token بمفاتيح جوجل العامة (RS256/JWKS) وادعاءاته
+        const parts = String(tokens.id_token).split('.');
+        if (parts.length !== 3) return fail();
+        const header = JSON.parse(fromB64url(parts[0]).toString('utf8'));
+        const claims = JSON.parse(fromB64url(parts[1]).toString('utf8'));
+        if (header.alg !== 'RS256' || !header.kid) return fail();
+        const certsRes = await fetchImpl('https://www.googleapis.com/oauth2/v3/certs');
+        if (!certsRes.ok) return fail();
+        const jwk = ((await certsRes.json()).keys || []).find(k => k.kid === header.kid);
+        if (!jwk) return fail();
+        const pub = crypto.createPublicKey({ key: jwk, format: 'jwk' });
+        const sigOk = crypto.verify('RSA-SHA256', Buffer.from(parts[0] + '.' + parts[1]), pub, fromB64url(parts[2]));
+        if (!sigOk) return fail();
+        if (claims.aud !== googleClientId
+          || !['accounts.google.com', 'https://accounts.google.com'].includes(claims.iss)
+          || !(claims.exp * 1000 > nowFn()) || claims.nonce !== saved.nonce || !claims.sub) return fail();
+        const infoRes = await fetchImpl('https://openidconnect.googleapis.com/v1/userinfo',
+          { headers: { Authorization: 'Bearer ' + tokens.access_token } });
+        if (!infoRes.ok) return fail();
+        const info = await infoRes.json();
+        const email = normalizeEmail(info.email || claims.email);
+        const emailVerified = info.email_verified === true || info.email_verified === 'true'
+          || claims.email_verified === true || claims.email_verified === 'true';
+        if (info.sub !== claims.sub || !isValidEmail(email) || !emailVerified) return fail();
+        let user = store.users.find(u => u.googleSub && u.googleSub === claims.sub);
+        if (!user) user = store.users.find(u => u.email && u.email.toLowerCase() === email);
+        if (user) {
+          if (user.googleSub && user.googleSub !== claims.sub) return fail();
+          user.googleSub = claims.sub;
+          if (!user.email) user.email = email;
+        } else {
+          user = { id: id('user'), name: clean(info.name || claims.name || email.split('@')[0], 60) || 'مستخدم غالي',
+            username: usernameFromEmail(email), email, googleSub: claims.sub,
+            salt: null, pwHash: null, pwVersion: 0, createdAt: nowFn(),
+            walletBalance: 0, verified: false, store: null, vacation: { active: false, message: '', until: null } };
+          store.users.push(user);
+        }
+        const token = createSession(user);
+        persist();
+        res.writeHead(302, { Location: '/',
+          'Set-Cookie': [sessionCookie(req, token, 30 * 24 * 3600),
+            'ghali_oauth=; Path=/api/auth/google; HttpOnly; SameSite=Lax; Max-Age=0' + (isHttps(req) ? '; Secure' : '')],
+          ...res._secHeaders });
+        return res.end();
+      } catch (e) { console.error('Ghali google auth:', e.message); return fail(); }
+    }
     if (p === '/api/register' && method === 'POST') {
       const regKey = 'register:' + clientIp(req);
       if (authRateLimited(regKey, 60, 3600e3)) return send(res, 429, { error: 'محاولات إنشاء حساب كثيرة — حاول بعد ساعة' });
@@ -1017,11 +1244,7 @@ function createApp(options = {}) {
         user.salt = crypto.randomBytes(16).toString('hex');
         user.pwHash = hashPw(String(b.password || ''), user.salt); user.pwVersion = 2;
       }
-      store.sessions = store.sessions.filter(x => x.expiresAt > nowFn());
-      const mine = store.sessions.filter(x => x.userId === user.id);
-      if (mine.length >= 10) store.sessions = store.sessions.filter(x => x.userId !== user.id || mine.slice(-9).includes(x));
-      const token = crypto.randomBytes(32).toString('hex');
-      store.sessions.push({ tokenHash: tokenHash(token), userId: user.id, createdAt: nowFn(), expiresAt: nowFn() + 30 * 24 * 3600e3 });
+      const token = createSession(user);
       persist();
       return send(res, 200, { token, user: { id: user.id, name: user.name, username: user.username, email: user.email || null } },
         { 'Set-Cookie': sessionCookie(req, token, 30 * 24 * 3600) });
@@ -1037,7 +1260,7 @@ function createApp(options = {}) {
       const pwKey = 'change-pw:' + u.id;
       if (authRateLimited(pwKey, 5, 15 * 60e3)) return send(res, 429, { error: 'محاولات كثيرة — انتظر 15 دقيقة' });
       const b = await readBody(req); if (!b) return send(res, 400, { error: 'بيانات غير صالحة' });
-      if (!verifyPw(String(b.currentPassword || ''), u)) {
+      if (u.pwHash && !verifyPw(String(b.currentPassword || ''), u)) {
         recordAuthAttempt(pwKey);
         return send(res, 401, { error: 'كلمة المرور الحالية غير صحيحة' });
       }
@@ -1400,7 +1623,7 @@ function createApp(options = {}) {
       const activeCount = store.listings.filter(l => l.sellerId === u.id && ['active', 'scheduled', 'pending_review'].includes(l.status)).length;
       if (activeCount >= limit)
         return send(res, 409, { error: 'بلغت حد الإعلانات النشطة (' + limit + '). اشترك في متجرك لرفع الحد إلى ' + storeListingLimit + ' إعلانًا.' });
-      const saved = saveImages(b.images);
+      const saved = saveImages(b.images, null);
       if (saved.error) return send(res, 400, { error: saved.error });
       const cat = CATEGORIES.find(c => c.id === category);
       const specs = earlySpecs;
@@ -1464,12 +1687,11 @@ function createApp(options = {}) {
       }
       if (b.specs != null && isVisibleCategory(listing.category)) listing.specs = sanitizeSpecs(listing.category, b.specs); // إعلان قسم قديم: مواصفاته محفوظة كما هي
       if (b.images != null) {
-        if (!Array.isArray(b.images) || b.images.length > MAX_IMAGES)
-          return send(res, 400, { error: 'الحد الأقصى ' + MAX_IMAGES + ' صور للإعلان' });
+        if (!Array.isArray(b.images)) return send(res, 400, { error: 'صور غير صالحة' });
         const keep = b.images.filter(x => typeof x === 'string' && /^\/uploads\/[a-f0-9]{32}\.(?:png|jpg|webp|gif)$/.test(x) && (listing.images || []).includes(x));
         const fresh = b.images.filter(x => typeof x === 'string' && x.startsWith('data:'));
         if (keep.length + fresh.length !== b.images.length) return send(res, 400, { error: 'صور غير صالحة' });
-        const saved = saveImages(fresh);
+        const saved = saveImages(fresh, null);
         if (saved.error) return send(res, 400, { error: saved.error });
         listing.images = [...keep, ...saved.urls];
       }
@@ -2058,7 +2280,7 @@ function createApp(options = {}) {
         res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...res._secHeaders,
           'Content-Disposition': 'attachment; filename="ghali-backup-' + new Date(nowFn()).toISOString().slice(0, 10) + '.json"' });
         // لا تُصدَّر الجلسات أبدًا؛ الهاشات تبقى للاستعادة فقط فاحفظ الملف مشفرًا
-        return res.end(JSON.stringify({ app: 'ghali-market', version: 6, exportedAt: nowFn(),
+        return res.end(JSON.stringify({ app: 'ghali-market', version: APP_VERSION, exportedAt: nowFn(),
           store: { ...store, sessions: [] } }, null, 2));
       }
       if (p === '/api/admin/restore' && method === 'POST') {
@@ -2206,12 +2428,17 @@ function createApp(options = {}) {
   server.requestTimeout = 120000;
   server.keepAliveTimeout = 5000;
   server.maxHeadersCount = 100;
-  return { server, store, persist };
+  return { server, get store() { return store; }, persist, ready: readyPromise, flushPersistence,
+    persistenceStatus: () => ({ mode: persistence.mode, ready: persistence.ready, loadFailed: persistence.loadFailed,
+      lastError: persistence.lastError, lastSavedAt: persistence.lastSavedAt, pendingPhotos: photoUploads.size }) };
 }
 
 if (require.main === module) {
   const port = Number(process.env.PORT) || 3000;
-  const { server } = createApp();
-  server.listen(port, () => console.log('غالي يعمل على http://localhost:' + port));
+  const app = createApp();
+  app.ready.then((st) => {
+    console.log('Ghali persistence:', st.mode, st.ready ? 'ready' : 'DEGRADED (local cache only)');
+    app.server.listen(port, () => console.log('غالي يعمل على http://localhost:' + port));
+  });
 }
 module.exports = { createApp, CATEGORIES, LEGACY_CATEGORIES, CITIES, SPEC_FIELDS };
