@@ -240,3 +240,112 @@ test('كل مدن ومحافظات السعودية في القائمة وتقب
     assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v21/);
   } finally { app.server.close(); }
 });
+
+test('رقم تواصل البائع — حفظ وإظهار/إخفاء، والمخفي لا يظهر في أي حمولة عامة', async () => {
+  const { app, base } = await start();
+  try {
+    const seller = await makeUser(base, 'phone@example.com', 'بائع الرقم');
+    const created = await req(base, '/api/listings', { method: 'POST', token: seller.token, body: {
+      title: 'جوال للبيع', category: 'electronics', city: 'الرياض', price: 900, description: 'وصف' } });
+    assert.equal(created.status, 201);
+    const listingId = created.data.listing.id;
+    assert.equal(created.data.listing.sellerPhone, null);
+    // متجر حتى نفحص حمولة المتجر أيضًا
+    assert.equal((await req(base, '/api/my/store', { method: 'POST', token: seller.token,
+      body: { name: 'معرض الرقم', logo: '🏪', description: '' } })).status, 200);
+
+    const payloads = async () => ({
+      list: await req(base, '/api/listings?category=electronics'),
+      detail: await req(base, '/api/listings/' + listingId),
+      page: await req(base, '/api/sellers/' + seller.user.id),
+      store: await req(base, '/api/stores/' + seller.user.id),
+    });
+    const assertHidden = async (digits) => {
+      const p = await payloads();
+      assert.equal(p.list.data.listings.find(l => l.id === listingId).sellerPhone, null);
+      assert.equal(p.detail.data.listing.sellerPhone, null);
+      assert.equal(p.detail.data.sellerPhone, null);
+      assert.equal(p.page.data.seller.sellerPhone, null);
+      assert.equal(p.page.data.listings[0].sellerPhone, null);
+      assert.equal(p.store.data.store.sellerPhone, null);
+      for (const r of [p.list, p.detail, p.page, p.store]) assert.ok(!r.text.includes(digits), 'تسرب الرقم المخفي');
+    };
+
+    // الافتراضي: لا رقم ولا إظهار، وبدون دخول يُرفض
+    const me0 = (await req(base, '/api/me', { token: seller.token })).data;
+    assert.equal(me0.phone, null);
+    assert.equal(me0.showPhone, false);
+    assert.equal((await req(base, '/api/me/phone', { method: 'POST', body: { phone: '0551234567', showPhone: true } })).status, 401);
+
+    // تحقق: قصير/حروف/طويل جدًا/إظهار بدون رقم
+    for (const bad of ['12345', '05abc34567', '+966551234567890123', '++966551234567']) {
+      assert.equal((await req(base, '/api/me/phone', { method: 'POST', token: seller.token,
+        body: { phone: bad, showPhone: false } })).status, 400, bad);
+    }
+    assert.equal((await req(base, '/api/me/phone', { method: 'POST', token: seller.token,
+      body: { phone: '', showPhone: true } })).status, 200); // مسح صريح لا خطأ
+    assert.equal((await req(base, '/api/me/phone', { method: 'POST', token: seller.token,
+      body: { showPhone: true } })).status, 400); // إظهار بدون رقم محفوظ
+
+    // حفظ مخفي (مع مسافات وشرطات تُنظَّف) — صاحبه يراه في /api/me فقط
+    const hidden = await req(base, '/api/me/phone', { method: 'POST', token: seller.token,
+      body: { phone: '055 123-4567', showPhone: false } });
+    assert.equal(hidden.status, 200, JSON.stringify(hidden.data));
+    assert.deepEqual({ phone: hidden.data.phone, showPhone: hidden.data.showPhone },
+      { phone: '0551234567', showPhone: false });
+    const me1 = (await req(base, '/api/me', { token: seller.token })).data;
+    assert.equal(me1.phone, '0551234567');
+    assert.equal(me1.showPhone, false);
+    await assertHidden('0551234567');
+
+    // إظهار بتبديل فقط (بدون إعادة إرسال الرقم) — يظهر في كل الحمولات
+    const shown = await req(base, '/api/me/phone', { method: 'POST', token: seller.token, body: { showPhone: true } });
+    assert.equal(shown.status, 200);
+    assert.deepEqual({ phone: shown.data.phone, showPhone: shown.data.showPhone },
+      { phone: '0551234567', showPhone: true });
+    const p2 = await payloads();
+    assert.equal(p2.list.data.listings.find(l => l.id === listingId).sellerPhone, '0551234567');
+    assert.equal(p2.detail.data.listing.sellerPhone, '0551234567');
+    assert.equal(p2.detail.data.sellerPhone, '0551234567');
+    assert.equal(p2.page.data.seller.sellerPhone, '0551234567');
+    assert.equal(p2.store.data.store.sellerPhone, '0551234567');
+
+    // صيغة دولية تُحفظ كما هي مع +
+    const intl = await req(base, '/api/me/phone', { method: 'POST', token: seller.token,
+      body: { phone: '+966 55 123 4567', showPhone: true } });
+    assert.equal(intl.data.phone, '+966551234567');
+    assert.equal((await req(base, '/api/listings/' + listingId)).data.sellerPhone, '+966551234567');
+
+    // إخفاء من جديد: الرقم يبقى عند صاحبه ويختفي عن الجميع
+    assert.equal((await req(base, '/api/me/phone', { method: 'POST', token: seller.token,
+      body: { phone: '+966551234567', showPhone: false } })).status, 200);
+    assert.equal((await req(base, '/api/me', { token: seller.token })).data.phone, '+966551234567');
+    await assertHidden('966551234567');
+
+    // حذف الرقم بقيمة فارغة (حتى لو الإظهار مفعّل في الطلب)
+    const cleared = await req(base, '/api/me/phone', { method: 'POST', token: seller.token,
+      body: { phone: '', showPhone: true } });
+    assert.equal(cleared.status, 200);
+    assert.deepEqual({ phone: cleared.data.phone, showPhone: cleared.data.showPhone }, { phone: null, showPhone: false });
+    assert.equal((await req(base, '/api/me', { token: seller.token })).data.phone, null);
+
+    // واجهة الرقم وأزرار الاتصال/واتساب موجودة والأصول ما زالت v21
+    const home = await (await fetch(base + '/')).text();
+    assert.match(home, /app\.js\?v=21/);
+    const js = await (await fetch(base + '/app.js?v=21')).text();
+    assert.match(js, /savePhone/);
+    assert.match(js, /\/api\/me\/phone/);
+    assert.match(js, /إظهار رقمي في إعلاناتي/);
+    assert.match(js, /phoneButtonsHtml/);
+    assert.match(js, /sellerPhone/);
+    assert.match(js, /href="tel:/);
+    assert.match(js, /https:\/\/wa\.me\//);
+    assert.match(js, /اتصال/);
+    assert.doesNotMatch(js, /\?\./); // توافق ES2018
+    assert.doesNotMatch(js, /catch \{/);
+    const css = await (await fetch(base + '/styles.css?v=21')).text();
+    assert.match(css, /\.phone-toggle/);
+    assert.match(css, /\.call-btn/);
+    assert.match(css, /\.whatsapp-call-btn/);
+  } finally { app.server.close(); }
+});

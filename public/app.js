@@ -36,6 +36,19 @@ const avatarInner = (name, logo) => isLogoUrl(logo)
 const followBtnHtml = (sellerId, isFollowing, followers) =>
   '<button type="button" class="btn small follow-btn' + (isFollowing ? ' gray' : ' blue') + '" data-follow-seller="' + esc(sellerId) + '" onclick="followSeller(\'' + sellerId + '\',this)">' + (isFollowing ? '✔ تتابع' : '➕ متابعة') + '</button>'
   + ' <span class="meta follow-count" data-follow-count="' + esc(sellerId) + '">👥 ' + (followers || 0) + ' متابِع</span>';
+const isSellerPhone = (x) => typeof x === 'string' && /^\+?\d{9,15}$/.test(x);
+const waNumber = (phone) => {
+  let d = String(phone || '').replace(/\D/g, '');
+  if (d.indexOf('00') === 0) d = d.slice(2);
+  else if (d.length === 10 && d.indexOf('05') === 0) d = '966' + d.slice(1);
+  else if (d.length === 9 && d.charAt(0) === '5') d = '966' + d;
+  return d;
+};
+// أزرار الاتصال تظهر فقط لو البائع فعّل إظهار رقمه (sellerPhone موجود في الحمولة)
+const phoneButtonsHtml = (phone) => isSellerPhone(phone)
+  ? '<a class="btn small call-btn" href="tel:' + esc(phone) + '">📞 اتصال <span dir="ltr">' + esc(phone) + '</span></a>'
+    + ' <a class="btn small whatsapp-call-btn" target="_blank" rel="noopener" href="https://wa.me/' + waNumber(phone) + '">💬 واتساب</a>'
+  : '';
 window.followSeller = async (sellerId, btn) => {
   if (!me) return needLogin();
   try {
@@ -604,7 +617,7 @@ window.detail = async (id) => {
       <div class="seller-card-body">
         <a href="#" onclick="event.preventDefault();sellerPage('${l.sellerId}')">${esc(l.sellerName)}</a> ${badges(l)}
         <div>${starsVisual(l.ratingAvg, l.ratingCount)}</div>
-        <div class="seller-card-actions">${mine ? '<span class="meta">هذا إعلانك</span>' : followBtnHtml(l.sellerId, isFollowingSeller, sellerFollowers) + ' <button type="button" class="btn small" onclick="startChat(\'' + l.id + '\')">✉️ محادثة</button>'}</div>
+        <div class="seller-card-actions">${mine ? '<span class="meta">هذا إعلانك</span>' : followBtnHtml(l.sellerId, isFollowingSeller, sellerFollowers) + ' <button type="button" class="btn small" onclick="startChat(\'' + l.id + '\')">✉️ محادثة</button>' + phoneButtonsHtml(l.sellerPhone || detailData.sellerPhone)}</div>
       </div>
     </div>
     <div class="ad-actions">
@@ -790,7 +803,7 @@ window.sellerPage = async (sellerId) => {
       <div class="meta">👥 ${s.followersCount || 0} متابِع • صفقات مكتملة كبائع: ${s.completedDeals}${s.memberSince ? ' • عضو منذ ' + new Date(s.memberSince).toLocaleDateString('ar-SA') : ''}</div>
       ${s.store ? `<div class="steps"><b>${esc(s.store.logo)} ${esc(s.store.name)}</b>${s.storeBadge ? ' — متجر موثق بالاشتراك' : ''}<br>${esc(s.store.description || '')}</div>` : ''}
       <div class="seller-hero-actions">${mine ? '<span class="meta">هذه صفحتك</span>' : followBtnHtml(s.id, !!s.isFollowing, s.followersCount || 0)}
-      ${!mine && firstListing ? `<button type="button" class="btn small" onclick="startChat('${firstListing.id}')">✉️ محادثة</button>` : ''}</div>
+      ${!mine && firstListing ? `<button type="button" class="btn small" onclick="startChat('${firstListing.id}')">✉️ محادثة</button>` : ''}${!mine ? phoneButtonsHtml(s.sellerPhone) : ''}</div>
     </div>
     <h3>إعلاناته النشطة</h3>
     ${d.listings.length ? `<div class="listing-list">${d.listings.map(l => card(l)).join('')}</div>` : '<div class="empty">لا إعلانات نشطة</div>'}
@@ -1114,6 +1127,13 @@ async function store() {
         ${d.logo ? '<button type="button" class="btn red small" onclick="removeLogo()">🗑️ حذف اللوجو</button>' : '<div class="meta">لسه ما رفعتش لوجو — بيظهر أول حرف من اسمك مكانه.</div>'}
       </div>
     </div>
+    <h3>📞 رقم التواصل</h3>
+    <label for="sellerPhone">رقم جوالك</label>
+    <input id="sellerPhone" type="tel" inputmode="tel" autocomplete="tel" dir="ltr" maxlength="20" placeholder="05xxxxxxxx" value="${esc(d.phone || '')}">
+    <label class="phone-toggle" for="showPhone"><input id="showPhone" type="checkbox" ${d.showPhone ? 'checked' : ''}> إظهار رقمي في إعلاناتي</label>
+    <div class="meta">لو الإظهار مقفول، رقمك مش هيظهر لأي حد والتواصل يكون بالرسائل داخل «غالي» بس. ولو مفعّله، هيظهر في إعلاناتك وصفحتك زر اتصال وزر واتساب برقمك. سيب الخانة فاضية واحفظ عشان تحذف الرقم.</div>
+    <div id="phoneMsg"></div>
+    <button type="button" class="btn blue" onclick="savePhone()">حفظ رقم التواصل</button>
     <label>اسم المتجر</label><input id="storeName" value="${esc(s.name || '')}" placeholder="مثال: متجر النخبة">
     <label>شعار رمزي (إيموجي)</label><input id="storeLogo" value="${esc(s.logo || '🏪')}" maxlength="8">
     <label>وصف المتجر</label><textarea id="storeDesc" rows="3">${esc(s.description || '')}</textarea>
@@ -1185,6 +1205,17 @@ window.removeLogo = async () => {
     alert('تم حذف اللوجو.');
     store();
   } catch (e) { alert(e.message); }
+};
+window.savePhone = async () => {
+  const phoneEl = document.getElementById('sellerPhone');
+  const showEl = document.getElementById('showPhone');
+  try {
+    const d = await api('/api/me/phone', { method: 'POST', body: JSON.stringify({
+      phone: phoneEl ? phoneEl.value.trim() : '', showPhone: !!(showEl && showEl.checked) }) });
+    if (me) { me.phone = d.phone; me.showPhone = d.showPhone; }
+    alert(d.phone ? (d.showPhone ? '📞 تم الحفظ — رقمك ظاهر دلوقتي في إعلاناتك وصفحتك.' : '📞 تم الحفظ — رقمك مخفي ومش هيظهر لأي حد.') : 'تم حذف رقم التواصل.');
+    store();
+  } catch (e) { const box = document.getElementById('phoneMsg'); if (box) box.innerHTML = msg(e.message, false); else alert(e.message); }
 };
 window.saveStore = async () => {
   try { await api('/api/my/store', { method: 'POST', body: JSON.stringify({ name: $('#storeName').value, logo: $('#storeLogo').value, description: $('#storeDesc').value }) });

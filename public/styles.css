@@ -484,3 +484,10 @@ main{padding:16px 12px 28px}
 .link-btn{display:block;width:100%;background:none;border:0;color:#6d28d9;font-size:15px;font-weight:900;cursor:pointer;padding:11px 6px 3px;text-align:center}
 .link-btn:hover{text-decoration:underline}
 html[data-theme="dark"] .link-btn{color:#c4b5fd}
+
+/* ===== رقم تواصل البائع (إظهار/إخفاء) ===== */
+.phone-toggle{display:flex;align-items:center;gap:9px;cursor:pointer}
+.phone-toggle input[type="checkbox"]{width:22px;height:22px;min-height:22px;flex:0 0 22px;accent-color:#7c3aed;padding:0}
+a.btn.call-btn,a.btn.whatsapp-call-btn{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;color:#fff}
+a.btn.call-btn{background:linear-gradient(135deg,#312e81,#7c3aed);box-shadow:0 10px 22px rgba(109,40,217,.3)}
+a.btn.whatsapp-call-btn{background:linear-gradient(135deg,#16a34a,#25d366);box-shadow:0 10px 22px rgba(22,163,74,.3)}

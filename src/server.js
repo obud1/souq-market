@@ -291,6 +291,16 @@ function seedListings() {
   return listings;
 }
 
+// رقم تواصل البائع: يُخزَّن بصيغة موحدة (+ اختياري ثم 9-15 رقمًا) ولا يظهر إلا باختيار صاحبه
+function canonicalPhone(raw) {
+  if (raw == null) return '';
+  const digits = String(raw).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))
+    .replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d))
+    .replace(/[\s\-().]/g, '');
+  if (!digits) return '';
+  return /^\+?\d{9,15}$/.test(digits) ? digits : null;
+}
+
 function emptyStore() {
   return { users: [], sessions: [], listings: seedListings(), favorites: {}, orders: [], transactions: [],
     conversations: [], messages: [], offers: [], ratings: [], notifications: [], reports: [],
@@ -314,7 +324,7 @@ function createApp(options = {}) {
   const freeListingLimit = options.freeListingLimit != null ? options.freeListingLimit : 5;
   const storeListingLimit = options.storeListingLimit != null ? options.storeListingLimit : 50;
   const nowFn = options.now || (() => Date.now());
-  const rateLimits = { listings: { max: 30, windowMs: 3600e3 }, messages: { max: 120, windowMs: 3600e3 }, bids: { max: 120, windowMs: 3600e3 }, offers: { max: 60, windowMs: 3600e3 }, orders: { max: 30, windowMs: 3600e3 }, topup: { max: 20, windowMs: 3600e3 }, reports: { max: 20, windowMs: 3600e3 }, uploads: { max: 60, windowMs: 3600e3 }, comments: { max: 30, windowMs: 3600e3 }, follows: { max: 60, windowMs: 3600e3 }, ...(options.rateLimits || {}) };
+  const rateLimits = { listings: { max: 30, windowMs: 3600e3 }, messages: { max: 120, windowMs: 3600e3 }, bids: { max: 120, windowMs: 3600e3 }, offers: { max: 60, windowMs: 3600e3 }, orders: { max: 30, windowMs: 3600e3 }, topup: { max: 20, windowMs: 3600e3 }, reports: { max: 20, windowMs: 3600e3 }, uploads: { max: 60, windowMs: 3600e3 }, comments: { max: 30, windowMs: 3600e3 }, follows: { max: 60, windowMs: 3600e3 }, profile: { max: 60, windowMs: 3600e3 }, ...(options.rateLimits || {}) };
   const rateEvents = new Map();
   const fetchImpl = options.fetchImpl || (typeof fetch === 'function' ? fetch : null);
   // ---- الحفظ الخارجي الدائم (اختياري، يُفعَّل بمتغيرات البيئة فقط) ----
@@ -372,6 +382,8 @@ function createApp(options = {}) {
     u.email = typeof u.email === 'string' && u.email.trim() ? u.email.trim().toLowerCase() : null;
     if (u.googleSub === undefined) u.googleSub = null;
     u.logo = typeof u.logo === 'string' && /^\/uploads\/[a-f0-9]{32}\.(?:png|jpg|webp|gif)$/.test(u.logo) ? u.logo : null;
+    u.phone = canonicalPhone(u.phone) || null;
+    u.showPhone = !!(u.showPhone && u.phone);
   }
   for (const l of store.listings) {
     if (!Array.isArray(l.images)) l.images = [];
@@ -660,6 +672,8 @@ function createApp(options = {}) {
     return { ratingAvg: rows.length ? Math.round(rows.reduce((s, r) => s + r.stars, 0) / rows.length * 10) / 10 : null, ratingCount: rows.length };
   }
   const safeLogo = (u) => (u && typeof u.logo === 'string' && /^\/uploads\/[a-f0-9]{32}\.(?:png|jpg|webp|gif)$/.test(u.logo) ? u.logo : null);
+  // الرقم المخفي لا يخرج في أي حمولة عامة أبدًا؛ يظهر فقط إن فعّل صاحبه الإظهار
+  const publicSellerPhone = (u) => (u && u.showPhone ? (canonicalPhone(u.phone) || null) : null);
   const followersCount = (sellerId) => (store.follows || []).filter(f => f.sellerId === sellerId).length;
   const isFollowing = (followerId, sellerId) => !!followerId && (store.follows || []).some(f => f.followerId === followerId && f.sellerId === sellerId);
   const publicComment = (c) => ({ id: c.id, listingId: c.listingId, userId: c.userId, userName: c.userName, text: c.text, at: c.at });
@@ -695,6 +709,7 @@ function createApp(options = {}) {
       featured: !!(l.featuredUntil && l.featuredUntil > nowFn()),
       sellerVerified: !!(seller && seller.verified),
       sellerLogo: safeLogo(seller),
+      sellerPhone: publicSellerPhone(seller),
       storeName: seller && seller.store ? seller.store.name : null,
       storeLogo: seller && seller.store ? seller.store.logo : null,
       storeBadge: storeActive(seller),
@@ -1245,7 +1260,7 @@ function createApp(options = {}) {
           user = { id: id('user'), name: clean(info.name || claims.name || email.split('@')[0], 60) || 'مستخدم غالي',
             username: usernameFromEmail(email), email, googleSub: claims.sub,
             salt: null, pwHash: null, pwVersion: 0, createdAt: nowFn(),
-            walletBalance: 0, verified: false, store: null, vacation: { active: false, message: '', until: null } };
+            walletBalance: 0, verified: false, store: null, phone: null, showPhone: false, vacation: { active: false, message: '', until: null } };
           store.users.push(user);
         }
         const token = createSession(user);
@@ -1281,7 +1296,7 @@ function createApp(options = {}) {
       if (password.length < 8 || password.length > 200) return send(res, 400, { error: 'كلمة المرور 8 أحرف على الأقل' });
       const salt = crypto.randomBytes(16).toString('hex');
       const user = { id: id('user'), name, username, email: email || null, salt, pwHash: hashPw(password, salt), pwVersion: 2, createdAt: nowFn(),
-        walletBalance: 0, verified: false, store: null };
+        walletBalance: 0, verified: false, store: null, phone: null, showPhone: false };
       store.users.push(user); persist();
       return send(res, 201, { ok: true, user: { id: user.id, name: user.name, username: user.username, email: user.email } });
     }
@@ -1428,7 +1443,7 @@ function createApp(options = {}) {
     if (p === '/api/me') {
       const u = authUser(req); if (!u) return send(res, 401, { error: 'سجل الدخول أولًا' });
       return send(res, 200, { id: u.id, name: u.name, username: u.username, email: u.email || null, isAdmin: !!(process.env.ADMIN_EMAIL && u.email && u.email.toLowerCase() === String(process.env.ADMIN_EMAIL).trim().toLowerCase()), ...ratingSummary(u.id),
-        walletBalance: u.walletBalance || 0, verified: !!u.verified, logo: safeLogo(u),
+        walletBalance: u.walletBalance || 0, verified: !!u.verified, logo: safeLogo(u), phone: canonicalPhone(u.phone) || null, showPhone: !!(u.showPhone && u.phone),
         store: u.store, storeActive: storeActive(u), vacation: u.vacation || { active: false, message: '', until: null },
         verificationStatus: (store.verificationRequests.filter(v => v.userId === u.id).sort((a, b) => b.at - a.at)[0] || {}).status || null,
         unreadMessages: store.messages.filter(m => m.toId === u.id && !m.readAt).length,
@@ -1453,6 +1468,27 @@ function createApp(options = {}) {
       u.logo = null;
       persist();
       return send(res, 200, { ok: true, logo: null, sellerLogo: null });
+    }
+
+    // ---- رقم تواصل البائع مع اختيار الإظهار/الإخفاء ----
+    if (p === '/api/me/phone' && method === 'POST') {
+      const u = authUser(req); if (!u) return send(res, 401, { error: 'سجل الدخول أولًا' });
+      const ratePhone = checkRate(u.id, 'profile'); if (ratePhone) return send(res, 429, { error: ratePhone });
+      const b = await readBody(req); if (!b) return send(res, 400, { error: 'بيانات غير صالحة' });
+      let phone = canonicalPhone(u.phone) || null;
+      let clearing = false;
+      if (Object.prototype.hasOwnProperty.call(b, 'phone')) {
+        const parsed = canonicalPhone(b.phone);
+        if (parsed === null) return send(res, 400, { error: 'اكتب رقم جوال صحيحًا (9 إلى 15 رقمًا، ويمكن أن يبدأ بـ +)' });
+        phone = parsed || null; // قيمة فارغة = حذف الرقم (ويُلغى الإظهار تلقائيًا)
+        clearing = !parsed;
+      }
+      const showPhone = b.showPhone === true;
+      if (showPhone && !phone && !clearing) return send(res, 400, { error: 'اكتب رقم جوالك أولًا ثم فعّل إظهاره في إعلاناتك' });
+      u.phone = phone;
+      u.showPhone = !!(showPhone && phone);
+      persist();
+      return send(res, 200, { ok: true, phone: u.phone, showPhone: u.showPhone });
     }
 
     // ---- المحفظة بالمحاكاة ----
@@ -1506,7 +1542,7 @@ function createApp(options = {}) {
       const user = store.users.find(u => u.id === sid);
       if (!user || !user.store) return send(res, 404, { error: 'المتجر غير موجود' });
       return send(res, 200, {
-        store: { ...user.store, ownerId: sid, ownerName: user.name, ownerLogo: safeLogo(user), sellerLogo: safeLogo(user), badge: storeActive(user),
+        store: { ...user.store, ownerId: sid, ownerName: user.name, ownerLogo: safeLogo(user), sellerLogo: safeLogo(user), sellerPhone: publicSellerPhone(user), badge: storeActive(user),
           verified: !!user.verified, ...ratingSummary(sid),
           completedDeals: store.orders.filter(o => o.sellerId === sid && o.status === 'completed').length },
         listings: store.listings.filter(l => l.sellerId === sid && l.status === 'active' && isVisibleCategory(l.category) && !sellerOnVacation(sid)).map(publicListing),
@@ -1745,6 +1781,7 @@ function createApp(options = {}) {
       return send(res, 200, { listing: publicListing(l), bids, similar: similarListings(l, 6),
         comments: listingComments(l.id), sellerFollowers: followersCount(l.sellerId),
         sellerLogo: safeLogo(store.users.find(x => x.id === l.sellerId)),
+        sellerPhone: publicSellerPhone(store.users.find(x => x.id === l.sellerId)),
         isFollowingSeller: viewer ? isFollowing(viewer.id, l.sellerId) : false });
     }
     if (p === '/api/listings' && method === 'POST') {
@@ -2044,7 +2081,7 @@ function createApp(options = {}) {
       const anyListing = store.listings.find(l => l.sellerId === sid);
       if (!user && !anyListing) return send(res, 404, { error: 'البائع غير موجود' });
       return send(res, 200, {
-        seller: { id: sid, name: user ? user.name : anyListing.sellerName, logo: safeLogo(user), sellerLogo: safeLogo(user),
+        seller: { id: sid, name: user ? user.name : anyListing.sellerName, logo: safeLogo(user), sellerLogo: safeLogo(user), sellerPhone: publicSellerPhone(user),
           verified: !!(user && user.verified),
           store: user ? user.store : null, storeBadge: storeActive(user),
           memberSince: user ? user.createdAt : null, ...ratingSummary(sid),
