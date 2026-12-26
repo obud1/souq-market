@@ -254,7 +254,8 @@ body.lightbox-open{overflow:hidden}
 
 /* ===== v7: تبسيط + جميع الأجهزة (جوال صغير/كبير، لوحي، كمبيوتر) ===== */
 .btn-big{display:block;width:100%;min-height:56px;font-size:18px;border-radius:16px;margin-top:14px;text-align:center}
-.google-btn{background:#fff;color:#191735;border:2px solid #ddd6fe;text-decoration:none;line-height:52px;box-shadow:0 8px 20px rgba(49,24,120,.1)}
+.google-btn{background:#fff;color:#191735;border:2px solid #ddd6fe;text-decoration:none;box-shadow:0 8px 20px rgba(49,24,120,.1);display:flex;align-items:center;justify-content:center;gap:12px}
+.google-g{width:26px;height:26px;flex:0 0 auto}
 .google-btn:hover{border-color:#7c3aed}
 .auth-divider{display:flex;align-items:center;margin:18px 0 4px;color:#6d6396;font-weight:800;font-size:13.5px}
 .auth-divider:before,.auth-divider:after{content:"";flex:1;height:1px;background:#e2dcff}
