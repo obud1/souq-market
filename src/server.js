@@ -367,7 +367,10 @@ function createApp(options = {}) {
     fs.writeFileSync(tmp, JSON.stringify(store, null, 2), { mode: 0o600 });
     fs.renameSync(tmp, dataFile);
   }
-  const sbHeaders = (extra) => Object.assign({ apikey: supabaseKey, Authorization: 'Bearer ' + supabaseKey }, extra || {});
+  // المفاتيح الجديدة sb_secret_ ليست JWT: تُرسل في apikey فقط. القديمة service_role تُرسل في الاثنين.
+  const sbHeaders = (extra) => Object.assign(
+    supabaseKey.indexOf('sb_') === 0 ? { apikey: supabaseKey } : { apikey: supabaseKey, Authorization: 'Bearer ' + supabaseKey },
+    extra || {});
   let externalSaveChain = Promise.resolve();
   let externalSnapshot = null;
   function scheduleExternalSave() {
