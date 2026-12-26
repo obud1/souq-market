@@ -309,6 +309,8 @@ window.changePassword = async () => {
   } catch (e) { alert(e.message); }
 };
 function renderAuth() {
+  const adminTab = document.querySelector('#tabs button[data-view="admin"]');
+  if (adminTab) adminTab.style.display = (me && me.isAdmin) ? '' : 'none';
   $('#authBar').innerHTML = me ? `${t('hello')}${esc(me.name)} <button onclick="changePassword()">🔑 كلمة المرور</button> <button onclick="logout()">${t('logout')}</button>`
     : `<button onclick="needLogin()">${t('login')}</button>`;
 }
