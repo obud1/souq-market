@@ -29,6 +29,10 @@ const starsVisual = (avg, count) => {
   return '<span class="stars-visual" aria-label="التقييم ' + avg + ' من 5">' + '★'.repeat(full) + '☆'.repeat(5 - full) + '</span> <b>' + avg + '</b> <span class="meta">(' + count + ' تقييم)</span>';
 };
 const avatarInitial = (name) => esc(String(name || 'غ').trim().charAt(0) || 'غ');
+const isLogoUrl = (x) => typeof x === 'string' && /^\/uploads\/[a-f0-9]{32}\.(?:png|jpg|webp|gif)$/.test(x);
+const avatarInner = (name, logo) => isLogoUrl(logo)
+  ? '<img class="seller-logo-img" src="' + esc(logo) + '" alt="لوجو ' + esc(name || 'البائع') + '">'
+  : avatarInitial(name);
 const followBtnHtml = (sellerId, isFollowing, followers) =>
   '<button type="button" class="btn small follow-btn' + (isFollowing ? ' gray' : ' blue') + '" data-follow-seller="' + esc(sellerId) + '" onclick="followSeller(\'' + sellerId + '\',this)">' + (isFollowing ? '✔ تتابع' : '➕ متابعة') + '</button>'
   + ' <span class="meta follow-count" data-follow-count="' + esc(sellerId) + '">👥 ' + (followers || 0) + ' متابِع</span>';
@@ -349,7 +353,7 @@ function card(l, extra = '') {
     ${l.type === 'auction' ? `<div class="meta">⏰ ينتهي خلال ${timeLeft(l.endsAt)} • ${l.bidCount || 0} مزايدة</div>` : ''}
     <div class="meta">📍 ${esc(l.city)} • ${esc(catName(l.category))} • 🕒 ${relativeTime(l.publishedAt || l.createdAt)}${l.images && l.images.length ? ' • 📷 ' + l.images.length + (l.images.length === 1 ? ' صورة' : ' صور') : ''} • 👁️ ${l.views || 0}${l.commentCount ? ' • 💬 ' + l.commentCount : ''}</div>
     ${specFields(l.category).some(f => l.specs && l.specs[f.key] != null) ? `<div class="meta">${specFields(l.category).filter(f => l.specs && l.specs[f.key] != null).slice(0, 3).map(f => esc(f.label) + ': ' + esc(l.specs[f.key])).join(' • ')}</div>` : ''}
-    <div class="meta">👤 ${esc(l.sellerName)} ${badges(l)} ${l.sellerOnVacation ? '<span class="vacation-badge">🏖️ البائع في إجازة</span>' : ''} • ${stars(l.ratingAvg, l.ratingCount)} ${l.status !== 'active' ? '• ' + ({ sold: 'تم البيع', hidden: 'مخفي', ended: 'انتهى', paused: '⏸️ موقوف', pending_review: '⏳ بانتظار المراجعة', scheduled: '📅 مجدول للنشر', deleted: 'محذوف' }[l.status] || 'محجوز') : ''}</div>
+    <div class="meta seller-line"><span class="seller-mini" aria-hidden="true">${avatarInner(l.sellerName, l.sellerLogo)}</span> ${esc(l.sellerName)} ${badges(l)} ${l.sellerOnVacation ? '<span class="vacation-badge">🏖️ البائع في إجازة</span>' : ''} • ${stars(l.ratingAvg, l.ratingCount)} ${l.status !== 'active' ? '• ' + ({ sold: 'تم البيع', hidden: 'مخفي', ended: 'انتهى', paused: '⏸️ موقوف', pending_review: '⏳ بانتظار المراجعة', scheduled: '📅 مجدول للنشر', deleted: 'محذوف' }[l.status] || 'محجوز') : ''}</div>
     ${extra}</div></div>`;
 }
 window.toggleFav = async (id, btn) => {
@@ -556,7 +560,7 @@ window.detail = async (id) => {
     ${bids && bids.length ? `<h3>سجل المزايدات</h3>${bids.map(b => `<div class="order">${money(b.amount)} — ${esc(b.bidderName)} <span class="meta">${new Date(b.at).toLocaleString('ar-SA')}</span></div>`).join('')}` : ''}` : ''}
     <div class="meta">📍 ${esc(l.city)} • ${esc(catName(l.category))} • 🕒 نُشر ${relativeTime(l.publishedAt || l.createdAt)}${l.images && l.images.length ? ' • 📷 ' + l.images.length + (l.images.length === 1 ? ' صورة' : ' صور') : ''} • 👁️ ${l.views || 0} مشاهدة</div>
     <div class="seller-card">
-      <button type="button" class="seller-avatar" aria-label="صفحة البائع ${esc(l.sellerName)}" onclick="sellerPage('${l.sellerId}')">${avatarInitial(l.sellerName)}</button>
+      <button type="button" class="seller-avatar" aria-label="صفحة البائع ${esc(l.sellerName)}" onclick="sellerPage('${l.sellerId}')">${avatarInner(l.sellerName, l.sellerLogo)}</button>
       <div class="seller-card-body">
         <a href="#" onclick="event.preventDefault();sellerPage('${l.sellerId}')">${esc(l.sellerName)}</a> ${badges(l)}
         <div>${starsVisual(l.ratingAvg, l.ratingCount)}</div>
@@ -740,7 +744,7 @@ window.sellerPage = async (sellerId) => {
   app.innerHTML = `<div class="panel seller-panel">
     <button type="button" class="back-btn" aria-label="رجوع" onclick="show('home')"><span class="back-arrow" aria-hidden="true">→</span><span>رجوع</span></button>
     <div class="seller-hero">
-      <div class="seller-avatar big">${avatarInitial(s.name)}</div>
+      <div class="seller-avatar big">${avatarInner(s.name, s.logo || s.sellerLogo)}</div>
       <h2>${esc(s.name)} ${s.verified ? '<span class="vbadge">✔ بائع موثق</span>' : ''} ${s.storeBadge && s.store ? `<span class="sbadge">${esc(s.store.logo)} ${esc(s.store.name)}</span>` : ''}</h2>
       <div>${starsVisual(s.ratingAvg, s.ratingCount)}</div>
       <div class="meta">👥 ${s.followersCount || 0} متابِع • صفقات مكتملة كبائع: ${s.completedDeals}${s.memberSince ? ' • عضو منذ ' + new Date(s.memberSince).toLocaleDateString('ar-SA') : ''}</div>
@@ -1061,6 +1065,15 @@ async function store() {
   app.innerHTML = `<div class="panel"><h2>🏪 متجري</h2>
     ${d.storeActive ? `<div class="msg ok">✅ اشتراك متجرك فعّال حتى ${new Date(s.subscribedUntil).toLocaleDateString('ar-SA')} — شارة متجر موثق وحد إعلانات ${meta.storeListingLimit} بدل ${meta.freeListingLimit}.</div>`
       : `<div class="msg ok">اشتراك المتجر ${money(meta.storePricePerMonth)}/شهر بالمحاكاة من محفظتك التجريبية: شارة متجر موثق وحد إعلانات ${meta.storeListingLimit} بدل ${meta.freeListingLimit}.</div>`}
+    <h3>🖼️ لوجو المعرض / صورتك</h3>
+    <div class="logo-upload">
+      <div class="seller-avatar big logo-preview">${avatarInner(d.name, d.logo)}</div>
+      <div>
+        <label for="logoFile">ارفع لوجو معرضك أو صورتك (PNG أو JPG أو WebP، حتى 2MB) — بيظهر في صفحتك وجنب إعلاناتك</label>
+        <input id="logoFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif" onchange="pickLogo(this)">
+        ${d.logo ? '<button type="button" class="btn red small" onclick="removeLogo()">🗑️ حذف اللوجو</button>' : '<div class="meta">لسه ما رفعتش لوجو — بيظهر أول حرف من اسمك مكانه.</div>'}
+      </div>
+    </div>
     <label>اسم المتجر</label><input id="storeName" value="${esc(s.name || '')}" placeholder="مثال: متجر النخبة">
     <label>شعار رمزي (إيموجي)</label><input id="storeLogo" value="${esc(s.logo || '🏪')}" maxlength="8">
     <label>وصف المتجر</label><textarea id="storeDesc" rows="3">${esc(s.description || '')}</textarea>
@@ -1108,6 +1121,30 @@ window.importCsv = async (dryRun) => {
       : `<div class="msg ok">✅ استُورد ${d.created} إعلانًا${d.errors.length ? ' مع تخطي ' + d.errors.length + ' صف فيه خطأ' : ''}.</div>`;
     if (!dryRun && d.created) setTimeout(() => show('my'), 1200);
   } catch (e) { $('#csvOut').innerHTML = msg(e.message, false); }
+};
+window.pickLogo = (input) => {
+  const f = input.files && input.files[0];
+  if (!f) return;
+  if (f.size > 2 * 1024 * 1024) { alert('الصورة أكبر من 2MB — اختر صورة أصغر'); input.value = ''; return; }
+  const reader = new FileReader();
+  reader.onload = async () => {
+    try {
+      const d = await api('/api/me/logo', { method: 'POST', body: JSON.stringify({ image: reader.result }) });
+      if (me) me.logo = d.logo;
+      alert('🖼️ تم رفع لوجو معرضك ويظهر دلوقتي في صفحتك وجنب إعلاناتك.');
+      store();
+    } catch (e) { alert(e.message); }
+  };
+  reader.readAsDataURL(f);
+};
+window.removeLogo = async () => {
+  if (!confirm('حذف اللوجو؟ هيظهر أول حرف من اسمك مكانه.')) return;
+  try {
+    await api('/api/me/logo', { method: 'DELETE' });
+    if (me) me.logo = null;
+    alert('تم حذف اللوجو.');
+    store();
+  } catch (e) { alert(e.message); }
 };
 window.saveStore = async () => {
   try { await api('/api/my/store', { method: 'POST', body: JSON.stringify({ name: $('#storeName').value, logo: $('#storeLogo').value, description: $('#storeDesc').value }) });

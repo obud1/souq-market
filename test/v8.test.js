@@ -153,3 +153,64 @@ test('v8: فلترة السيارات بالشركة والموديل والسن
     assert.match(css, /\.listing-list \.card \.thumb\{[^}]*width:200px[^}]*object-fit:cover/);
   } finally { app.server.close(); }
 });
+
+test('v8: لوجو البائع/المعرض — رفع، ظهور في الإعلان والتفاصيل وصفحة البائع، وحذف', async () => {
+  const { app, base } = await start();
+  try {
+    const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8Xw8AAwMCAO+ip1sAAAAASUVORK5CYII=';
+    const seller = await makeUser(base, 'logo@example.com', 'معرض اللوجو');
+    const created = await req(base, '/api/listings', { method: 'POST', token: seller.token, body: {
+      title: 'سيارة المعرض', category: 'cars', city: 'الرياض', price: 70000, description: 'وصف',
+      specs: { brand: 'تويوتا', model: 'كامري', year: 2022 } } });
+    assert.equal(created.status, 201);
+    const listingId = created.data.listing.id;
+    assert.equal(created.data.listing.sellerLogo, null);
+
+    // بدون دخول يُرفض الرفع والحذف
+    assert.equal((await req(base, '/api/me/logo', { method: 'POST', body: { image: PNG } })).status, 401);
+    assert.equal((await req(base, '/api/me/logo', { method: 'DELETE' })).status, 401);
+    // صورة غير صالحة / توقيع لا يطابق / بدون صورة
+    assert.equal((await req(base, '/api/me/logo', { method: 'POST', token: seller.token, body: { image: 'not-an-image' } })).status, 400);
+    assert.equal((await req(base, '/api/me/logo', { method: 'POST', token: seller.token,
+      body: { image: 'data:image/png;base64,aGVsbG8gd29ybGQ=' } })).status, 400);
+    assert.equal((await req(base, '/api/me/logo', { method: 'POST', token: seller.token, body: {} })).status, 400);
+
+    const up = await req(base, '/api/me/logo', { method: 'POST', token: seller.token, body: { image: PNG } });
+    assert.equal(up.status, 200, JSON.stringify(up.data));
+    assert.match(up.data.logo, /^\/uploads\/[a-f0-9]{32}\.png$/);
+    assert.equal(up.data.sellerLogo, up.data.logo);
+
+    // يظهر في حسابي وقائمة الإعلانات والتفاصيل وصفحة البائع
+    assert.equal((await req(base, '/api/me', { token: seller.token })).data.logo, up.data.logo);
+    const rows = await req(base, '/api/listings?category=cars');
+    assert.equal(rows.data.listings.find(l => l.id === listingId).sellerLogo, up.data.logo);
+    const detail = await req(base, '/api/listings/' + listingId);
+    assert.equal(detail.data.listing.sellerLogo, up.data.logo);
+    assert.equal(detail.data.sellerLogo, up.data.logo);
+    const page = await req(base, '/api/sellers/' + seller.user.id);
+    assert.equal(page.data.seller.logo, up.data.logo);
+    assert.equal(page.data.seller.sellerLogo, up.data.logo);
+    assert.equal(page.data.listings[0].sellerLogo, up.data.logo);
+    // الصورة نفسها تُقدَّم
+    assert.equal((await fetch(base + up.data.logo)).status, 200);
+
+    // واجهة الرفع موجودة والأصول ما زالت v18
+    const js = await (await fetch(base + '/app.js?v=18')).text();
+    assert.match(js, /pickLogo/);
+    assert.match(js, /removeLogo/);
+    assert.match(js, /sellerLogo/);
+    assert.match(js, /لوجو المعرض/);
+    assert.doesNotMatch(js, /\?\./);
+    const css = await (await fetch(base + '/styles.css?v=18')).text();
+    assert.match(css, /\.seller-mini/);
+    assert.match(css, /\.seller-logo-img\{[^}]*object-fit:cover/);
+
+    // الحذف يرجّع الحرف الأول (null في كل الحمولات)
+    const del = await req(base, '/api/me/logo', { method: 'DELETE', token: seller.token });
+    assert.equal(del.status, 200);
+    assert.equal(del.data.logo, null);
+    assert.equal((await req(base, '/api/me', { token: seller.token })).data.logo, null);
+    assert.equal((await req(base, '/api/listings/' + listingId)).data.listing.sellerLogo, null);
+    assert.equal((await req(base, '/api/sellers/' + seller.user.id)).data.seller.sellerLogo, null);
+  } finally { app.server.close(); }
+});

@@ -326,6 +326,7 @@ function createApp(options = {}) {
     if (!u.vacation || typeof u.vacation !== 'object') u.vacation = { active: false, message: '', until: null };
     u.email = typeof u.email === 'string' && u.email.trim() ? u.email.trim().toLowerCase() : null;
     if (u.googleSub === undefined) u.googleSub = null;
+    u.logo = typeof u.logo === 'string' && /^\/uploads\/[a-f0-9]{32}\.(?:png|jpg|webp|gif)$/.test(u.logo) ? u.logo : null;
   }
   for (const l of store.listings) {
     if (!Array.isArray(l.images)) l.images = [];
@@ -613,6 +614,7 @@ function createApp(options = {}) {
     const rows = store.ratings.filter(r => r.rateeId === userId);
     return { ratingAvg: rows.length ? Math.round(rows.reduce((s, r) => s + r.stars, 0) / rows.length * 10) / 10 : null, ratingCount: rows.length };
   }
+  const safeLogo = (u) => (u && typeof u.logo === 'string' && /^\/uploads\/[a-f0-9]{32}\.(?:png|jpg|webp|gif)$/.test(u.logo) ? u.logo : null);
   const followersCount = (sellerId) => (store.follows || []).filter(f => f.sellerId === sellerId).length;
   const isFollowing = (followerId, sellerId) => !!followerId && (store.follows || []).some(f => f.followerId === followerId && f.sellerId === sellerId);
   const publicComment = (c) => ({ id: c.id, listingId: c.listingId, userId: c.userId, userName: c.userName, text: c.text, at: c.at });
@@ -647,6 +649,7 @@ function createApp(options = {}) {
       views: l.views || 0, type: l.type || 'fixed',
       featured: !!(l.featuredUntil && l.featuredUntil > nowFn()),
       sellerVerified: !!(seller && seller.verified),
+      sellerLogo: safeLogo(seller),
       storeName: seller && seller.store ? seller.store.name : null,
       storeLogo: seller && seller.store ? seller.store.logo : null,
       storeBadge: storeActive(seller),
@@ -965,7 +968,7 @@ function createApp(options = {}) {
     if (!['GET', 'HEAD', 'POST', 'PATCH', 'DELETE'].includes(method))
       return send(res, 405, { error: 'طريقة غير مسموحة' });
     if (['POST', 'PATCH', 'DELETE'].includes(method) && p.startsWith('/api/')) {
-      const imageRoute = p === '/api/listings' || /^\/api\/listings\/[\w-]+$/.test(p)
+      const imageRoute = p === '/api/me/logo' || p === '/api/listings' || /^\/api\/listings\/[\w-]+$/.test(p)
         || /\/messages$/.test(p) || /\/dispute\/evidence$/.test(p);
       const listingRoute = p === '/api/listings' || /^\/api\/listings\/[\w-]+$/.test(p);
       req._bodyLimit = p === '/api/admin/restore' ? 16 * 1024 * 1024
@@ -1286,11 +1289,31 @@ function createApp(options = {}) {
     if (p === '/api/me') {
       const u = authUser(req); if (!u) return send(res, 401, { error: 'سجل الدخول أولًا' });
       return send(res, 200, { id: u.id, name: u.name, username: u.username, email: u.email || null, isAdmin: !!(process.env.ADMIN_EMAIL && u.email && u.email.toLowerCase() === String(process.env.ADMIN_EMAIL).trim().toLowerCase()), ...ratingSummary(u.id),
-        walletBalance: u.walletBalance || 0, verified: !!u.verified,
+        walletBalance: u.walletBalance || 0, verified: !!u.verified, logo: safeLogo(u),
         store: u.store, storeActive: storeActive(u), vacation: u.vacation || { active: false, message: '', until: null },
         verificationStatus: (store.verificationRequests.filter(v => v.userId === u.id).sort((a, b) => b.at - a.at)[0] || {}).status || null,
         unreadMessages: store.messages.filter(m => m.toId === u.id && !m.readAt).length,
         unreadNotifications: store.notifications.filter(n => n.userId === u.id && !n.read).length });
+    }
+
+    // ---- لوجو البائع/المعرض ----
+    if (p === '/api/me/logo' && method === 'POST') {
+      const u = authUser(req); if (!u) return send(res, 401, { error: 'سجل الدخول أولًا لرفع اللوجو' });
+      const rateLogo = checkRate(u.id, 'uploads'); if (rateLogo) return send(res, 429, { error: rateLogo });
+      const b = await readBody(req); if (!b) return send(res, 400, { error: 'بيانات غير صالحة' });
+      const image = b.image || b.logo;
+      if (typeof image !== 'string' || !image) return send(res, 400, { error: 'اختر صورة اللوجو أولًا' });
+      const saved = saveImages([image], 1, 'للشعار');
+      if (saved.error) return send(res, 400, { error: saved.error });
+      u.logo = saved.urls[0];
+      persist();
+      return send(res, 200, { ok: true, logo: u.logo, sellerLogo: u.logo });
+    }
+    if (p === '/api/me/logo' && method === 'DELETE') {
+      const u = authUser(req); if (!u) return send(res, 401, { error: 'سجل الدخول أولًا' });
+      u.logo = null;
+      persist();
+      return send(res, 200, { ok: true, logo: null, sellerLogo: null });
     }
 
     // ---- المحفظة بالمحاكاة ----
@@ -1344,7 +1367,7 @@ function createApp(options = {}) {
       const user = store.users.find(u => u.id === sid);
       if (!user || !user.store) return send(res, 404, { error: 'المتجر غير موجود' });
       return send(res, 200, {
-        store: { ...user.store, ownerId: sid, ownerName: user.name, badge: storeActive(user),
+        store: { ...user.store, ownerId: sid, ownerName: user.name, ownerLogo: safeLogo(user), sellerLogo: safeLogo(user), badge: storeActive(user),
           verified: !!user.verified, ...ratingSummary(sid),
           completedDeals: store.orders.filter(o => o.sellerId === sid && o.status === 'completed').length },
         listings: store.listings.filter(l => l.sellerId === sid && l.status === 'active' && isVisibleCategory(l.category) && !sellerOnVacation(sid)).map(publicListing),
@@ -1582,6 +1605,7 @@ function createApp(options = {}) {
         : [];
       return send(res, 200, { listing: publicListing(l), bids, similar: similarListings(l, 6),
         comments: listingComments(l.id), sellerFollowers: followersCount(l.sellerId),
+        sellerLogo: safeLogo(store.users.find(x => x.id === l.sellerId)),
         isFollowingSeller: viewer ? isFollowing(viewer.id, l.sellerId) : false });
     }
     if (p === '/api/listings' && method === 'POST') {
@@ -1881,7 +1905,7 @@ function createApp(options = {}) {
       const anyListing = store.listings.find(l => l.sellerId === sid);
       if (!user && !anyListing) return send(res, 404, { error: 'البائع غير موجود' });
       return send(res, 200, {
-        seller: { id: sid, name: user ? user.name : anyListing.sellerName,
+        seller: { id: sid, name: user ? user.name : anyListing.sellerName, logo: safeLogo(user), sellerLogo: safeLogo(user),
           verified: !!(user && user.verified),
           store: user ? user.store : null, storeBadge: storeActive(user),
           memberSince: user ? user.createdAt : null, ...ratingSummary(sid),
