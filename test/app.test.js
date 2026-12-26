@@ -707,7 +707,7 @@ test('v4: صفحة مشاركة وPWA وبيانات وصفية', async () => {
   assert.equal((await fetch(base + '/icon.svg')).status, 200);
   const sw = await fetch(base + '/sw.js');
   assert.equal(sw.status, 200);
-  assert.match(await sw.text(), /ghali-v18/);
+  assert.match(await sw.text(), /ghali-v19/);
   const home = await (await fetch(base + '/')).text();
   assert.match(home, /manifest\.webmanifest/);
 });
@@ -960,7 +960,7 @@ test('v6: إخفاء التجريبية بعد الحقيقي ومنع التك�
   assert.equal(list.data.demoListingsHidden, true);
   assert.ok(list.data.listings.length >= 1);
   assert.ok(list.data.listings.every(l => !l.isSeed && !String(l.id).startsWith('seed-')));
-  const js = await (await fetch(base + '/app.js?v=18')).text();
+  const js = await (await fetch(base + '/app.js?v=19')).text();
   assert.doesNotMatch(js, /id="publishAt"|جدولة النشر|وقت النشر المجدول/);
   assert.match(js, /submitPostBtn/);
   assert.match(js, /btn\.disabled = true/);
@@ -1002,10 +1002,10 @@ test('v6: صور المحادثة وإعلانات مشابهة وواتساب �
   assert.ok(convList.data.conversations.some(c => c.id === conv.id && c.lastMessage === '📷 صورة'));
 
   const home = await (await fetch(base + '/')).text();
-  assert.match(home, /styles\.css\?v=18/);
-  assert.match(home, /app\.js\?v=18/);
+  assert.match(home, /styles\.css\?v=19/);
+  assert.match(home, /app\.js\?v=19/);
   assert.match(home, /كيف يعمل الضمان/);
-  const js = await (await fetch(base + '/app.js?v=18')).text();
+  const js = await (await fetch(base + '/app.js?v=19')).text();
   assert.match(js, /سلع مشابهة/);
   assert.match(js, /whatsapp-btn/);
   assert.match(js, /شارك الإعلان في واتساب/);
@@ -1065,7 +1065,7 @@ test('شركات السيارات وموديلاتها: بيانات وفلتر�
   assert.ok(byCustom.data.listings.some(l => l.id === custom.id));
 
   // الواجهة: اختيار متسلسل في النشر/التعديل والفلاتر، بلا جدولة، أصول v11
-  const js = await (await fetch(base + '/app.js?v=18')).text();
+  const js = await (await fetch(base + '/app.js?v=19')).text();
   assert.match(js, /carBrandSelectHtml/);
   assert.match(js, /carModelSelectHtml/);
   assert.match(js, /carSpecChanged/);
@@ -1076,9 +1076,9 @@ test('شركات السيارات وموديلاتها: بيانات وفلتر�
   assert.doesNotMatch(js, /id="publishAt"|وقت النشر المجدول/);
   assert.doesNotMatch(js, /\?\.|\?\?|catch \{/);
   const home = await (await fetch(base + '/')).text();
-  assert.match(home, /styles\.css\?v=18/);
-  assert.match(home, /app\.js\?v=18/);
-  assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v18/);
+  assert.match(home, /styles\.css\?v=19/);
+  assert.match(home, /app\.js\?v=19/);
+  assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v19/);
   assert.equal((await req('/health')).data.version, 8);
 });
 
@@ -1142,7 +1142,7 @@ test('الأقسام الثلاثة عشر ومواصفاتها وإخفاء أ�
   }
 
   // الواجهة: 13 قسمًا وتنبيهات الأقسام الجديدة وأصول v12، بلا قسم «أخرى»
-  const js = await (await fetch(base + '/app.js?v=18')).text();
+  const js = await (await fetch(base + '/app.js?v=19')).text();
   for (const name of ['سيارات', 'أجهزة', 'حيوانات', 'عقارات', 'أثاث', 'مستحضرات تجميل', 'معدات', 'أواني منزلية', 'ملابس وأزياء', 'ساعات ومجوهرات', 'ألعاب إلكترونية', 'خدمات', 'وظائف']) assert.match(js, new RegExp(name));
   assert.doesNotMatch(js, /id:'other'/);
   assert.match(js, /المنتجات المقلدة قد تضر البشرة/);
@@ -1152,9 +1152,9 @@ test('الأقسام الثلاثة عشر ومواصفاتها وإخفاء أ�
   assert.match(js, /الوظائف للإعلانات والتواصل فقط/);
   assert.doesNotMatch(js, /\?\.|\?\?|catch \{/);
   const home = await (await fetch(base + '/')).text();
-  assert.match(home, /styles\.css\?v=18/);
-  assert.match(home, /app\.js\?v=18/);
-  assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v18/);
+  assert.match(home, /styles\.css\?v=19/);
+  assert.match(home, /app\.js\?v=19/);
+  assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v19/);
 });
 
 test('بيانات قسم أخرى القديمة محفوظة لكن مخفية، والوظائف والسيارة الحقيقية ظاهرتان', async () => {
@@ -1214,12 +1214,12 @@ test('الوظائف: لا شراء بالضمان ولا عروض ولا مزا
 });
 
 test('عارض الصور بملء الشاشة: معرض الإعلان وبطاقة ومحادثة وأدلة، وأصول v15', async () => {
-  const js = await (await fetch(base + '/app.js?v=18')).text();
-  const css = await (await fetch(base + '/styles.css?v=18')).text();
+  const js = await (await fetch(base + '/app.js?v=19')).text();
+  const css = await (await fetch(base + '/styles.css?v=19')).text();
   const home = await (await fetch(base + '/')).text();
-  assert.match(home, /styles\.css\?v=18/);
-  assert.match(home, /app\.js\?v=18/);
-  assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v18/);
+  assert.match(home, /styles\.css\?v=19/);
+  assert.match(home, /app\.js\?v=19/);
+  assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v19/);
   // العارض نفسه: إغلاق، أسهم، عداد عربي، سحب، لوحة مفاتيح، إغلاق بالضغط خارج الصورة، منع قائمة السياق
   for (const marker of ['lightbox-close', 'lightbox-prev', 'lightbox-next', 'lightbox-counter', 'arabicNum',
     'touchstart', 'touchend', "e.key === 'Escape'", "e.key === 'ArrowLeft'", "e.key === 'ArrowRight'",
@@ -1246,7 +1246,7 @@ test('أمان: رؤوس حماية وكوكي جلسة HttpOnly وخروج وت
   assert.equal(home.headers.get('x-frame-options'), 'DENY');
   assert.ok(home.headers.get('referrer-policy'));
   assert.ok(home.headers.get('permissions-policy'));
-  const js = await (await fetch(base + '/app.js?v=18')).text();
+  const js = await (await fetch(base + '/app.js?v=19')).text();
   assert.doesNotMatch(js, /storageSet\('souqToken'/);
   assert.doesNotMatch(js, /sessionStorage/);
 

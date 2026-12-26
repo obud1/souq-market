@@ -123,16 +123,16 @@ test('v8: فلترة السيارات بالشركة والموديل والسن
     assert.equal(rows.data.listings[0].title, 'كامري الرياض 2020');
 
     const home = await (await fetch(base + '/')).text();
-    assert.match(home, /app\.js\?v=18/);
-    assert.match(home, /styles\.css\?v=18/);
+    assert.match(home, /app\.js\?v=19/);
+    assert.match(home, /styles\.css\?v=19/);
     assert.match(home, /id="bottomNav"/);
     assert.match(home, /كل الأقسام/);
     assert.match(home, /انشر إعلان/);
     assert.match(home, /الإشعارات/);
     assert.match(home, /الرسائل/);
-    assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v18/);
+    assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v19/);
 
-    const js = await (await fetch(base + '/app.js?v=18')).text();
+    const js = await (await fetch(base + '/app.js?v=19')).text();
     assert.match(js, /cat-tiles/);
     assert.match(js, /chips-row/);
     assert.match(js, /setBrand/);
@@ -147,10 +147,10 @@ test('v8: فلترة السيارات بالشركة والموديل والسن
     assert.doesNotMatch(js, /\?\./); // توافق ES2018
     assert.doesNotMatch(js, /catch \{/);
 
-    const css = await (await fetch(base + '/styles.css?v=18')).text();
+    const css = await (await fetch(base + '/styles.css?v=19')).text();
     assert.match(css, /#bottomNav/);
     assert.match(css, /\.gallery img\{[^}]*width:100%/);
-    assert.match(css, /\.listing-list \.card \.thumb\{[^}]*width:200px[^}]*object-fit:cover/);
+    assert.match(css, /\.listing-list \.card \.thumb\{[^}]*width:160px[^}]*object-fit:cover/);
   } finally { app.server.close(); }
 });
 
@@ -195,13 +195,13 @@ test('v8: لوجو البائع/المعرض — رفع، ظهور في الإع
     assert.equal((await fetch(base + up.data.logo)).status, 200);
 
     // واجهة الرفع موجودة والأصول ما زالت v18
-    const js = await (await fetch(base + '/app.js?v=18')).text();
+    const js = await (await fetch(base + '/app.js?v=19')).text();
     assert.match(js, /pickLogo/);
     assert.match(js, /removeLogo/);
     assert.match(js, /sellerLogo/);
     assert.match(js, /لوجو المعرض/);
     assert.doesNotMatch(js, /\?\./);
-    const css = await (await fetch(base + '/styles.css?v=18')).text();
+    const css = await (await fetch(base + '/styles.css?v=19')).text();
     assert.match(css, /\.seller-mini/);
     assert.match(css, /\.seller-logo-img\{[^}]*object-fit:cover/);
 
