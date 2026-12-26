@@ -208,7 +208,7 @@ const CAR_MAKES = {
 
 const CONFIRM_WINDOW_MS = 3 * 24 * 60 * 60 * 1000;
 const APP_VERSION = 8;
-const ASSET_VERSION = 15;
+const ASSET_VERSION = 20;
 // صور الإعلان: عدد مفتوح (طلب Obud 2026-12-26). الحماية على حجم كل صورة ومجموع طلب واحد،
 // ويمكن إضافة المزيد بالتعديل على دفعات. MAX_IMAGES يبقى لصور المحادثة/أدلة النزاع فقط.
 const MAX_IMAGES = 5;
@@ -264,7 +264,7 @@ function seedListings() {
 function emptyStore() {
   return { users: [], sessions: [], listings: seedListings(), favorites: {}, orders: [], transactions: [],
     conversations: [], messages: [], offers: [], ratings: [], notifications: [], reports: [],
-    bids: [], walletTransactions: [], savedSearches: [], verificationRequests: [], coupons: [], fraudFlags: [], auditLog: [], comments: [], follows: [],
+    bids: [], walletTransactions: [], savedSearches: [], verificationRequests: [], coupons: [], fraudFlags: [], auditLog: [], comments: [], follows: [], resetTokens: [],
     settings: { preModeration: false, bannedWords: ['حوّل خارج التطبيق', 'تحويل خارج التطبيق', 'ادفع خارج المنصة'], bannedWordAction: 'block' } };
 }
 
@@ -303,6 +303,17 @@ function createApp(options = {}) {
   const googleRedirectUriEnv = options.googleRedirectUri || process.env.GOOGLE_REDIRECT_URI || '';
   const publicBaseUrl = String(options.publicBaseUrl || process.env.PUBLIC_BASE_URL || '').replace(/\/+$/, '');
   const googleEnabled = !!(googleClientId && googleClientSecret && fetchImpl);
+  // ---- استعادة كلمة المرور بالإيميل عبر Brevo (اختيارية، بمتغيرات البيئة فقط) ----
+  // بدون BREVO_API_KEY + MAIL_FROM تبقى الميزة خامدة: رد عام دائمًا ولا يُرسل شيء.
+  const brevoApiKey = options.brevoApiKey || process.env.BREVO_API_KEY || '';
+  const mailFrom = String(options.mailFrom || process.env.MAIL_FROM || '').trim().toLowerCase();
+  const mailFromName = String(options.mailFromName || process.env.MAIL_FROM_NAME || 'غالي').trim() || 'غالي';
+  const appBaseUrl = (() => {
+    const raw = String(options.appUrl || process.env.APP_URL || publicBaseUrl || '').trim().replace(/\/+$/, '');
+    if (!raw) return '';
+    try { const u = new URL(raw); return (u.protocol === 'http:' || u.protocol === 'https:') ? raw : ''; }
+    catch (e) { return ''; }
+  })();
   const commissionPctText = () => String(Math.round(commissionRate * 10000) / 100);
 
   let store;
@@ -310,9 +321,13 @@ function createApp(options = {}) {
   catch { store = emptyStore(); }
   function normalizeStore() {
   // ترقية بيانات v1 وv2 إلى v3
-  for (const k of ['users', 'sessions', 'listings', 'orders', 'transactions', 'conversations', 'messages', 'offers', 'ratings', 'notifications', 'reports', 'bids', 'walletTransactions', 'savedSearches', 'verificationRequests', 'coupons', 'fraudFlags', 'auditLog', 'comments', 'follows'])
+  for (const k of ['users', 'sessions', 'listings', 'orders', 'transactions', 'conversations', 'messages', 'offers', 'ratings', 'notifications', 'reports', 'bids', 'walletTransactions', 'savedSearches', 'verificationRequests', 'coupons', 'fraudFlags', 'auditLog', 'comments', 'follows', 'resetTokens'])
     if (!Array.isArray(store[k])) store[k] = [];
   if (!store.favorites || typeof store.favorites !== 'object') store.favorites = {};
+  // رموز استعادة كلمة المرور: هاشات فقط، وتُحذف المنتهية/المستخدمة/المشوّهة عند أي ترقية/استعادة
+  store.resetTokens = store.resetTokens.filter(x => x && typeof x.userId === 'string'
+    && typeof x.tokenHash === 'string' && /^[a-f0-9]{64}$/.test(x.tokenHash)
+    && typeof x.expiresAt === 'number' && x.expiresAt > nowFn() && !x.usedAt);
   // ترقية v3 إلى v4
   if (!store.settings || typeof store.settings !== 'object') store.settings = {};
   if (store.settings.preModeration === undefined) store.settings.preModeration = false;
@@ -1017,7 +1032,7 @@ function createApp(options = {}) {
     }
     if (method === 'GET' && p === '/sw.js') {
       res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Service-Worker-Allowed': '/', 'Cache-Control': 'no-cache', ...res._secHeaders });
-      return res.end("const C='ghali-v19';self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(['/','/app.js?v=19','/styles.css?v=19','/manifest.webmanifest','/icon.svg'])).then(()=>self.skipWaiting()))});"
+      return res.end("const C='ghali-v20';self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(['/','/app.js?v=20','/styles.css?v=20','/manifest.webmanifest','/icon.svg'])).then(()=>self.skipWaiting()))});"
         + "self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});"
         + "self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||e.request.url.includes('/api/'))return;e.respondWith(fetch(e.request).then(r=>{const cp=r.clone();caches.open(C).then(c=>c.put(e.request,cp));return r}).catch(()=>caches.match(e.request)))})");
     }
@@ -1048,7 +1063,7 @@ function createApp(options = {}) {
         + '<meta property="og:image" content="' + escHtml(img) + '">'
         + '<meta name="twitter:card" content="summary_large_image">'
         + '<link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon.svg">'
-        + '<link rel="stylesheet" href="/styles.css?v=19"></head><body>'
+        + '<link rel="stylesheet" href="/styles.css?v=20"></head><body>'
         + '<header><div class="header-inner"><div class="brand-row"><div class="brand-mark">غ</div><div><div class="logo">غالي<span class="logo-dot">.</span></div><div class="tagline">بيع واشترِ بضمان</div></div></div></div></header>'
         + '<main><div class="panel"><div class="big-icon">' + escHtml(l.icon) + '</div>'
         + '<h2>' + escHtml(l.title) + '</h2><div class="price" style="font-size:26px">' + l.price + ' ر.س</div>'
@@ -1097,7 +1112,7 @@ function createApp(options = {}) {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', ...res._secHeaders });
       return res.end('<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">'
         + '<meta name="viewport" content="width=device-width, initial-scale=1"><title>' + escHtml(title) + ' — غالي</title>'
-        + '<link rel="stylesheet" href="/styles.css?v=19"></head><body>'
+        + '<link rel="stylesheet" href="/styles.css?v=20"></head><body>'
         + '<header><div class="header-inner"><div class="brand-row"><div class="brand-mark">غ</div><div><div class="logo">غالي<span class="logo-dot">.</span></div><div class="tagline">بيع واشترِ بضمان</div></div></div></div></header>'
         + '<main><div class="panel"><h2>' + escHtml(title) + '</h2>'
         + '<div class="msg err">⚠️ مسودة للنسخة التجريبية — تحتاج مراجعة واعتمادًا قانونيًا قبل الإنتاج الحقيقي، والدفع حاليًا محاكاة بدون فلوس حقيقية.</div>'
@@ -1108,7 +1123,7 @@ function createApp(options = {}) {
     }
     if (p === '/health') return send(res, 200, { ok: true, app: 'ghali-market', version: APP_VERSION,
       persistence: { mode: persistence.mode, ready: persistence.ready, degraded: !!persistence.lastError } });
-    if (p === '/api/meta') return send(res, 200, { categories: CATEGORIES, cities: CITIES, commissionRate, featuredPricePerDay, shippingFee, storePricePerMonth, freeListingLimit, storeListingLimit, maxImages: null, maxImageBytes: MAX_IMAGE_BYTES, googleEnabled, persistenceMode: persistence.mode,
+    if (p === '/api/meta') return send(res, 200, { categories: CATEGORIES, cities: CITIES, commissionRate, featuredPricePerDay, shippingFee, storePricePerMonth, freeListingLimit, storeListingLimit, maxImages: null, maxImageBytes: MAX_IMAGE_BYTES, googleEnabled, passwordResetEnabled: !!(brevoApiKey && isValidEmail(mailFrom) && fetchImpl), persistenceMode: persistence.mode,
       specFields: SPEC_FIELDS, carMakes: CAR_MAKES, preModeration: !!store.settings.preModeration, version: APP_VERSION, demo: true });
 
     // ---- الحسابات ----
@@ -1284,6 +1299,100 @@ function createApp(options = {}) {
       store.sessions = store.sessions.filter(x => x.userId !== u.id); // إبطال كل الجلسات
       persist();
       return send(res, 200, { ok: true, note: 'تم تغيير كلمة المرور وإنهاء كل الجلسات — سجل الدخول من جديد' },
+        { 'Set-Cookie': sessionCookie(req, '', 0) });
+    }
+    // ---- استعادة كلمة المرور بالإيميل (Brevo) ----
+    // الرد عام دائمًا حتى لا يُكشف وجود الحساب؛ الرمز الخام لا يُحفظ ولا يُسجَّل، هاشه فقط.
+    const RESET_GENERIC = 'إذا كان هذا الإيميل مسجلًا عندنا، أرسلنا له رابط استعادة كلمة المرور. افتح إيميلك واضغط الرابط خلال ساعة.';
+    function resetLink(req, token) {
+      let base = appBaseUrl;
+      if (!base) {
+        const hostOk = /^[a-zA-Z0-9.-]+(:\d{1,5})?$/.test(String(req.headers.host || ''));
+        base = (isHttps(req) ? 'https://' : 'http://') + (hostOk ? req.headers.host : 'localhost');
+      }
+      return base + '/?reset=' + encodeURIComponent(token);
+    }
+    async function sendResetEmail(user, link) {
+      if (!brevoApiKey || !isValidEmail(mailFrom) || !fetchImpl) return false; // خامدة بدون إعداد
+      const escHtml = (t) => String(t == null ? '' : t).replace(/[&<>"']/g,
+        c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+      const r = await fetchImpl('https://api.brevo.com/v3/smtp/email', {
+        method: 'POST',
+        headers: { 'api-key': brevoApiKey, 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({
+          sender: { name: mailFromName, email: mailFrom },
+          to: [{ email: user.email, name: user.name || '' }],
+          subject: 'استعادة كلمة المرور في غالي',
+          textContent: 'أهلًا ' + (user.name || '') + '،\n\nطلبت استعادة كلمة مرور حسابك في غالي. افتح الرابط التالي لتعيين كلمة مرور جديدة (صالح لمدة ساعة واحدة):\n'
+            + link + '\n\nإذا لم تطلب الاستعادة، تجاهل هذا الإيميل وكلمة مرورك لن تتغير.',
+          htmlContent: '<div dir="rtl" style="font-family:Arial,sans-serif;line-height:1.9">'
+            + '<p>أهلًا ' + escHtml(user.name || '') + '،</p>'
+            + '<p>طلبت استعادة كلمة مرور حسابك في <b>غالي</b>. اضغط الزر التالي لتعيين كلمة مرور جديدة (الرابط صالح لمدة ساعة واحدة):</p>'
+            + '<p><a href="' + escHtml(link) + '" style="display:inline-block;background:#6d28d9;color:#fff;padding:12px 26px;border-radius:12px;text-decoration:none;font-weight:bold">تعيين كلمة مرور جديدة</a></p>'
+            + '<p>أو انسخ هذا الرابط في متصفحك:<br>' + escHtml(link) + '</p>'
+            + '<p>إذا لم تطلب الاستعادة، تجاهل هذا الإيميل وكلمة مرورك لن تتغير.</p></div>',
+        }),
+      });
+      if (!r.ok) throw new Error('Brevo HTTP ' + r.status);
+      return true;
+    }
+    if (p === '/api/auth/forgot' && method === 'POST') {
+      const b = await readBody(req) || {};
+      const email = normalizeEmail(b.email);
+      const ipKey = 'forgot-ip:' + clientIp(req);
+      const emailKey = 'forgot-email:' + email;
+      if (authRateLimited(ipKey, 20, 3600e3) || (email && authRateLimited(emailKey, 5, 3600e3)))
+        return send(res, 429, { error: 'محاولات استعادة كثيرة — انتظر قليلًا ثم حاول مجددًا' });
+      recordAuthAttempt(ipKey);
+      if (email) recordAuthAttempt(emailKey);
+      const user = isValidEmail(email)
+        ? store.users.find(u => u.email && u.email.toLowerCase() === email) : null;
+      if (user && user.pwHash && user.salt) {
+        // رمز جديد يلغي أي روابط سابقة لهذا الحساب، ويُحفظ هاشه فقط لمدة ساعة
+        store.resetTokens = store.resetTokens.filter(x => x.userId !== user.id && !x.usedAt && x.expiresAt > nowFn());
+        const token = crypto.randomBytes(32).toString('hex');
+        store.resetTokens.push({ id: id('reset'), userId: user.id, tokenHash: tokenHash(token),
+          createdAt: nowFn(), expiresAt: nowFn() + 3600e3, usedAt: null });
+        persist();
+        try { await sendResetEmail(user, resetLink(req, token)); }
+        catch (e) { console.error('Ghali password reset email failed:', e.message); }
+      } else {
+        tokenHash(crypto.randomBytes(32).toString('hex')); // عمل مماثل حتى لا يفضح التوقيت وجود الحساب
+      }
+      return send(res, 200, { ok: true, message: RESET_GENERIC });
+    }
+    if (p === '/api/auth/reset' && method === 'POST') {
+      const b = await readBody(req) || {};
+      const token = String(b.token || '').trim();
+      const next = String(b.newPassword || '');
+      const ipKey = 'reset-ip:' + clientIp(req);
+      if (authRateLimited(ipKey, 20, 15 * 60e3))
+        return send(res, 429, { error: 'محاولات كثيرة — انتظر 15 دقيقة ثم اطلب رابطًا جديدًا' });
+      if (next.length < 8 || next.length > 200)
+        return send(res, 400, { error: 'كلمة المرور الجديدة 8 أحرف على الأقل' });
+      recordAuthAttempt(ipKey);
+      const invalid = () => send(res, 400, { error: 'رابط الاستعادة غير صالح أو منتهي — اطلب رابطًا جديدًا من «نسيت كلمة السر؟»' });
+      if (!token || token.length > 200) return invalid();
+      const hash = tokenHash(token);
+      const entry = store.resetTokens.find(x => x.tokenHash === hash);
+      if (!entry || entry.usedAt || !(entry.expiresAt > nowFn())) {
+        store.resetTokens = store.resetTokens.filter(x => !x.usedAt && x.expiresAt > nowFn());
+        persist();
+        return invalid();
+      }
+      const user = store.users.find(u => u.id === entry.userId);
+      if (!user || !user.pwHash) {
+        store.resetTokens = store.resetTokens.filter(x => x.userId !== entry.userId);
+        persist();
+        return invalid();
+      }
+      user.salt = crypto.randomBytes(16).toString('hex');
+      user.pwHash = hashPw(next, user.salt); user.pwVersion = 2;
+      store.resetTokens = store.resetTokens.filter(x => x.userId !== user.id); // الرمز لمرة واحدة
+      store.sessions = store.sessions.filter(x => x.userId !== user.id); // إبطال كل الجلسات
+      if (user.email) clearAuthAttempts('login-id:' + user.email.toLowerCase());
+      persist();
+      return send(res, 200, { ok: true, message: 'تم تعيين كلمة المرور الجديدة — سجل الدخول بها الآن' },
         { 'Set-Cookie': sessionCookie(req, '', 0) });
     }
     if (p === '/api/me') {
@@ -2360,7 +2469,7 @@ function createApp(options = {}) {
           'Content-Disposition': 'attachment; filename="ghali-backup-' + new Date(nowFn()).toISOString().slice(0, 10) + '.json"' });
         // لا تُصدَّر الجلسات أبدًا؛ الهاشات تبقى للاستعادة فقط فاحفظ الملف مشفرًا
         return res.end(JSON.stringify({ app: 'ghali-market', version: APP_VERSION, exportedAt: nowFn(),
-          store: { ...store, sessions: [] } }, null, 2));
+          store: { ...store, sessions: [], resetTokens: [] } }, null, 2));
       }
       if (p === '/api/admin/restore' && method === 'POST') {
         const b = await readBody(req);
@@ -2392,6 +2501,7 @@ function createApp(options = {}) {
         const safetyFile = dataFile + '.pre-restore-' + new Date(nowFn()).toISOString().replace(/[:.]/g, '-') + '.json';
         fs.writeFileSync(safetyFile, JSON.stringify(store, null, 2), { mode: 0o600 });
         candidate.sessions = []; // لا تُستعاد الجلسات: الجميع يسجل دخوله من جديد
+        candidate.resetTokens = []; // ولا رموز الاستعادة: تُطلب روابط جديدة بعد الاستعادة
         store = candidate;
         normalizeStore();
         audit('restore', 'استعاد الأدمن نسخة احتياطية (' + store.users.length + ' مستخدم، ' + store.listings.length + ' إعلان) ونسخة الأمان: ' + path.basename(safetyFile));

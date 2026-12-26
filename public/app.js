@@ -1,7 +1,7 @@
 'use strict';
 const $ = (s) => document.querySelector(s);
 const app = $('#app');
-let meta = { categories: [{id:'cars',name:'سيارات',icon:'🚗'},{id:'electronics',name:'أجهزة',icon:'📱'},{id:'animals',name:'حيوانات',icon:'🐾'},{id:'realestate',name:'عقارات',icon:'🏠'},{id:'furniture',name:'أثاث',icon:'🛋️'},{id:'cosmetics',name:'مستحضرات تجميل',icon:'💄'},{id:'equipment',name:'معدات',icon:'🏗️'},{id:'kitchenware',name:'أواني منزلية',icon:'🍳'},{id:'fashion',name:'ملابس وأزياء',icon:'👗'},{id:'watches',name:'ساعات ومجوهرات',icon:'⌚'},{id:'gaming',name:'ألعاب إلكترونية',icon:'🎮'},{id:'services',name:'خدمات',icon:'🛠️'},{id:'jobs',name:'وظائف',icon:'💼'}], cities: ['الرياض','جدة','مكة المكرمة','المدينة المنورة','الدمام','الخبر','الطائف','تبوك','أبها','حائل','القصيم','جازان'], commissionRate: 0.025, featuredPricePerDay: 20, shippingFee: 30, storePricePerMonth: 99, freeListingLimit: 5, storeListingLimit: 50, maxImages: null, maxImageBytes: 2097152, googleEnabled: false, specFields: {}, carMakes: {}, preModeration: false };
+let meta = { categories: [{id:'cars',name:'سيارات',icon:'🚗'},{id:'electronics',name:'أجهزة',icon:'📱'},{id:'animals',name:'حيوانات',icon:'🐾'},{id:'realestate',name:'عقارات',icon:'🏠'},{id:'furniture',name:'أثاث',icon:'🛋️'},{id:'cosmetics',name:'مستحضرات تجميل',icon:'💄'},{id:'equipment',name:'معدات',icon:'🏗️'},{id:'kitchenware',name:'أواني منزلية',icon:'🍳'},{id:'fashion',name:'ملابس وأزياء',icon:'👗'},{id:'watches',name:'ساعات ومجوهرات',icon:'⌚'},{id:'gaming',name:'ألعاب إلكترونية',icon:'🎮'},{id:'services',name:'خدمات',icon:'🛠️'},{id:'jobs',name:'وظائف',icon:'💼'}], cities: ['الرياض','جدة','مكة المكرمة','المدينة المنورة','الدمام','الخبر','الطائف','تبوك','أبها','حائل','القصيم','جازان'], commissionRate: 0.025, featuredPricePerDay: 20, shippingFee: 30, storePricePerMonth: 99, freeListingLimit: 5, storeListingLimit: 50, maxImages: null, maxImageBytes: 2097152, googleEnabled: false, passwordResetEnabled: false, specFields: {}, carMakes: {}, preModeration: false };
 function storageGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
 function storageSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
 function storageRemove(k) { try { localStorage.removeItem(k); } catch (e) {} }
@@ -305,6 +305,7 @@ function needLogin() {
   <label for="u">الإيميل</label><input id="u" type="email" inputmode="email" autocomplete="email" placeholder="name@example.com">
   <label for="p">كلمة المرور</label><input id="p" type="password" autocomplete="current-password">
   <div id="m"></div><button class="btn btn-big" onclick="login()">دخول</button>
+  <button type="button" class="link-btn" onclick="showForgot()">نسيت كلمة السر؟</button>
   <hr><h3>جديد هنا؟ حساب جديد بالإيميل</h3>
   <label for="rn">الاسم الظاهر</label><input id="rn" autocomplete="name" placeholder="مثال: عبود">
   <label for="re">الإيميل</label><input id="re" type="email" inputmode="email" autocomplete="email" placeholder="name@example.com">
@@ -324,6 +325,45 @@ window.register = async () => {
     me = d.user;
     renderAuth(); refreshBadges(); show('home');
   } catch (e) { $('#m').innerHTML = msg(e.message, false); }
+};
+window.showForgot = () => {
+  const prefill = $('#u') ? $('#u').value : '';
+  app.innerHTML = `<div class="panel auth-panel"><div class="panel-kicker">أهلًا بك في غالي</div><h2>🔑 استعادة كلمة السر</h2>
+  <p class="meta">اكتب إيميل حسابك وسنرسل له رابطًا لتعيين كلمة مرور جديدة (صالح لمدة ساعة).</p>
+  <label for="forgotEmail">الإيميل</label><input id="forgotEmail" type="email" inputmode="email" autocomplete="email" placeholder="name@example.com" value="${esc(prefill)}">
+  <div id="forgotMsg"></div><button class="btn btn-big" onclick="sendForgot()">إرسال رابط الاستعادة</button>
+  <button type="button" class="link-btn" onclick="needLogin()">رجوع لتسجيل الدخول</button></div>`;
+};
+window.sendForgot = async () => {
+  try {
+    const d = await api('/api/auth/forgot', { method: 'POST', body: JSON.stringify({ email: $('#forgotEmail').value }) });
+    $('#forgotMsg').innerHTML = msg(d.message || 'إذا كان هذا الإيميل مسجلًا عندنا، أرسلنا له رابط استعادة كلمة المرور. افتح إيميلك واضغط الرابط خلال ساعة.');
+  } catch (e) { $('#forgotMsg').innerHTML = msg(e.message, false); }
+};
+let pendingResetToken = '';
+function showReset(token) {
+  pendingResetToken = token;
+  app.innerHTML = `<div class="panel auth-panel"><div class="panel-kicker">أهلًا بك في غالي</div><h2>🔑 كلمة مرور جديدة</h2>
+  <p class="meta">اكتب كلمة مرور جديدة لحسابك (8 أحرف على الأقل)، وبعدها سجل الدخول بها.</p>
+  <label for="resetPassword">كلمة المرور الجديدة</label><input id="resetPassword" type="password" autocomplete="new-password" placeholder="8 أحرف على الأقل">
+  <label for="resetPassword2">تأكيد كلمة المرور</label><input id="resetPassword2" type="password" autocomplete="new-password" placeholder="اكتبها مرة أخرى">
+  <div id="resetMsg"></div><button class="btn btn-big" onclick="submitReset()">حفظ كلمة المرور الجديدة</button>
+  <button type="button" class="link-btn" onclick="needLogin()">رجوع لتسجيل الدخول</button></div>`;
+}
+window.showReset = showReset;
+window.submitReset = async () => {
+  const next = $('#resetPassword').value;
+  if (next.length < 8) { $('#resetMsg').innerHTML = msg('كلمة المرور الجديدة 8 أحرف على الأقل', false); return; }
+  if (next !== $('#resetPassword2').value) { $('#resetMsg').innerHTML = msg('كلمتا المرور غير متطابقتين — اكتبهما بنفس الشكل', false); return; }
+  try {
+    const d = await api('/api/auth/reset', { method: 'POST', body: JSON.stringify({ token: pendingResetToken, newPassword: next }) });
+    pendingResetToken = '';
+    me = null; favIds = new Set(); renderAuth();
+    try { history.replaceState(null, '', location.pathname); } catch (e) {}
+    app.innerHTML = `<div class="panel auth-panel"><div class="panel-kicker">أهلًا بك في غالي</div><h2>✅ تم تغيير كلمة المرور</h2>`
+      + msg(d.message || 'تم تعيين كلمة المرور الجديدة — سجل الدخول بها الآن')
+      + `<button class="btn btn-big" onclick="needLogin()">تسجيل الدخول</button></div>`;
+  } catch (e) { $('#resetMsg').innerHTML = msg(e.message, false); }
 };
 window.logout = async () => { try { await api('/api/logout', { method: 'POST', body: '{}' }); } catch (e) {}
   me = null; favIds = new Set(); renderAuth(); show('home'); };
@@ -1419,6 +1459,8 @@ window.initApp = async function () {
     metaLoaded = true;
   } catch (e) {
     renderAuth();
+    const resetOnError = new URLSearchParams(location.search).get('reset');
+    if (resetOnError && !userNavigated) { showReset(resetOnError); return; }
     if (!userNavigated) {
       app.innerHTML = '<div class="panel error-box"><div class="error-icon">📡</div><h2>تعذّر الاتصال بالخادم</h2><p>تأكد من اتصال الإنترنت ثم حاول مرة أخرى. يمكنك أيضًا فتح تبويب «انشر إعلان» وسيعمل بعد تسجيل الدخول.</p><button class="btn" onclick="initApp()">إعادة المحاولة</button></div>';
     }
@@ -1432,6 +1474,8 @@ window.initApp = async function () {
   } catch (e) {}
   if (userNavigated) { show(currentView); return; }
   userNavigated = false;
+  const resetToken = new URLSearchParams(location.search).get('reset');
+  if (resetToken) { showReset(resetToken); userNavigated = false; return; }
   const adId = new URLSearchParams(location.search).get('ad');
   if (adId) { show('home'); Promise.resolve().then(function () { return detail(adId); }).catch(function () { show('home'); }); }
   else show('home');
