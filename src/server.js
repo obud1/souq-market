@@ -26,7 +26,37 @@ const LEGACY_CATEGORIES = [
 ];
 const VISIBLE_CATEGORY_IDS = CATEGORIES.map(c => c.id);
 const isVisibleCategory = (id) => VISIBLE_CATEGORY_IDS.includes(id);
-const CITIES = ['الرياض', 'جدة', 'مكة المكرمة', 'المدينة المنورة', 'الدمام', 'الخبر', 'الطائف', 'تبوك', 'أبها', 'حائل', 'القصيم', 'جازان'];
+// كل مدن ومحافظات السعودية (المناطق الثلاث عشرة) — الأسماء الأولى كما كانت حتى لا تتأثر الإعلانات الحالية
+const CITIES = [
+  // المدن الحالية
+  'الرياض', 'جدة', 'مكة المكرمة', 'المدينة المنورة', 'الدمام', 'الخبر', 'الطائف', 'تبوك', 'أبها', 'حائل', 'القصيم', 'جازان',
+  // منطقة الرياض
+  'الدرعية', 'الخرج', 'الدوادمي', 'المجمعة', 'القويعية', 'وادي الدواسر', 'الأفلاج', 'الزلفي', 'شقراء', 'حوطة بني تميم', 'عفيف', 'السليل', 'ضرما', 'المزاحمية', 'رماح', 'ثادق', 'حريملاء', 'الحريق', 'الغاط', 'مرات',
+  // منطقة مكة المكرمة
+  'رابغ', 'القنفذة', 'الليث', 'الجموم', 'خليص', 'الكامل', 'الخرمة', 'رنية', 'تربة', 'المويه', 'ميسان', 'أضم', 'العرضيات', 'بحرة',
+  // منطقة المدينة المنورة
+  'ينبع', 'العلا', 'المهد', 'الحناكية', 'بدر', 'خيبر', 'العيص', 'وادي الفرع',
+  // منطقة القصيم
+  'بريدة', 'عنيزة', 'الرس', 'المذنب', 'البكيرية', 'البدائع', 'الأسياح', 'النبهانية', 'الشماسية', 'عيون الجواء', 'رياض الخبراء', 'عقلة الصقور', 'ضرية',
+  // المنطقة الشرقية
+  'الظهران', 'الأحساء', 'الهفوف', 'المبرز', 'القطيف', 'الجبيل', 'حفر الباطن', 'الخفجي', 'رأس تنورة', 'بقيق', 'النعيرية', 'قرية العليا', 'العديد',
+  // منطقة عسير
+  'خميس مشيط', 'بيشة', 'النماص', 'محايل عسير', 'ظهران الجنوب', 'سراة عبيدة', 'رجال ألمع', 'بلقرن', 'أحد رفيدة', 'تثليث', 'البرك', 'بارق', 'المجاردة', 'تنومة', 'طريب', 'الحرجة', 'الفرشة',
+  // منطقة تبوك
+  'ضباء', 'الوجه', 'أملج', 'حقل', 'تيماء', 'البدع',
+  // منطقة حائل
+  'بقعاء', 'الغزالة', 'الشنان', 'الحائط', 'السليمي', 'الشملي', 'موقق', 'سميراء',
+  // منطقة الحدود الشمالية
+  'عرعر', 'رفحاء', 'طريف', 'العويقيلة',
+  // منطقة جازان
+  'صبيا', 'أبو عريش', 'صامطة', 'بيش', 'الدرب', 'الحرث', 'ضمد', 'الريث', 'الدائر', 'العيدابي', 'العارضة', 'أحد المسارحة', 'فرسان', 'فيفا', 'هروب', 'الطوال',
+  // منطقة نجران
+  'نجران', 'شرورة', 'حبونا', 'بدر الجنوب', 'يدمة', 'ثار', 'خباش', 'الخرخير',
+  // منطقة الباحة
+  'الباحة', 'بلجرشي', 'المندق', 'المخواة', 'قلوة', 'العقيق', 'القرى', 'غامد الزناد', 'الحجرة', 'بني حسن',
+  // منطقة الجوف
+  'سكاكا', 'القريات', 'دومة الجندل', 'طبرجل',
+];
 // مواصفات حسب القسم (v4): تُحفظ في الإعلان وتُعرض ويُصفّى بها
 const SPEC_FIELDS = {
   cars: [
@@ -1032,7 +1062,7 @@ function createApp(options = {}) {
     }
     if (method === 'GET' && p === '/sw.js') {
       res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Service-Worker-Allowed': '/', 'Cache-Control': 'no-cache', ...res._secHeaders });
-      return res.end("const C='ghali-v20';self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(['/','/app.js?v=20','/styles.css?v=20','/manifest.webmanifest','/icon.svg'])).then(()=>self.skipWaiting()))});"
+      return res.end("const C='ghali-v21';self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(['/','/app.js?v=21','/styles.css?v=21','/manifest.webmanifest','/icon.svg'])).then(()=>self.skipWaiting()))});"
         + "self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});"
         + "self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||e.request.url.includes('/api/'))return;e.respondWith(fetch(e.request).then(r=>{const cp=r.clone();caches.open(C).then(c=>c.put(e.request,cp));return r}).catch(()=>caches.match(e.request)))})");
     }
@@ -1063,7 +1093,7 @@ function createApp(options = {}) {
         + '<meta property="og:image" content="' + escHtml(img) + '">'
         + '<meta name="twitter:card" content="summary_large_image">'
         + '<link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon.svg">'
-        + '<link rel="stylesheet" href="/styles.css?v=20"></head><body>'
+        + '<link rel="stylesheet" href="/styles.css?v=21"></head><body>'
         + '<header><div class="header-inner"><div class="brand-row"><div class="brand-mark">غ</div><div><div class="logo">غالي<span class="logo-dot">.</span></div><div class="tagline">بيع واشترِ بضمان</div></div></div></div></header>'
         + '<main><div class="panel"><div class="big-icon">' + escHtml(l.icon) + '</div>'
         + '<h2>' + escHtml(l.title) + '</h2><div class="price" style="font-size:26px">' + l.price + ' ر.س</div>'
@@ -1112,7 +1142,7 @@ function createApp(options = {}) {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', ...res._secHeaders });
       return res.end('<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">'
         + '<meta name="viewport" content="width=device-width, initial-scale=1"><title>' + escHtml(title) + ' — غالي</title>'
-        + '<link rel="stylesheet" href="/styles.css?v=20"></head><body>'
+        + '<link rel="stylesheet" href="/styles.css?v=21"></head><body>'
         + '<header><div class="header-inner"><div class="brand-row"><div class="brand-mark">غ</div><div><div class="logo">غالي<span class="logo-dot">.</span></div><div class="tagline">بيع واشترِ بضمان</div></div></div></div></header>'
         + '<main><div class="panel"><h2>' + escHtml(title) + '</h2>'
         + '<div class="msg err">⚠️ مسودة للنسخة التجريبية — تحتاج مراجعة واعتمادًا قانونيًا قبل الإنتاج الحقيقي، والدفع حاليًا محاكاة بدون فلوس حقيقية.</div>'

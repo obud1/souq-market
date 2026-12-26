@@ -123,16 +123,16 @@ test('v8: فلترة السيارات بالشركة والموديل والسن
     assert.equal(rows.data.listings[0].title, 'كامري الرياض 2020');
 
     const home = await (await fetch(base + '/')).text();
-    assert.match(home, /app\.js\?v=20/);
-    assert.match(home, /styles\.css\?v=20/);
+    assert.match(home, /app\.js\?v=21/);
+    assert.match(home, /styles\.css\?v=21/);
     assert.match(home, /id="bottomNav"/);
     assert.match(home, /كل الأقسام/);
     assert.match(home, /انشر إعلان/);
     assert.match(home, /الإشعارات/);
     assert.match(home, /الرسائل/);
-    assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v20/);
+    assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v21/);
 
-    const js = await (await fetch(base + '/app.js?v=20')).text();
+    const js = await (await fetch(base + '/app.js?v=21')).text();
     assert.match(js, /cat-tiles/);
     assert.match(js, /chips-row/);
     assert.match(js, /setBrand/);
@@ -147,7 +147,7 @@ test('v8: فلترة السيارات بالشركة والموديل والسن
     assert.doesNotMatch(js, /\?\./); // توافق ES2018
     assert.doesNotMatch(js, /catch \{/);
 
-    const css = await (await fetch(base + '/styles.css?v=20')).text();
+    const css = await (await fetch(base + '/styles.css?v=21')).text();
     assert.match(css, /#bottomNav/);
     assert.match(css, /\.gallery img\{[^}]*width:100%/);
     assert.match(css, /\.listing-list \.card \.thumb\{[^}]*width:160px[^}]*object-fit:cover/);
@@ -195,13 +195,13 @@ test('v8: لوجو البائع/المعرض — رفع، ظهور في الإع
     assert.equal((await fetch(base + up.data.logo)).status, 200);
 
     // واجهة الرفع موجودة والأصول ما زالت v18
-    const js = await (await fetch(base + '/app.js?v=20')).text();
+    const js = await (await fetch(base + '/app.js?v=21')).text();
     assert.match(js, /pickLogo/);
     assert.match(js, /removeLogo/);
     assert.match(js, /sellerLogo/);
     assert.match(js, /لوجو المعرض/);
     assert.doesNotMatch(js, /\?\./);
-    const css = await (await fetch(base + '/styles.css?v=20')).text();
+    const css = await (await fetch(base + '/styles.css?v=21')).text();
     assert.match(css, /\.seller-mini/);
     assert.match(css, /\.seller-logo-img\{[^}]*object-fit:cover/);
 
@@ -212,5 +212,31 @@ test('v8: لوجو البائع/المعرض — رفع، ظهور في الإع
     assert.equal((await req(base, '/api/me', { token: seller.token })).data.logo, null);
     assert.equal((await req(base, '/api/listings/' + listingId)).data.listing.sellerLogo, null);
     assert.equal((await req(base, '/api/sellers/' + seller.user.id)).data.seller.sellerLogo, null);
+  } finally { app.server.close(); }
+});
+
+test('كل مدن ومحافظات السعودية في القائمة وتقبل النشر بها، والأصول v21', async () => {
+  const { app, base } = await start();
+  try {
+    const meta = (await req(base, '/api/meta')).data;
+    assert.ok(meta.cities.length >= 100, 'cities=' + meta.cities.length);
+    assert.equal(new Set(meta.cities).size, meta.cities.length);
+    // الأسماء القديمة كما هي حتى لا تتأثر الإعلانات الحالية
+    for (const c of ['الرياض', 'جدة', 'مكة المكرمة', 'المدينة المنورة', 'الدمام', 'الخبر', 'الطائف', 'تبوك', 'أبها', 'حائل', 'القصيم', 'جازان']) {
+      assert.ok(meta.cities.includes(c), c);
+    }
+    // عواصم المناطق ومحافظات من كل منطقة
+    for (const c of ['بريدة', 'عرعر', 'نجران', 'الباحة', 'سكاكا', 'الخرج', 'رابغ', 'ينبع', 'الأحساء', 'خميس مشيط', 'أملج', 'رفحاء', 'صبيا', 'شرورة', 'بلجرشي', 'القريات']) {
+      assert.ok(meta.cities.includes(c), c);
+    }
+    const seller = await makeUser(base, 'cities@example.com', 'بائع المدن');
+    const created = await req(base, '/api/listings', { method: 'POST', token: seller.token, body: {
+      title: 'جوال في سكاكا', category: 'electronics', city: 'سكاكا', price: 500, description: 'وصف' } });
+    assert.equal(created.status, 201, JSON.stringify(created.data));
+    assert.equal(created.data.listing.city, 'سكاكا');
+    const home = await (await fetch(base + '/')).text();
+    assert.match(home, /app\.js\?v=21/);
+    assert.match(home, /styles\.css\?v=21/);
+    assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v21/);
   } finally { app.server.close(); }
 });
