@@ -9,7 +9,7 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/icon.svg">
-<link rel="stylesheet" href="/styles.css?v=17">
+<link rel="stylesheet" href="/styles.css?v=18">
 <script>(function(){try{var ghaliTheme=localStorage.getItem('souqTheme'),ghaliLang=localStorage.getItem('souqLang');if(ghaliTheme)document.documentElement.dataset.theme=ghaliTheme;if(ghaliLang){document.documentElement.lang=ghaliLang;document.documentElement.dir=ghaliLang==='en'?'ltr':'rtl';}}catch(e){}})();</script>
 </head>
 <body>
@@ -63,6 +63,13 @@
   <div class="empty loading-box"><div class="spinner"></div>جاري تحميل غالي...</div>
   <noscript><div class="panel error-box"><h2>فعّل الجافاسكربت</h2><p>يحتاج تطبيق غالي إلى تفعيل JavaScript في متصفحك لعرض الإعلانات.</p></div></noscript>
 </main>
+<nav id="bottomNav" aria-label="التنقل السريع">
+  <button type="button" data-view="home" class="active"><span class="bn-icon">🏠</span><span>الرئيسية</span></button>
+  <button type="button" data-view="categories"><span class="bn-icon">🗂️</span><span>كل الأقسام</span></button>
+  <button type="button" data-view="post" class="bn-post"><span class="bn-icon">➕</span><span>انشر إعلان</span></button>
+  <button type="button" data-view="notifications"><span class="bn-icon">🔔</span><span>الإشعارات</span></button>
+  <button type="button" data-view="chats"><span class="bn-icon">✉️</span><span>الرسائل</span></button>
+</nav>
 <footer>
   <div class="footer-brand">غالي<span class="logo-dot">.</span></div>
   <span data-i18n="footer">غالي © — عمولة المنصة تُخصم من المبلغ المحجوز قبل تحويل الباقي للبائع، فحق المنصة وحق الطرفين مضمون.</span>
@@ -74,6 +81,6 @@
     <a href="#" onclick="event.preventDefault();show('escrow')">كيف يعمل الضمان؟</a>
   </nav>
 </footer>
-<script src="/app.js?v=17"></script>
+<script src="/app.js?v=18"></script>
 </body>
 </html>

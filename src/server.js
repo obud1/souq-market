@@ -207,7 +207,7 @@ const CAR_MAKES = {
 };
 
 const CONFIRM_WINDOW_MS = 3 * 24 * 60 * 60 * 1000;
-const APP_VERSION = 7;
+const APP_VERSION = 8;
 const ASSET_VERSION = 15;
 // صور الإعلان: عدد مفتوح (طلب Obud 2026-12-26). الحماية على حجم كل صورة ومجموع طلب واحد،
 // ويمكن إضافة المزيد بالتعديل على دفعات. MAX_IMAGES يبقى لصور المحادثة/أدلة النزاع فقط.
@@ -264,7 +264,7 @@ function seedListings() {
 function emptyStore() {
   return { users: [], sessions: [], listings: seedListings(), favorites: {}, orders: [], transactions: [],
     conversations: [], messages: [], offers: [], ratings: [], notifications: [], reports: [],
-    bids: [], walletTransactions: [], savedSearches: [], verificationRequests: [], coupons: [], fraudFlags: [], auditLog: [],
+    bids: [], walletTransactions: [], savedSearches: [], verificationRequests: [], coupons: [], fraudFlags: [], auditLog: [], comments: [], follows: [],
     settings: { preModeration: false, bannedWords: ['حوّل خارج التطبيق', 'تحويل خارج التطبيق', 'ادفع خارج المنصة'], bannedWordAction: 'block' } };
 }
 
@@ -284,7 +284,7 @@ function createApp(options = {}) {
   const freeListingLimit = options.freeListingLimit != null ? options.freeListingLimit : 5;
   const storeListingLimit = options.storeListingLimit != null ? options.storeListingLimit : 50;
   const nowFn = options.now || (() => Date.now());
-  const rateLimits = { listings: { max: 30, windowMs: 3600e3 }, messages: { max: 120, windowMs: 3600e3 }, bids: { max: 120, windowMs: 3600e3 }, offers: { max: 60, windowMs: 3600e3 }, orders: { max: 30, windowMs: 3600e3 }, topup: { max: 20, windowMs: 3600e3 }, reports: { max: 20, windowMs: 3600e3 }, uploads: { max: 60, windowMs: 3600e3 }, ...(options.rateLimits || {}) };
+  const rateLimits = { listings: { max: 30, windowMs: 3600e3 }, messages: { max: 120, windowMs: 3600e3 }, bids: { max: 120, windowMs: 3600e3 }, offers: { max: 60, windowMs: 3600e3 }, orders: { max: 30, windowMs: 3600e3 }, topup: { max: 20, windowMs: 3600e3 }, reports: { max: 20, windowMs: 3600e3 }, uploads: { max: 60, windowMs: 3600e3 }, comments: { max: 30, windowMs: 3600e3 }, follows: { max: 60, windowMs: 3600e3 }, ...(options.rateLimits || {}) };
   const rateEvents = new Map();
   const fetchImpl = options.fetchImpl || (typeof fetch === 'function' ? fetch : null);
   // ---- الحفظ الخارجي الدائم (اختياري، يُفعَّل بمتغيرات البيئة فقط) ----
@@ -310,7 +310,7 @@ function createApp(options = {}) {
   catch { store = emptyStore(); }
   function normalizeStore() {
   // ترقية بيانات v1 وv2 إلى v3
-  for (const k of ['users', 'sessions', 'listings', 'orders', 'transactions', 'conversations', 'messages', 'offers', 'ratings', 'notifications', 'reports', 'bids', 'walletTransactions', 'savedSearches', 'verificationRequests', 'coupons', 'fraudFlags', 'auditLog'])
+  for (const k of ['users', 'sessions', 'listings', 'orders', 'transactions', 'conversations', 'messages', 'offers', 'ratings', 'notifications', 'reports', 'bids', 'walletTransactions', 'savedSearches', 'verificationRequests', 'coupons', 'fraudFlags', 'auditLog', 'comments', 'follows'])
     if (!Array.isArray(store[k])) store[k] = [];
   if (!store.favorites || typeof store.favorites !== 'object') store.favorites = {};
   // ترقية v3 إلى v4
@@ -613,6 +613,11 @@ function createApp(options = {}) {
     const rows = store.ratings.filter(r => r.rateeId === userId);
     return { ratingAvg: rows.length ? Math.round(rows.reduce((s, r) => s + r.stars, 0) / rows.length * 10) / 10 : null, ratingCount: rows.length };
   }
+  const followersCount = (sellerId) => (store.follows || []).filter(f => f.sellerId === sellerId).length;
+  const isFollowing = (followerId, sellerId) => !!followerId && (store.follows || []).some(f => f.followerId === followerId && f.sellerId === sellerId);
+  const publicComment = (c) => ({ id: c.id, listingId: c.listingId, userId: c.userId, userName: c.userName, text: c.text, at: c.at });
+  const listingComments = (listingId) => (store.comments || []).filter(c => c.listingId === listingId)
+    .sort((a, b) => a.at - b.at).map(publicComment);
   const isSeedListing = (l) => !!l && (String(l.id || '').startsWith('seed-') || String(l.sellerId || '').startsWith('seed-seller-'));
   const hasRealActiveListings = () => store.listings.some(l => l.status === 'active' && isVisibleCategory(l.category) && !isSeedListing(l) && !sellerOnVacation(l.sellerId));
   function similarListings(listing, limit) {
@@ -648,6 +653,8 @@ function createApp(options = {}) {
       auctionLive: l.type === 'auction' && l.status === 'active' && l.endsAt > nowFn(),
       sellerOnVacation: !!sellerOnVacation(l.sellerId),
       vacationMessage: (sellerOnVacation(l.sellerId) || {}).message || '',
+      commentCount: (store.comments || []).filter(c => c.listingId === l.id).length,
+      sellerFollowers: followersCount(l.sellerId),
       ...ratingSummary(l.sellerId) };
     delete out.submissionKey;
     return out;
@@ -772,7 +779,7 @@ function createApp(options = {}) {
     const lim = rateLimits[kind]; if (!lim) return null;
     const key = kind + ':' + userId;
     const rows = (rateEvents.get(key) || []).filter(t => nowFn() - t < lim.windowMs);
-    if (rows.length >= lim.max) { rateEvents.set(key, rows); return 'تجاوزت حد ' + ({ listings: 'نشر الإعلانات', messages: 'الرسائل', bids: 'المزايدات', offers: 'العروض', orders: 'الشراء', topup: 'شحن المحفظة', reports: 'البلاغات', uploads: 'رفع الصور' }[kind] || kind) + ' المسموح مؤقتًا — حاول لاحقًا.'; }
+    if (rows.length >= lim.max) { rateEvents.set(key, rows); return 'تجاوزت حد ' + ({ listings: 'نشر الإعلانات', messages: 'الرسائل', bids: 'المزايدات', offers: 'العروض', orders: 'الشراء', topup: 'شحن المحفظة', reports: 'البلاغات', uploads: 'رفع الصور', comments: 'التعليقات', follows: 'المتابعة' }[kind] || kind) + ' المسموح مؤقتًا — حاول لاحقًا.'; }
     rows.push(nowFn()); rateEvents.set(key, rows);
     return null;
   }
@@ -1007,7 +1014,7 @@ function createApp(options = {}) {
     }
     if (method === 'GET' && p === '/sw.js') {
       res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Service-Worker-Allowed': '/', 'Cache-Control': 'no-cache', ...res._secHeaders });
-      return res.end("const C='ghali-v17';self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(['/','/app.js?v=17','/styles.css?v=17','/manifest.webmanifest','/icon.svg'])).then(()=>self.skipWaiting()))});"
+      return res.end("const C='ghali-v18';self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(['/','/app.js?v=18','/styles.css?v=18','/manifest.webmanifest','/icon.svg'])).then(()=>self.skipWaiting()))});"
         + "self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});"
         + "self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||e.request.url.includes('/api/'))return;e.respondWith(fetch(e.request).then(r=>{const cp=r.clone();caches.open(C).then(c=>c.put(e.request,cp));return r}).catch(()=>caches.match(e.request)))})");
     }
@@ -1038,7 +1045,7 @@ function createApp(options = {}) {
         + '<meta property="og:image" content="' + escHtml(img) + '">'
         + '<meta name="twitter:card" content="summary_large_image">'
         + '<link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon.svg">'
-        + '<link rel="stylesheet" href="/styles.css?v=17"></head><body>'
+        + '<link rel="stylesheet" href="/styles.css?v=18"></head><body>'
         + '<header><div class="header-inner"><div class="brand-row"><div class="brand-mark">غ</div><div><div class="logo">غالي<span class="logo-dot">.</span></div><div class="tagline">بيع واشترِ بضمان</div></div></div></div></header>'
         + '<main><div class="panel"><div class="big-icon">' + escHtml(l.icon) + '</div>'
         + '<h2>' + escHtml(l.title) + '</h2><div class="price" style="font-size:26px">' + l.price + ' ر.س</div>'
@@ -1087,7 +1094,7 @@ function createApp(options = {}) {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', ...res._secHeaders });
       return res.end('<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">'
         + '<meta name="viewport" content="width=device-width, initial-scale=1"><title>' + escHtml(title) + ' — غالي</title>'
-        + '<link rel="stylesheet" href="/styles.css?v=17"></head><body>'
+        + '<link rel="stylesheet" href="/styles.css?v=18"></head><body>'
         + '<header><div class="header-inner"><div class="brand-row"><div class="brand-mark">غ</div><div><div class="logo">غالي<span class="logo-dot">.</span></div><div class="tagline">بيع واشترِ بضمان</div></div></div></div></header>'
         + '<main><div class="panel"><h2>' + escHtml(title) + '</h2>'
         + '<div class="msg err">⚠️ مسودة للنسخة التجريبية — تحتاج مراجعة واعتمادًا قانونيًا قبل الإنتاج الحقيقي، والدفع حاليًا محاكاة بدون فلوس حقيقية.</div>'
@@ -1573,7 +1580,9 @@ function createApp(options = {}) {
         ? store.bids.filter(b => b.listingId === l.id).sort((a, b) => b.amount - a.amount)
             .map(b => ({ amount: b.amount, bidderName: b.bidderName, at: b.at }))
         : [];
-      return send(res, 200, { listing: publicListing(l), bids, similar: similarListings(l, 6) });
+      return send(res, 200, { listing: publicListing(l), bids, similar: similarListings(l, 6),
+        comments: listingComments(l.id), sellerFollowers: followersCount(l.sellerId),
+        isFollowingSeller: viewer ? isFollowing(viewer.id, l.sellerId) : false });
     }
     if (p === '/api/listings' && method === 'POST') {
       const u = authUser(req); if (!u) return send(res, 401, { error: 'سجل الدخول أولًا لنشر إعلان' });
@@ -1754,6 +1763,27 @@ function createApp(options = {}) {
       persist();
       return send(res, 200, { listing: publicListing(listing), fee, grossFee, couponDiscount: featDiscount, days, demo: true });
     }
+    // تعليقات الإعلان (v8)
+    const commentMatch = p.match(/^\/api\/listings\/([\w-]+)\/comments$/);
+    if (commentMatch && method === 'POST') {
+      const u = authUser(req); if (!u) return send(res, 401, { error: 'سجل الدخول أولًا للتعليق' });
+      const listing = store.listings.find(l => l.id === commentMatch[1]);
+      if (!listing || listing.status === 'hidden' || listing.status === 'deleted' || !isVisibleCategory(listing.category))
+        return send(res, 404, { error: 'الإعلان غير موجود' });
+      const b = await readBody(req) || {};
+      const text = clean(b.text, 500);
+      if (!text) return send(res, 400, { error: 'اكتب تعليقك أولًا' });
+      const bannedComment = checkBanned(text);
+      if (bannedComment.error) return send(res, 400, { error: bannedComment.error });
+      const rateComment = checkRate(u.id, 'comments'); if (rateComment) return send(res, 429, { error: rateComment });
+      const comment = { id: id('comment'), listingId: listing.id, userId: u.id, userName: u.name, text, at: nowFn() };
+      store.comments.push(comment);
+      if (bannedComment.word) addFraudFlag(listing, 'banned_word_comment', 'عبارة محظورة في تعليق من ' + u.name + ': «' + bannedComment.word + '»');
+      if (listing.sellerId !== u.id)
+        notify(listing.sellerId, 'comment', '💬 تعليق جديد من ' + u.name + ' على إعلانك «' + listing.title + '»', listing.id);
+      persist();
+      return send(res, 201, { comment: publicComment(comment), comments: listingComments(listing.id) });
+    }
     // إبلاغ عن إعلان
     const reportMatch = p.match(/^\/api\/listings\/([\w-]+)\/report$/);
     if (reportMatch && method === 'POST') {
@@ -1855,11 +1885,33 @@ function createApp(options = {}) {
           verified: !!(user && user.verified),
           store: user ? user.store : null, storeBadge: storeActive(user),
           memberSince: user ? user.createdAt : null, ...ratingSummary(sid),
+          followersCount: followersCount(sid),
+          isFollowing: (() => { const viewer = authUser(req); return viewer ? isFollowing(viewer.id, sid) : false; })(),
           completedDeals: store.orders.filter(o => o.sellerId === sid && o.status === 'completed').length },
         listings: store.listings.filter(l => l.sellerId === sid && l.status === 'active' && isVisibleCategory(l.category) && !sellerOnVacation(sid)).map(publicListing),
         ratings: store.ratings.filter(r => r.rateeId === sid).sort((a, b) => b.at - a.at)
           .map(r => ({ stars: r.stars, comment: r.comment, raterName: r.raterName, listingTitle: r.listingTitle, at: r.at })),
       });
+    }
+
+    const followMatch = p.match(/^\/api\/sellers\/([\w-]+)\/follow$/);
+    if (followMatch && method === 'POST') {
+      const u = authUser(req); if (!u) return send(res, 401, { error: 'سجل الدخول أولًا للمتابعة' });
+      const sid = followMatch[1];
+      const seller = store.users.find(x => x.id === sid);
+      if (!seller) return send(res, 404, { error: 'البائع غير موجود' });
+      if (sid === u.id) return send(res, 400, { error: 'لا يمكنك متابعة نفسك' });
+      const rateFollow = checkRate(u.id, 'follows'); if (rateFollow) return send(res, 429, { error: rateFollow });
+      const i = store.follows.findIndex(f => f.followerId === u.id && f.sellerId === sid);
+      let following;
+      if (i >= 0) { store.follows.splice(i, 1); following = false; }
+      else {
+        store.follows.push({ id: id('follow'), followerId: u.id, sellerId: sid, at: nowFn() });
+        following = true;
+        notify(sid, 'follow', '👥 بدأ ' + u.name + ' متابعتك في غالي', sid);
+      }
+      persist();
+      return send(res, 200, { following, followersCount: followersCount(sid) });
     }
 
     // ---- المفضلة ----

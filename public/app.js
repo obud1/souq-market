@@ -23,6 +23,26 @@ const pctText = (rate) => String(Math.round((Number(rate) || 0) * 10000) / 100);
 const LEGACY_CAT_NAMES = { other: 'أخرى' };
 const catName = (id) => (meta.categories.find(c => c.id === id) || {}).name || LEGACY_CAT_NAMES[id] || id;
 const stars = (avg, count) => avg == null ? 'لا تقييم بعد' : '⭐ ' + avg + ' (' + count + ')';
+const starsVisual = (avg, count) => {
+  if (avg == null) return '<span class="stars-visual" aria-label="لا تقييم بعد">☆☆☆☆☆</span> <span class="meta">لا تقييم بعد</span>';
+  const full = Math.max(0, Math.min(5, Math.round(avg)));
+  return '<span class="stars-visual" aria-label="التقييم ' + avg + ' من 5">' + '★'.repeat(full) + '☆'.repeat(5 - full) + '</span> <b>' + avg + '</b> <span class="meta">(' + count + ' تقييم)</span>';
+};
+const avatarInitial = (name) => esc(String(name || 'غ').trim().charAt(0) || 'غ');
+const followBtnHtml = (sellerId, isFollowing, followers) =>
+  '<button type="button" class="btn small follow-btn' + (isFollowing ? ' gray' : ' blue') + '" data-follow-seller="' + esc(sellerId) + '" onclick="followSeller(\'' + sellerId + '\',this)">' + (isFollowing ? '✔ تتابع' : '➕ متابعة') + '</button>'
+  + ' <span class="meta follow-count" data-follow-count="' + esc(sellerId) + '">👥 ' + (followers || 0) + ' متابِع</span>';
+window.followSeller = async (sellerId, btn) => {
+  if (!me) return needLogin();
+  try {
+    const d = await api('/api/sellers/' + sellerId + '/follow', { method: 'POST', body: '{}' });
+    document.querySelectorAll('[data-follow-seller="' + sellerId + '"]').forEach(b => {
+      b.textContent = d.following ? '✔ تتابع' : '➕ متابعة';
+      b.classList.toggle('gray', d.following); b.classList.toggle('blue', !d.following);
+    });
+    document.querySelectorAll('[data-follow-count="' + sellerId + '"]').forEach(el => { el.textContent = '👥 ' + d.followersCount + ' متابِع'; });
+  } catch (e) { alert(e.message); }
+};
 const STATUS = { held: '💰 المبلغ محجوز عند المنصة', shipped: '🚚 تم الشحن/التسليم — بانتظار تأكيد الاستلام', completed: '✅ مكتملة — تم خصم العمولة وتحويل البائع', disputed: '⚠️ نزاع مفتوح — المبلغ محجوز', refunded: '↩️ ملغية/مستردة للشاري' };
 const OFFER_STATUS = { pending: '⏳ بانتظار رد البائع', accepted: '✅ مقبول — بدأ الضمان', rejected: '❌ مرفوض' };
 const SHIP_STATUS = { pending: '⏳ بانتظار تجهيز الطلب', prepared: '📦 تم تجهيز الطلب', shipped: '🚚 تم الشحن/التسليم', in_transit: '🛣️ في الطريق', delivered: '📬 تم التسليم — افحص وأكّد' };
@@ -269,7 +289,9 @@ async function refreshBadges() {
   if (!me) return;
   try {
     const d = await api('/api/me');
-    const set = (view, n) => { const b = document.querySelector(`#tabs button[data-view="${view}"]`); if (b) b.innerHTML = b.dataset.label + (n ? ` <span class="pill">${n}</span>` : ''); };
+    const set = (view, n) => { document.querySelectorAll(`#tabs button[data-view="${view}"], #bottomNav button[data-view="${view}"]`).forEach(b => {
+      if (!b.dataset.label) b.dataset.label = b.innerHTML;
+      b.innerHTML = b.dataset.label + (n ? ` <span class="pill">${n}</span>` : ''); }); };
     set('chats', d.unreadMessages); set('notifications', d.unreadNotifications);
   } catch (e) { /* جلسة منتهية */ }
 }
@@ -325,7 +347,7 @@ function card(l, extra = '') {
     ${thumb(l, 'thumb')}${l.images && l.images.length ? `<span class="photo-count">📷 ${l.images.length}</span><button type="button" class="zoom-btn" aria-label="تكبير صور ${esc(l.title)}" title="تكبير الصور" onclick="openImageSet('${imgSet}',0,event)">🔍</button>` : ''}<div class="card-body">${l.category === 'jobs' ? '<span class="escrow-badge">💼 إعلان وظيفة — تواصل فقط</span>' : '<span class="escrow-badge">🛡️ شراء بالضمان</span>'}<h3>${esc(l.title)}</h3>
     <div class="price">${l.type === 'auction' ? (l.currentBid ? 'أعلى مزايدة: ' + money(l.currentBid) : 'يبدأ من ' + money(l.startPrice)) : money(l.price)}</div>
     ${l.type === 'auction' ? `<div class="meta">⏰ ينتهي خلال ${timeLeft(l.endsAt)} • ${l.bidCount || 0} مزايدة</div>` : ''}
-    <div class="meta">📍 ${esc(l.city)} • ${esc(catName(l.category))} • 🕒 ${relativeTime(l.publishedAt || l.createdAt)}${l.images && l.images.length ? ' • 📷 ' + l.images.length + (l.images.length === 1 ? ' صورة' : ' صور') : ''} • 👁️ ${l.views || 0}</div>
+    <div class="meta">📍 ${esc(l.city)} • ${esc(catName(l.category))} • 🕒 ${relativeTime(l.publishedAt || l.createdAt)}${l.images && l.images.length ? ' • 📷 ' + l.images.length + (l.images.length === 1 ? ' صورة' : ' صور') : ''} • 👁️ ${l.views || 0}${l.commentCount ? ' • 💬 ' + l.commentCount : ''}</div>
     ${specFields(l.category).some(f => l.specs && l.specs[f.key] != null) ? `<div class="meta">${specFields(l.category).filter(f => l.specs && l.specs[f.key] != null).slice(0, 3).map(f => esc(f.label) + ': ' + esc(l.specs[f.key])).join(' • ')}</div>` : ''}
     <div class="meta">👤 ${esc(l.sellerName)} ${badges(l)} ${l.sellerOnVacation ? '<span class="vacation-badge">🏖️ البائع في إجازة</span>' : ''} • ${stars(l.ratingAvg, l.ratingCount)} ${l.status !== 'active' ? '• ' + ({ sold: 'تم البيع', hidden: 'مخفي', ended: 'انتهى', paused: '⏸️ موقوف', pending_review: '⏳ بانتظار المراجعة', scheduled: '📅 مجدول للنشر', deleted: 'محذوف' }[l.status] || 'محجوز') : ''}</div>
     ${extra}</div></div>`;
@@ -333,30 +355,76 @@ function card(l, extra = '') {
 window.toggleFav = async (id, btn) => {
   if (!me) return needLogin();
   try { const d = await api('/api/favorites/' + id, { method: 'POST' });
-    d.favorite ? favIds.add(id) : favIds.delete(id); btn.textContent = d.favorite ? '❤️' : '🤍';
+    d.favorite ? favIds.add(id) : favIds.delete(id); btn.textContent = (d.favorite ? '❤️' : '🤍') + (btn.dataset.label ? ' ' + btn.dataset.label : '');
   } catch (e) { alert(e.message); }
 };
 
 let activeCat = '';
+let activeBrand = '';
+let activeModel = '';
+let activeYear = '';
+let homeFilters = { q: '', city: '', min: '', max: '', type: '' };
+function captureHomeFilters() {
+  if ($('#q')) homeFilters = { q: $('#q').value, city: $('#city') ? $('#city').value : '', min: $('#min').value, max: $('#max').value, type: $('#type').value };
+}
+function catTilesHtml() {
+  return '<div class="cat-tiles" role="group" aria-label="كل الأقسام">'
+    + '<button type="button" class="cat-tile' + (!activeCat ? ' active' : '') + '" onclick="setCat(\'\')"><span class="cat-tile-icon">🛍️</span><span>الكل</span></button>'
+    + meta.categories.map(c => '<button type="button" class="cat-tile' + (activeCat === c.id ? ' active' : '') + '" onclick="setCat(\'' + c.id + '\')"><span class="cat-tile-icon">' + esc(c.icon || '📦') + '</span><span>' + esc(c.name) + '</span></button>').join('')
+    + '</div>';
+}
+function carChipsHtml() {
+  if (activeCat !== 'cars') return '';
+  const brands = Object.keys(carMakes());
+  let html = '<div class="chips-label">🚗 شركات السيارات</div><div class="chips-row" role="group" aria-label="شركات السيارات">'
+    + brands.map(b => '<button type="button" class="chip' + (activeBrand === b ? ' active' : '') + '" onclick="setBrand(this.dataset.brand)" data-brand="' + esc(b) + '">' + esc(b) + '</button>').join('') + '</div>';
+  if (activeBrand) {
+    const models = carModels(activeBrand);
+    html += '<div class="chips-label">موديلات ' + esc(activeBrand) + '</div><div class="chips-row" role="group" aria-label="موديلات السيارة">'
+      + '<button type="button" class="chip' + (!activeModel ? ' active' : '') + '" onclick="setModel(\'\')">كل الموديلات</button>'
+      + models.map(m => '<button type="button" class="chip' + (activeModel === m ? ' active' : '') + '" onclick="setModel(this.dataset.model)" data-model="' + esc(m) + '">' + esc(m) + '</button>').join('') + '</div>';
+  }
+  return html;
+}
+function yearOptionsHtml() {
+  const nowY = new Date().getFullYear() + 1;
+  let html = '<option value="">سنة الموديل: الكل</option>';
+  for (let y = nowY; y >= 1990; y--) html += '<option value="' + y + '"' + (String(activeYear) === String(y) ? ' selected' : '') + '>' + y + '</option>';
+  return html;
+}
 async function home() {
   app.innerHTML = `<section class="hero"><div class="hero-copy"><div class="hero-kicker">🛡️ سوق سعودي بالضمان</div><h1>بيع واشترِ… وفلوسك <em>محفوظة</em> لحد ما تستلم</h1><p>المبلغ يُحجز عند المنصة، ولا يصل للبائع إلا بعد تأكيدك الاستلام. حق الشاري والبائع والمنصة مضمون من أول خطوة.</p><div class="hero-points"><span>💰 مبلغ محجوز</span><span>📦 استلام وتأكيد</span><span>⚖️ نزاع محفوظ</span></div><button type="button" class="hero-escrow-btn" onclick="show('escrow')">🛡️ كيف يعمل الضمان؟</button></div><div class="hero-visual" aria-hidden="true"><div class="hero-shield">🛡️</div><h2>صفقة آمنة في 3 خطوات</h2><div class="hero-step"><b>1</b> ادفع للمنصة</div><div class="hero-step"><b>2</b> استلم وتأكد</div><div class="hero-step"><b>3</b> يصل المبلغ للبائع</div></div></section><div class="filters">
-    <input id="q" placeholder="${t('searchPh')}" aria-label="${t('search')}">
-    <select id="city" aria-label="${t('allCities')}"><option value="">${t('allCities')}</option>${meta.cities.map(c => `<option>${c}</option>`).join('')}</select>
-    <input id="min" type="number" placeholder="${t('priceFrom')}" aria-label="${t('priceFrom')}">
-    <input id="max" type="number" placeholder="${t('priceTo')}" aria-label="${t('priceTo')}">
-    <select id="type" aria-label="${t('allTypes')}"><option value="">${t('allTypes')}</option><option value="fixed">${t('fixed')}</option><option value="auction">${t('auctions')}</option></select>
+    <input id="q" value="${esc(homeFilters.q)}" placeholder="${t('searchPh')}" aria-label="${t('search')}" onkeydown="if(event.key==='Enter')search()">
+    <input id="min" type="number" value="${esc(homeFilters.min)}" placeholder="${t('priceFrom')}" aria-label="${t('priceFrom')}">
+    <input id="max" type="number" value="${esc(homeFilters.max)}" placeholder="${t('priceTo')}" aria-label="${t('priceTo')}">
+    <select id="type" aria-label="${t('allTypes')}"><option value="">${t('allTypes')}</option><option value="fixed"${homeFilters.type === 'fixed' ? ' selected' : ''}>${t('fixed')}</option><option value="auction"${homeFilters.type === 'auction' ? ' selected' : ''}>${t('auctions')}</option></select>
     <button class="btn" style="margin:0" onclick="search()">${t('search')}</button>
     <button class="btn blue" style="margin:0" onclick="saveSearch()">${t('saveSearch')}</button>
     <div id="advFilters" style="grid-column:1/-1">${advFiltersHtml()}</div></div>
-    <div class="cats" role="group" aria-label="الأقسام"><button class="${!activeCat ? 'active' : ''}" onclick="setCat('')">${t('all')}</button>
-    ${meta.categories.map(c => `<button class="${activeCat === c.id ? 'active' : ''}" onclick="setCat('${c.id}')">${esc(c.icon || '📦')} ${c.name}</button>`).join('')}</div>
+    ${catTilesHtml()}
+    ${carChipsHtml()}
+    <div class="quick-filters">
+      <select id="city" aria-label="المنطقة / المدينة" onchange="setCityFilter(this.value)"><option value="">📍 كل المدن</option>${meta.cities.map(c => `<option${homeFilters.city === c ? ' selected' : ''}>${c}</option>`).join('')}</select>
+      ${activeCat === 'cars' ? `<select id="yearFilter" aria-label="سنة الموديل" onchange="setYearFilter(this.value)">${yearOptionsHtml()}</select>` : ''}
+    </div>
     <div class="section-head"><h2>أحدث الإعلانات</h2><span>كل عملية شراء محمية بالضمان</span></div><div id="results"><div class="empty loading-box">⏳ ${t('loading')}</div></div>`;
   search();
+}
+function categoriesView() {
+  const links = [['my', '📋 إعلاناتي'], ['favorites', '❤️ المفضلة'], ['offers', '💬 عروضي'], ['orders', '🛡️ صفقاتي'],
+    ['wallet', '👛 محفظتي'], ['dashboard', '📊 لوحة البائع'], ['store', '🏪 متجري'], ['saved', '🔎 بحثي المحفوظ']];
+  if (me && me.isAdmin) links.push(['admin', '👑 الأدمن']);
+  app.innerHTML = '<div class="section-head"><h2>كل الأقسام</h2><span>اختر قسمًا لتصفح إعلاناته</span></div>'
+    + catTilesHtml()
+    + '<div class="section-head"><h2>حسابي</h2></div><div class="account-links">'
+    + links.map(x => '<button type="button" class="account-link" onclick="show(\'' + x[0] + '\')">' + x[1] + '</button>').join('') + '</div>';
 }
 function advFiltersHtml() {
   const fields = specFields(activeCat);
   if (!fields.length) return '<div class="meta">اختر قسمًا لتظهر فلاتر مواصفاته المتقدمة.</div>';
-  return '<b>🎛️ فلاتر مواصفات ' + esc(catName(activeCat)) + ':</b><div class="adv-grid">' + fields.map(f => {
+  const shown = activeCat === 'cars' ? fields.filter(f => ['brand', 'model', 'year'].indexOf(f.key) < 0) : fields;
+  if (!shown.length) return '<div class="meta">اختر الشركة والموديل وسنة الصنع من الأزرار والفلاتر تحت الأقسام.</div>';
+  return '<b>🎛️ فلاتر مواصفات ' + esc(catName(activeCat)) + ':</b><div class="adv-grid">' + shown.map(f => {
     if (activeCat === 'cars' && f.key === 'brand')
       return '<div>' + carBrandSelectHtml('f_', '', 'filterCarChanged()') + '</div>';
     if (activeCat === 'cars' && f.key === 'model')
@@ -384,7 +452,11 @@ window.filterCarChanged = () => {
     if (modelOther) modelOther.style.display = modelEl.value === OTHER ? 'block' : 'none';
   }
 };
-window.setCat = (c) => { activeCat = c; window._filterBrand = ''; home(); };
+window.setCat = (c) => { captureHomeFilters(); activeCat = c; activeBrand = ''; activeModel = ''; activeYear = ''; window._filterBrand = ''; show('home'); };
+window.setBrand = (b) => { captureHomeFilters(); activeBrand = activeBrand === b ? '' : b; activeModel = ''; home(); };
+window.setModel = (m) => { captureHomeFilters(); activeModel = activeModel === m ? '' : m; home(); };
+window.setYearFilter = (y) => { activeYear = y; captureHomeFilters(); search(); };
+window.setCityFilter = (c) => { homeFilters.city = c; captureHomeFilters(); homeFilters.city = c; search(); };
 window.search = async () => {
   if (!$('#q') || !$('#results')) return;
   const params = new URLSearchParams();
@@ -394,6 +466,9 @@ window.search = async () => {
   if ($('#max').value) params.set('maxPrice', $('#max').value);
   if ($('#type').value) params.set('type', $('#type').value);
   if (activeCat) params.set('category', activeCat);
+  if (activeCat === 'cars' && activeBrand) params.set('spec_brand', activeBrand);
+  if (activeCat === 'cars' && activeModel) params.set('spec_model', activeModel);
+  if (activeCat === 'cars' && activeYear) params.set('spec_year', activeYear);
   for (const f of specFields(activeCat)) {
     if (f.type === 'number') {
       const lo = document.getElementById('f_' + f.key + '_min'), hi = document.getElementById('f_' + f.key + '_max');
@@ -407,7 +482,7 @@ window.search = async () => {
     const d = await api('/api/listings?' + params);
     if (!$('#results')) return;
     $('#results').innerHTML = d.listings.length
-      ? `<div class="grid">${d.listings.map(l => card(l)).join('')}</div>`
+      ? `<div class="listing-list">${d.listings.map(l => card(l)).join('')}</div>`
       : `<div class="empty">${t('noResults')}<br><button class="btn blue small" onclick="saveSearch()">🔔 نبهني عند نزول إعلان مشابه</button></div>`;
   } catch (e) {
     if ($('#results')) $('#results').innerHTML = '<div class="empty error-box">تعذّر تحميل الإعلانات. تأكد من اتصالك ثم <button class="btn small" onclick="search()">إعادة المحاولة</button></div>';
@@ -455,13 +530,22 @@ const deliveryPaymentHtml = () => `<div class="row">
   <input id="couponCode" placeholder="🎟️ كوبون خصم على رسوم الشحن فقط (اختياري — لا يخصم من سعر البائع)" style="margin-top:8px">`;
 
 window.detail = async (id) => {
-  const { listing: l, bids, similar } = await api('/api/listings/' + id);
+  const detailData = await api('/api/listings/' + id);
+  const l = detailData.listing, bids = detailData.bids, similar = detailData.similar;
+  const comments = detailData.comments || [];
+  const sellerFollowers = detailData.sellerFollowers || 0;
+  const isFollowingSeller = !!detailData.isFollowingSeller;
   currentListing = l;
   const pct = pctText(meta.commissionRate);
   const commission = Math.round(l.price * meta.commissionRate * 100) / 100;
   const mine = me && me.id === l.sellerId;
   app.innerHTML = `<div class="panel">
-    <button class="btn gray small" onclick="show('home')">→ رجوع</button>
+    <button type="button" class="back-btn" aria-label="رجوع" onclick="show('home')"><span class="back-arrow" aria-hidden="true">→</span><span>رجوع</span></button>
+    <nav class="breadcrumb" aria-label="مسار الإعلان"><button type="button" onclick="show('home')">الرئيسية</button> <span>/</span>
+      <button type="button" onclick="setCat('${l.category}')">${esc(catName(l.category))}</button>
+      ${l.specs && l.specs.brand ? '<span>/</span> <span>' + esc(l.specs.brand) + '</span>' : ''}
+      ${l.specs && l.specs.model ? '<span>/</span> <span>' + esc(l.specs.model) + '</span>' : ''}
+      ${l.specs && l.specs.year ? '<span>/</span> <span>' + esc(l.specs.year) + '</span>' : ''}</nav>
     ${l.featured ? '<span class="featured-badge static">⭐ إعلان مميز</span>' : ''}
     ${l.images && l.images.length
       ? `<div class="gallery">${l.images.map((src, i) => `<img class="zoomable" src="${esc(src)}" alt="${esc(l.title)}" title="اضغط لتكبير الصورة" role="button" tabindex="0" draggable="false" oncontextmenu="return false" onclick="openImageSet('${registerImages(l.images, l.title, 'detail-' + l.id)}',${i},event)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openImageSet('${registerImages(l.images, l.title, 'detail-' + l.id)}',${i},event)}">`).join('')}</div><div class="meta gallery-hint">🔍 اضغط أي صورة لتكبيرها بملء الشاشة</div>`
@@ -470,8 +554,21 @@ window.detail = async (id) => {
     <div class="price" style="font-size:26px">${l.type === 'auction' ? (l.currentBid ? 'أعلى مزايدة: ' + money(l.currentBid) : 'سعر البداية: ' + money(l.startPrice)) : money(l.price)}</div>
     ${l.type === 'auction' ? `<div class="msg ${l.auctionLive ? 'ok' : 'err'}">⏰ ${l.auctionLive ? 'ينتهي المزاد خلال ' + timeLeft(l.endsAt) + ' (' + new Date(l.endsAt).toLocaleString('ar-SA') + ')' : 'انتهى هذا المزاد'} • ${l.bidCount || 0} مزايدة${l.highestBidderName ? ' • الأعلى الآن: ' + esc(l.highestBidderName) : ''}</div>
     ${bids && bids.length ? `<h3>سجل المزايدات</h3>${bids.map(b => `<div class="order">${money(b.amount)} — ${esc(b.bidderName)} <span class="meta">${new Date(b.at).toLocaleString('ar-SA')}</span></div>`).join('')}` : ''}` : ''}
-    <div class="meta">📍 ${esc(l.city)} • ${esc(catName(l.category))} • 🕒 نُشر ${relativeTime(l.publishedAt || l.createdAt)}${l.images && l.images.length ? ' • 📷 ' + l.images.length + (l.images.length === 1 ? ' صورة' : ' صور') : ''} • 👁️ ${l.views || 0} مشاهدة • 👤 البائع:
-      <a href="#" onclick="event.preventDefault();sellerPage('${l.sellerId}')">${esc(l.sellerName)}</a> ${badges(l)} • ${stars(l.ratingAvg, l.ratingCount)}</div>
+    <div class="meta">📍 ${esc(l.city)} • ${esc(catName(l.category))} • 🕒 نُشر ${relativeTime(l.publishedAt || l.createdAt)}${l.images && l.images.length ? ' • 📷 ' + l.images.length + (l.images.length === 1 ? ' صورة' : ' صور') : ''} • 👁️ ${l.views || 0} مشاهدة</div>
+    <div class="seller-card">
+      <button type="button" class="seller-avatar" aria-label="صفحة البائع ${esc(l.sellerName)}" onclick="sellerPage('${l.sellerId}')">${avatarInitial(l.sellerName)}</button>
+      <div class="seller-card-body">
+        <a href="#" onclick="event.preventDefault();sellerPage('${l.sellerId}')">${esc(l.sellerName)}</a> ${badges(l)}
+        <div>${starsVisual(l.ratingAvg, l.ratingCount)}</div>
+        <div class="seller-card-actions">${mine ? '<span class="meta">هذا إعلانك</span>' : followBtnHtml(l.sellerId, isFollowingSeller, sellerFollowers) + ' <button type="button" class="btn small" onclick="startChat(\'' + l.id + '\')">✉️ محادثة</button>'}</div>
+      </div>
+    </div>
+    <div class="ad-actions">
+      <button type="button" onclick="startChat('${l.id}')">✉️ مراسلة</button>
+      <button type="button" data-label="تفضيل" onclick="toggleFav('${l.id}',this)">${favIds.has(l.id) ? '❤️' : '🤍'} تفضيل</button>
+      <button type="button" onclick="copyShare('${l.id}')">🔗 مشاركة</button>
+      <button type="button" onclick="reportAd('${l.id}')">🚩 بلاغ</button>
+    </div>
     <p style="line-height:1.9">${esc(l.description)}</p>
     ${specsHtml(l)}
     ${l.category === 'cosmetics' ? '<div class="meta">💄 تنبيه سلامة: تأكد أن المنتج أصلي وغير منتهي الصلاحية قبل الشراء — المنتجات المقلدة قد تضر البشرة.</div>' : ''}
@@ -482,7 +579,7 @@ window.detail = async (id) => {
     <div class="share-actions"><a class="btn whatsapp-btn" target="_blank" rel="noopener"
       href="https://wa.me/?text=${encodeURIComponent(l.title + ' — ' + money(l.price) + ' في ' + l.city + (l.category === 'jobs' ? ' | إعلان وظيفة في غالي: ' : ' | الشراء بالضمان في غالي: ') + shareUrl(l.id))}">💬 شارك الإعلان في واتساب</a>
     <div class="row"><button class="btn gray small" onclick="copyShare('${l.id}')">🔗 نسخ رابط الإعلان</button>
-    <button class="btn blue small" onclick="alertSimilar()">🔔 نبهني عند نزول إعلان مشابه</button></div></div>
+    <button class="btn blue small" onclick="alertSimilar()">🔔 متابعة العروض المشابهة</button></div></div>
     <div id="suggestionBox" class="steps" style="display:none"></div>
     ${l.category === 'jobs' ? '' : `<div class="steps"><b>🛡️ الشراء بالضمان — كيف يحميك ويحمي البائع؟</b><br>
     1️⃣ تدفع <b>${money(l.price)}</b> للمنصة، والمبلغ يُحجز عندها ولا يصل للبائع فورًا.<br>
@@ -516,8 +613,30 @@ window.detail = async (id) => {
       <button class="btn red" onclick="deleteAd('${l.id}')">🗑️ حذف الإعلان</button>`
       : `<div class="msg err">هذا الإعلان غير متاح للشراء حاليًا (${l.status === 'sold' ? 'تم بيعه' : 'محجوز لصفقة جارية'})</div>`}
   </div>
-  <section class="similar-section" aria-label="سلع مشابهة"><div class="section-head"><h2>سلع مشابهة</h2><span>قارن قبل ما تقرر</span></div>${similar && similar.length ? `<div class="grid">${similar.map(x => card(x)).join('')}</div>` : '<div class="empty">لا توجد سلع مشابهة بعد — انشر إعلانك وكن أول من يبيع في هذا القسم.</div>'}</section>`;
+  <section class="panel comments-section" aria-label="التعليقات">
+    <div class="section-head"><h2>💬 التعليقات (${comments.length})</h2><span>اسأل البائع هنا أو راسله خاصًا</span></div>
+    <div id="commentsList">${comments.length ? comments.map(c => commentHtml(c)).join('') : '<div class="empty">لا تعليقات بعد — اكتب أول سؤال للبائع هنا.</div>'}</div>
+    ${me ? `<label for="commentText">اكتب تعليقك</label><textarea id="commentText" rows="3" maxlength="500" placeholder="اسأل عن السلعة..."></textarea>
+    <button type="button" class="btn blue" onclick="postComment('${l.id}')">نشر التعليق</button>`
+      : '<button type="button" class="btn blue" onclick="needLogin()">سجل الدخول للتعليق</button>'}
+  </section>
+  <section class="similar-section" aria-label="سلع مشابهة"><div class="section-head"><h2>سلع مشابهة</h2><button type="button" class="btn blue small" onclick="alertSimilar()">🔔 متابعة العروض المشابهة</button></div>${similar && similar.length ? `<div class="listing-list">${similar.map(x => card(x)).join('')}</div>` : '<div class="empty">لا توجد سلع مشابهة بعد — انشر إعلانك وكن أول من يبيع في هذا القسم.</div>'}</section>`;
   loadSuggestion(l.category, l.city, (l.specs && l.specs.brand) || '', l.id, 'suggestionBox');
+};
+function commentHtml(c) {
+  return '<div class="comment"><span class="comment-avatar">' + avatarInitial(c.userName) + '</span><div class="comment-body"><b>' + esc(c.userName) + '</b> <span class="meta">' + relativeTime(c.at) + '</span><p>' + esc(c.text) + '</p></div></div>';
+}
+window.postComment = async (id) => {
+  if (!me) return needLogin();
+  const el = document.getElementById('commentText');
+  const text = el ? el.value.trim() : '';
+  if (!text) return alert('اكتب تعليقك أولًا');
+  try {
+    const d = await api('/api/listings/' + id + '/comments', { method: 'POST', body: JSON.stringify({ text }) });
+    const list = document.getElementById('commentsList');
+    if (list) list.innerHTML = d.comments.map(c => commentHtml(c)).join('');
+    if (el) el.value = '';
+  } catch (e) { alert(e.message); }
 };
 window.loadSuggestion = async (category, city, brand, excludeId, boxId) => {
   const box = document.getElementById(boxId); if (!box) return;
@@ -616,14 +735,21 @@ window.submitEdit = async (id, category) => {
 window.sellerPage = async (sellerId) => {
   const d = await api('/api/sellers/' + sellerId);
   const s = d.seller;
-  app.innerHTML = `<div class="panel">
-    <button class="btn gray small" onclick="show('home')">→ رجوع</button>
-    <h2>👤 ${esc(s.name)} ${s.verified ? '<span class="vbadge">✔ بائع موثق</span>' : ''} ${s.storeBadge ? `<span class="sbadge">${esc(s.store.logo)} ${esc(s.store.name)}</span>` : ''}</h2>
-    ${s.store ? `<div class="steps"><b>${esc(s.store.logo)} ${esc(s.store.name)}</b>${s.storeBadge ? ' — متجر موثق بالاشتراك' : ''}<br>${esc(s.store.description || '')}</div>` : ''}
-    <div class="meta">التقييم: ${stars(s.ratingAvg, s.ratingCount)} • صفقات مكتملة كبائع: ${s.completedDeals}
-    ${s.memberSince ? ' • عضو منذ ' + new Date(s.memberSince).toLocaleDateString('ar-SA') : ''}</div>
+  const mine = me && me.id === s.id;
+  const firstListing = d.listings && d.listings.length ? d.listings[0] : null;
+  app.innerHTML = `<div class="panel seller-panel">
+    <button type="button" class="back-btn" aria-label="رجوع" onclick="show('home')"><span class="back-arrow" aria-hidden="true">→</span><span>رجوع</span></button>
+    <div class="seller-hero">
+      <div class="seller-avatar big">${avatarInitial(s.name)}</div>
+      <h2>${esc(s.name)} ${s.verified ? '<span class="vbadge">✔ بائع موثق</span>' : ''} ${s.storeBadge && s.store ? `<span class="sbadge">${esc(s.store.logo)} ${esc(s.store.name)}</span>` : ''}</h2>
+      <div>${starsVisual(s.ratingAvg, s.ratingCount)}</div>
+      <div class="meta">👥 ${s.followersCount || 0} متابِع • صفقات مكتملة كبائع: ${s.completedDeals}${s.memberSince ? ' • عضو منذ ' + new Date(s.memberSince).toLocaleDateString('ar-SA') : ''}</div>
+      ${s.store ? `<div class="steps"><b>${esc(s.store.logo)} ${esc(s.store.name)}</b>${s.storeBadge ? ' — متجر موثق بالاشتراك' : ''}<br>${esc(s.store.description || '')}</div>` : ''}
+      <div class="seller-hero-actions">${mine ? '<span class="meta">هذه صفحتك</span>' : followBtnHtml(s.id, !!s.isFollowing, s.followersCount || 0)}
+      ${!mine && firstListing ? `<button type="button" class="btn small" onclick="startChat('${firstListing.id}')">✉️ محادثة</button>` : ''}</div>
+    </div>
     <h3>إعلاناته النشطة</h3>
-    ${d.listings.length ? `<div class="grid">${d.listings.map(l => card(l)).join('')}</div>` : '<div class="empty">لا إعلانات نشطة</div>'}
+    ${d.listings.length ? `<div class="listing-list">${d.listings.map(l => card(l)).join('')}</div>` : '<div class="empty">لا إعلانات نشطة</div>'}
     <h3>آراء المشترين</h3>
     ${d.ratings.length ? d.ratings.map(r => `<div class="order">${'⭐'.repeat(r.stars)} <b>${esc(r.raterName)}</b> — ${esc(r.listingTitle)}<br>${esc(r.comment || '')}</div>`).join('') : '<div class="empty">لا تقييمات بعد</div>'}
   </div>`;
@@ -792,7 +918,7 @@ async function listView(path, emptyText, withFeature) {
   if (!me) return needLogin();
   const d = await api(path);
   app.innerHTML = (path === '/api/my/listings' ? `<div class="row"><button class="btn blue small" onclick="exportCsv('listings')">⬇️ تصدير إعلاناتي CSV</button><button class="btn gray small" onclick="show('store')">⬆️ استيراد إعلانات CSV من متجري</button></div>` : '')
-    + (d.listings.length ? `<div class="grid">${d.listings.map(l => card(l,
+    + (d.listings.length ? `<div class="listing-list">${d.listings.map(l => card(l,
     withFeature && l.status === 'active' ? `<button class="btn blue small" onclick="event.stopPropagation();featureAd('${l.id}')">⭐ ميّز 7 أيام</button>` : '')).join('')}</div>`
     : `<div class="empty">${emptyText}</div>`);
 }
@@ -1231,18 +1357,19 @@ window.restoreBackup = async () => {
   } catch (e) { $('#restoreOut').innerHTML = msg(e.message, false); }
 };
 
-const views = { home, post, escrow: escrowGuide, favorites: () => listView('/api/favorites', 'لا مفضلة بعد ❤️ اضغط القلب على أي إعلان'),
+const views = { home, categories: categoriesView, post, escrow: escrowGuide, favorites: () => listView('/api/favorites', 'لا مفضلة بعد ❤️ اضغط القلب على أي إعلان'),
   my: () => listView('/api/my/listings', 'لا إعلانات لك بعد — انشر أول إعلان', true),
   chats, offers, notifications, orders, wallet, dashboard, store, saved, admin };
 let userNavigated = false;
 window.show = (view) => {
   userNavigated = true;
   currentView = view;
-  document.querySelectorAll('#tabs button').forEach(b => { b.classList.toggle('active', b.dataset.view === view);
+  document.querySelectorAll('#tabs button, #bottomNav button').forEach(b => { b.classList.toggle('active', b.dataset.view === view);
     if (b.dataset.view === view) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+  document.querySelectorAll('.more-tabs').forEach(d => { d.open = false; });
   Promise.resolve().then(function () { return views[view](); }).catch(function (e) { app.innerHTML = '<div class="panel error-box"><h2>حدث خطأ</h2><p>' + esc(e && e.message ? e.message : 'تعذّر فتح هذه الصفحة') + '</p><button class="btn" onclick="show(\'home\')">العودة للرئيسية</button></div>'; });
 };
-document.querySelectorAll('#tabs button').forEach(b => { b.onclick = () => show(b.dataset.view); });
+document.querySelectorAll('#tabs button, #bottomNav button').forEach(b => { b.onclick = () => show(b.dataset.view); });
 applyLangTheme();
 renderAuth();
 

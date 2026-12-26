@@ -39,7 +39,7 @@ test('v7: صور إعلان مفتوحة العدد أكثر من 5، وسلع �
   const { app, base } = await start({ commissionRate: 0.025 });
   try {
     const health = await req(base, '/health');
-    assert.equal(health.data.version, 7);
+    assert.equal(health.data.version, 8);
     assert.equal(health.data.persistence.mode, 'file');
     const meta = await req(base, '/api/meta');
     assert.equal(meta.data.commissionRate, 0.025);
@@ -67,14 +67,14 @@ test('v7: صور إعلان مفتوحة العدد أكثر من 5، وسلع �
     const detail = await req(base, '/api/listings/' + created.data.listing.id);
     assert.ok(detail.data.similar.some(l => l.id === other.data.listing.id));
 
-    const js = await (await fetch(base + '/app.js?v=17')).text();
+    const js = await (await fetch(base + '/app.js?v=18')).text();
     assert.match(js, /سلع مشابهة/);
     assert.match(js, /عدد مفتوح/);
     assert.match(js, /pctText\(meta\.commissionRate\)/);
     assert.doesNotMatch(js, /عمولة المنصة 5%/);
     assert.doesNotMatch(js, /\?\./); // توافق متصفح أندرويد قديم
     const home = await (await fetch(base + '/')).text();
-    assert.match(home, /app\.js\?v=17/);
+    assert.match(home, /app\.js\?v=18/);
     assert.match(home, /المزيد/);
   } finally { app.server.close(); }
 });

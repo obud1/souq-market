@@ -1,0 +1,155 @@
+'use strict';
+const { test } = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { createApp } = require('../src/server');
+
+async function start(options) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ghali-v8-'));
+  const app = createApp(Object.assign({ dataFile: path.join(dir, 'store.json'), adminToken: 'test-admin' }, options || {}));
+  await app.ready;
+  await new Promise(r => app.server.listen(0, r));
+  return { app, dir, base: 'http://127.0.0.1:' + app.server.address().port };
+}
+async function req(base, p, opts) {
+  opts = opts || {};
+  const r = await fetch(base + p, {
+    method: opts.method || 'GET', redirect: 'manual',
+    headers: Object.assign({ 'Content-Type': 'application/json' }, opts.headers || {},
+      opts.token ? { Authorization: 'Bearer ' + opts.token } : {}),
+    body: opts.body ? JSON.stringify(opts.body) : undefined,
+  });
+  const text = await r.text();
+  let data = {}; try { data = JSON.parse(text); } catch (e) {}
+  return { status: r.status, data, text, headers: r.headers };
+}
+async function makeUser(base, email, name) {
+  assert.equal((await req(base, '/api/register', { method: 'POST', body: { name: name || 'مستخدم', email, password: 'secret123' } })).status, 201);
+  const login = await req(base, '/api/login', { method: 'POST', body: { email, password: 'secret123' } });
+  assert.equal(login.status, 200);
+  return { token: login.data.token, user: login.data.user };
+}
+
+test('v8: تعليقات الإعلان — دخول مطلوب، نشر، ظهور في التفاصيل، وحظر العبارات', async () => {
+  const { app, base } = await start();
+  try {
+    assert.equal((await req(base, '/health')).data.version, 8);
+    const seller = await makeUser(base, 'seller8@example.com', 'بائع ثمانية');
+    const buyer = await makeUser(base, 'buyer8@example.com', 'شاري ثمانية');
+    const created = await req(base, '/api/listings', { method: 'POST', token: seller.token, body: {
+      title: 'كامري 2020 نظيفة', category: 'cars', city: 'الرياض', price: 60000,
+      description: 'فحص كامل', specs: { brand: 'تويوتا', model: 'كامري', year: 2020 } } });
+    assert.equal(created.status, 201, JSON.stringify(created.data));
+    const id = created.data.listing.id;
+
+    // بدون دخول يُرفض
+    assert.equal((await req(base, '/api/listings/' + id + '/comments', { method: 'POST', body: { text: 'مرحبا' } })).status, 401);
+    // نص فارغ يُرفض
+    assert.equal((await req(base, '/api/listings/' + id + '/comments', { method: 'POST', token: buyer.token, body: { text: '   ' } })).status, 400);
+    // عبارة محظورة تُحجب
+    assert.equal((await req(base, '/api/listings/' + id + '/comments', { method: 'POST', token: buyer.token, body: { text: 'حوّل خارج التطبيق' } })).status, 400);
+    // إعلان غير موجود
+    assert.equal((await req(base, '/api/listings/nope-123/comments', { method: 'POST', token: buyer.token, body: { text: 'مرحبا' } })).status, 404);
+
+    const posted = await req(base, '/api/listings/' + id + '/comments', { method: 'POST', token: buyer.token,
+      body: { text: 'هل السعر قابل للتفاوض؟ <script>alert(1)</script>' } });
+    assert.equal(posted.status, 201, JSON.stringify(posted.data));
+    assert.equal(posted.data.comment.userName, 'شاري ثمانية');
+    assert.equal(posted.data.comments.length, 1);
+
+    const detail = await req(base, '/api/listings/' + id, { token: buyer.token });
+    assert.equal(detail.status, 200);
+    assert.equal(detail.data.comments.length, 1);
+    assert.match(detail.data.comments[0].text, /قابل للتفاوض/);
+    assert.equal(detail.data.listing.commentCount, 1);
+    assert.equal(detail.data.sellerFollowers, 0);
+    assert.equal(detail.data.isFollowingSeller, false);
+
+    // البائع وصله إشعار بالتعليق
+    const notifs = await req(base, '/api/my/notifications', { token: seller.token });
+    assert.ok(notifs.data.notifications.some(n => n.type === 'comment'));
+  } finally { app.server.close(); }
+});
+
+test('v8: متابعة البائع — تبديل، عدّاد، منع متابعة النفس، وظهورها في صفحة البائع والتفاصيل', async () => {
+  const { app, base } = await start();
+  try {
+    const seller = await makeUser(base, 'followed@example.com', 'بائع متابَع');
+    const fan = await makeUser(base, 'fan@example.com', 'متابِع');
+    const created = await req(base, '/api/listings', { method: 'POST', token: seller.token, body: {
+      title: 'جوال للبيع', category: 'electronics', city: 'جدة', price: 1500, description: 'حالة ممتازة' } });
+    assert.equal(created.status, 201);
+    const sid = seller.user.id;
+
+    assert.equal((await req(base, '/api/sellers/' + sid + '/follow', { method: 'POST', body: {} })).status, 401);
+    assert.equal((await req(base, '/api/sellers/' + sid + '/follow', { method: 'POST', token: seller.token, body: {} })).status, 400);
+    assert.equal((await req(base, '/api/sellers/seed-seller-1/follow', { method: 'POST', token: fan.token, body: {} })).status, 404);
+
+    const on = await req(base, '/api/sellers/' + sid + '/follow', { method: 'POST', token: fan.token, body: {} });
+    assert.equal(on.status, 200);
+    assert.deepEqual({ following: on.data.following, followersCount: on.data.followersCount }, { following: true, followersCount: 1 });
+
+    const page = await req(base, '/api/sellers/' + sid, { token: fan.token });
+    assert.equal(page.data.seller.followersCount, 1);
+    assert.equal(page.data.seller.isFollowing, true);
+    assert.equal(page.data.listings.length, 1);
+
+    const detail = await req(base, '/api/listings/' + created.data.listing.id, { token: fan.token });
+    assert.equal(detail.data.sellerFollowers, 1);
+    assert.equal(detail.data.isFollowingSeller, true);
+    assert.equal(detail.data.listing.sellerFollowers, 1);
+
+    const off = await req(base, '/api/sellers/' + sid + '/follow', { method: 'POST', token: fan.token, body: {} });
+    assert.deepEqual({ following: off.data.following, followersCount: off.data.followersCount }, { following: false, followersCount: 0 });
+  } finally { app.server.close(); }
+});
+
+test('v8: فلترة السيارات بالشركة والموديل والسنة والمدينة + أصول التخطيط الجديد v18', async () => {
+  const { app, base } = await start();
+  try {
+    const seller = await makeUser(base, 'cars8@example.com', 'بائع سيارات');
+    const mk = (title, city, brand, model, year) => req(base, '/api/listings', { method: 'POST', token: seller.token, body: {
+      title, category: 'cars', city, price: 50000, description: 'وصف', specs: { brand, model, year } } });
+    assert.equal((await mk('كامري الرياض 2020', 'الرياض', 'تويوتا', 'كامري', 2020)).status, 201);
+    assert.equal((await mk('كامري جدة 2021', 'جدة', 'تويوتا', 'كامري', 2021)).status, 201);
+    assert.equal((await mk('النترا الرياض 2020', 'الرياض', 'هيونداي', 'النترا', 2020)).status, 201);
+
+    const q = '/api/listings?category=cars&city=' + encodeURIComponent('الرياض')
+      + '&spec_brand=' + encodeURIComponent('تويوتا') + '&spec_model=' + encodeURIComponent('كامري') + '&spec_year=2020';
+    const rows = await req(base, q);
+    assert.equal(rows.data.listings.length, 1);
+    assert.equal(rows.data.listings[0].title, 'كامري الرياض 2020');
+
+    const home = await (await fetch(base + '/')).text();
+    assert.match(home, /app\.js\?v=18/);
+    assert.match(home, /styles\.css\?v=18/);
+    assert.match(home, /id="bottomNav"/);
+    assert.match(home, /كل الأقسام/);
+    assert.match(home, /انشر إعلان/);
+    assert.match(home, /الإشعارات/);
+    assert.match(home, /الرسائل/);
+    assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v18/);
+
+    const js = await (await fetch(base + '/app.js?v=18')).text();
+    assert.match(js, /cat-tiles/);
+    assert.match(js, /chips-row/);
+    assert.match(js, /setBrand/);
+    assert.match(js, /setModel/);
+    assert.match(js, /yearFilter/);
+    assert.match(js, /listing-list/);
+    assert.match(js, /التعليقات/);
+    assert.match(js, /postComment/);
+    assert.match(js, /followSeller/);
+    assert.match(js, /متابعة العروض المشابهة/);
+    assert.match(js, /مراسلة/);
+    assert.doesNotMatch(js, /\?\./); // توافق ES2018
+    assert.doesNotMatch(js, /catch \{/);
+
+    const css = await (await fetch(base + '/styles.css?v=18')).text();
+    assert.match(css, /#bottomNav/);
+    assert.match(css, /\.gallery img\{[^}]*width:100%/);
+    assert.match(css, /\.listing-list \.card \.thumb\{[^}]*width:200px[^}]*object-fit:cover/);
+  } finally { app.server.close(); }
+});
