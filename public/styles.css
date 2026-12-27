@@ -512,3 +512,8 @@ html[data-theme="dark"] .transport-filters select{background:#21184d;color:#f1ed
 html[data-theme="dark"] .transport-price{background:linear-gradient(135deg,#1d1745,#2b173d);border-color:#3b2a78}
 html[data-theme="dark"] .transport-request-form{border-color:#3b2a78}
 html[data-theme="dark"] .transport-request-form label,html[data-theme="dark"] .transport-register label,html[data-theme="dark"] .transport-request label{color:#e9e4ff}
+
+/* v29: زر الأدمن بالشريط السفلي — مخفي افتراضيًا ويظهر لحساب الأدمن فقط */
+#bottomNav button[hidden]{display:none!important}
+@media(max-width:767px){#bottomNav button.bn-admin{color:#92400e;background:#fef3c7}}
+@media(max-width:767px){html[data-theme="dark"] #bottomNav button.bn-admin{color:#fde68a;background:#451a03}}

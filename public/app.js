@@ -412,8 +412,12 @@ window.changePassword = async () => {
   } catch (e) { alert(e.message); }
 };
 function renderAuth() {
+  const isAdminUser = !!(me && me.isAdmin);
   const adminTab = document.querySelector('#tabs button[data-view="admin"]');
-  if (adminTab) adminTab.style.display = (me && me.isAdmin) ? '' : 'none';
+  if (adminTab) adminTab.style.display = isAdminUser ? '' : 'none';
+  // زر الأدمن في الشريط السفلي للجوال: يظهر لحساب الأدمن فقط ويختفي عن كل الناس
+  const adminBottomBtn = document.querySelector('#adminBottomBtn');
+  if (adminBottomBtn) adminBottomBtn.hidden = !isAdminUser;
   $('#authBar').innerHTML = me ? `${t('hello')}${esc(me.name)} <button onclick="changePassword()">🔑 كلمة المرور</button> <button onclick="logout()">${t('logout')}</button>`
     : `<button onclick="needLogin()">${t('login')}</button>`;
 }
@@ -1470,8 +1474,16 @@ window.loadAdmin = async () => {
       ${(d.moderationQueue || []).length ? d.moderationQueue.map(l => `<div class="order"><b>${esc(l.title)}</b> — ${money(l.price)} • ${esc(catName(l.category))} • 📍${esc(l.city)} • البائع: ${esc(l.sellerName)}<br>
         ${specsHtml(l)}${esc(l.description || '')}<br>
         <button class="btn small" onclick="moderateAd('${l.id}','approve')">✅ اعتماد ونشر</button>
-        <button class="btn red small" onclick="moderateAd('${l.id}','hide')">🙈 إخفاء</button></div>`).join('')
+        <button class="btn red small" onclick="moderateAd('${l.id}','hide')">🙈 إخفاء</button>
+        <button class="btn red small" onclick="deleteAdminAd('${l.id}')">🗑️ حذف الإعلان</button></div>`).join('')
         : '<div class="empty">لا إعلانات بانتظار المراجعة 🎉</div>'}
+    </div>
+    <div class="panel" style="margin-bottom:14px"><h3>🗂️ كل الإعلانات — حذف أي إعلان</h3>
+      <div class="meta">تقدر تحذف أي إعلان (تجريبي أو مخالف) من هنا. الحذف يخفيه من الموقع فورًا ولا يمكن التراجع عنه.</div>
+      ${(d.listings || []).length ? d.listings.map(l => `<div class="order"><b>${esc(l.title)}</b> — ${money(l.price)} • ${esc(catName(l.category))} • 📍${esc(l.city)} • البائع: ${esc(l.sellerName)} • الحالة: ${esc(l.status)}<br>
+        <button class="btn red small" onclick="deleteAdminAd('${l.id}')">🗑️ حذف الإعلان</button>
+        ${l.status !== 'hidden' ? `<button class="btn gray small" onclick="moderateAd('${l.id}','hide')">🙈 إخفاء</button>` : ''}</div>`).join('')
+        : '<div class="empty">لا إعلانات حاليًا</div>'}
     </div>
     <div class="panel" style="margin-bottom:14px"><h3>🎟️ كوبونات المنصة بالمحاكاة</h3>
       <div class="meta">الكوبون يخصم من رسوم الشحن أو التمييز فقط، ولا يمس سعر البائع ولا عمولتك على البيع.</div>
@@ -1591,6 +1603,12 @@ window.moderateAd = async (id, action) => {
   try { await api(`/api/admin/listings/${id}/moderate`, { method: 'POST', headers: adminHeaders(), body: JSON.stringify({ action }) }); loadAdmin(); }
   catch (e) { alert(e.message); }
 };
+window.deleteAdminAd = async (id) => {
+  if (!confirm('حذف هذا الإعلان نهائيًا من الموقع؟ لا يمكن التراجع.')) return;
+  try { await api(`/api/admin/listings/${id}/moderate`, { method: 'POST', headers: adminHeaders(), body: JSON.stringify({ action: 'delete' }) });
+    alert('🗑️ تم حذف الإعلان.'); loadAdmin(); }
+  catch (e) { alert(e.message); }
+};
 window.createCoupon = async () => {
   try { const d = await api('/api/admin/coupons', { method: 'POST', headers: adminHeaders(), body: JSON.stringify({
       code: $('#cpCode').value, type: $('#cpType').value, value: $('#cpValue').value, appliesTo: $('#cpApplies').value,
@@ -1612,7 +1630,7 @@ window.adminSearch = async () => {
   try { const d = await api('/api/admin/search?q=' + encodeURIComponent($('#adminQ').value), { headers: adminHeaders() });
     $('#adminSearchOut').innerHTML =
       '<h4>المستخدمون (' + d.users.length + ')</h4>' + (d.users.map(u => `<div class="order">👤 <b>${esc(u.name)}</b> @${esc(u.username)} ${u.verified ? '✔' : ''} ${u.vacation ? '🏖️ إجازة' : ''} • محفظة ${money(u.walletBalance)}${u.store ? ' • متجر: ' + esc(u.store) : ''}</div>`).join('') || '<div class="empty">لا نتائج</div>')
-      + '<h4>الإعلانات (' + d.listings.length + ')</h4>' + (d.listings.map(l => `<div class="order">${esc(l.title)} — ${money(l.price)} • ${esc(l.status)} • البائع: ${esc(l.sellerName)}</div>`).join('') || '<div class="empty">لا نتائج</div>')
+      + '<h4>الإعلانات (' + d.listings.length + ')</h4>' + (d.listings.map(l => `<div class="order">${esc(l.title)} — ${money(l.price)} • ${esc(l.status)} • البائع: ${esc(l.sellerName)}<br><button class="btn red small" onclick="deleteAdminAd('${l.id}')">🗑️ حذف الإعلان</button></div>`).join('') || '<div class="empty">لا نتائج</div>')
       + '<h4>الصفقات (' + d.orders.length + ')</h4>' + (d.orders.map(o => `<div class="order">${esc(o.listingTitle)} — ${money(o.amount)} • ${esc(o.status)} • ${esc(o.buyerName)} ← ${esc(o.sellerName)}</div>`).join('') || '<div class="empty">لا نتائج</div>');
   } catch (e) { $('#adminSearchOut').innerHTML = msg(e.message, false); }
 };
