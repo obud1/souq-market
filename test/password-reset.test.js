@@ -136,7 +136,7 @@ test('استعادة كلمة السر عبر Brevo: الرابط في الإي�
   } finally { app.server.close(); }
 });
 
-test('حساب جوجل بلا كلمة مرور لا يصله إيميل استعادة، وحد المحاولات يعمل، والأصول v22', async () => {
+test('حساب جوجل بلا كلمة مرور لا يصله إيميل استعادة، وحد المحاولات يعمل، والأصول v23', async () => {
   const sent = [];
   const fetchImpl = async (url, opts) => {
     sent.push({ url, opts });
@@ -160,12 +160,12 @@ test('حساب جوجل بلا كلمة مرور لا يصله إيميل است
     assert.equal((await req(base, '/api/auth/reset', { method: 'POST',
       body: { token: 'a'.repeat(64), newPassword: 'whatever123' } })).status, 429);
 
-    // الأصول v22 وواجهة الاستعادة
+    // الأصول v23 وواجهة الاستعادة
     const home = await (await fetch(base + '/')).text();
-    assert.match(home, /app\.js\?v=22/);
-    assert.match(home, /styles\.css\?v=22/);
-    assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v22/);
-    const js = await (await fetch(base + '/app.js?v=22')).text();
+    assert.match(home, /app\.js\?v=23/);
+    assert.match(home, /styles\.css\?v=23/);
+    assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v23/);
+    const js = await (await fetch(base + '/app.js?v=23')).text();
     assert.match(js, /نسيت كلمة السر؟/);
     assert.match(js, /showForgot/);
     assert.match(js, /\/api\/auth\/forgot/);
@@ -174,7 +174,7 @@ test('حساب جوجل بلا كلمة مرور لا يصله إيميل است
     assert.match(js, /get\('reset'\)/);
     assert.doesNotMatch(js, /\?\./); // توافق ES2018
     assert.doesNotMatch(js, /catch \{/);
-    const css = await (await fetch(base + '/styles.css?v=22')).text();
+    const css = await (await fetch(base + '/styles.css?v=23')).text();
     assert.match(css, /\.link-btn/);
   } finally { app.server.close(); }
 });

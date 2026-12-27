@@ -57,6 +57,15 @@ const CITIES = [
   // منطقة الجوف
   'سكاكا', 'القريات', 'دومة الجندل', 'طبرجل',
 ];
+// خدمات النقل: سطحات سيارات ونقل عفش وحيوانات ونقل عام — عمولة المنصة 5% بالمحاكاة حتى الإطلاق الحقيقي
+const TRANSPORT_TYPES = [
+  { id: 'car_carrier', name: 'سطحة نقل سيارات', icon: '🚛' },
+  { id: 'furniture', name: 'سيارة نقل عفش', icon: '🚚' },
+  { id: 'animals', name: 'نقل حيوانات', icon: '🐾' },
+  { id: 'general', name: 'نقل عام', icon: '📦' },
+];
+const TRANSPORT_COMMISSION_RATE = 0.05;
+const transportTypeOf = (type) => TRANSPORT_TYPES.find(t => t.id === type) || null;
 // مواصفات حسب القسم (v4): تُحفظ في الإعلان وتُعرض ويُصفّى بها
 const SPEC_FIELDS = {
   cars: [
@@ -238,7 +247,7 @@ const CAR_MAKES = {
 
 const CONFIRM_WINDOW_MS = 3 * 24 * 60 * 60 * 1000;
 const APP_VERSION = 8;
-const ASSET_VERSION = 20;
+const ASSET_VERSION = 23;
 // صور الإعلان: عدد مفتوح (طلب Obud 2026-12-26). الحماية على حجم كل صورة ومجموع طلب واحد،
 // ويمكن إضافة المزيد بالتعديل على دفعات. MAX_IMAGES يبقى لصور المحادثة/أدلة النزاع فقط.
 const MAX_IMAGES = 5;
@@ -305,6 +314,7 @@ function emptyStore() {
   return { users: [], sessions: [], listings: seedListings(), favorites: {}, orders: [], transactions: [],
     conversations: [], messages: [], offers: [], ratings: [], notifications: [], reports: [],
     bids: [], walletTransactions: [], savedSearches: [], verificationRequests: [], coupons: [], fraudFlags: [], auditLog: [], comments: [], follows: [], resetTokens: [],
+    transportProviders: [], transportRequests: [],
     settings: { preModeration: false, bannedWords: ['حوّل خارج التطبيق', 'تحويل خارج التطبيق', 'ادفع خارج المنصة'], bannedWordAction: 'block' } };
 }
 
@@ -324,7 +334,7 @@ function createApp(options = {}) {
   const freeListingLimit = options.freeListingLimit != null ? options.freeListingLimit : 5;
   const storeListingLimit = options.storeListingLimit != null ? options.storeListingLimit : 50;
   const nowFn = options.now || (() => Date.now());
-  const rateLimits = { listings: { max: 30, windowMs: 3600e3 }, messages: { max: 120, windowMs: 3600e3 }, bids: { max: 120, windowMs: 3600e3 }, offers: { max: 60, windowMs: 3600e3 }, orders: { max: 30, windowMs: 3600e3 }, topup: { max: 20, windowMs: 3600e3 }, reports: { max: 20, windowMs: 3600e3 }, uploads: { max: 60, windowMs: 3600e3 }, comments: { max: 30, windowMs: 3600e3 }, follows: { max: 60, windowMs: 3600e3 }, profile: { max: 60, windowMs: 3600e3 }, ...(options.rateLimits || {}) };
+  const rateLimits = { listings: { max: 30, windowMs: 3600e3 }, messages: { max: 120, windowMs: 3600e3 }, bids: { max: 120, windowMs: 3600e3 }, offers: { max: 60, windowMs: 3600e3 }, orders: { max: 30, windowMs: 3600e3 }, topup: { max: 20, windowMs: 3600e3 }, reports: { max: 20, windowMs: 3600e3 }, uploads: { max: 60, windowMs: 3600e3 }, comments: { max: 30, windowMs: 3600e3 }, follows: { max: 60, windowMs: 3600e3 }, profile: { max: 60, windowMs: 3600e3 }, transport: { max: 30, windowMs: 3600e3 }, transportRequests: { max: 30, windowMs: 3600e3 }, ...(options.rateLimits || {}) };
   const rateEvents = new Map();
   const fetchImpl = options.fetchImpl || (typeof fetch === 'function' ? fetch : null);
   // ---- الحفظ الخارجي الدائم (اختياري، يُفعَّل بمتغيرات البيئة فقط) ----
@@ -370,7 +380,7 @@ function createApp(options = {}) {
   catch { store = emptyStore(); }
   function normalizeStore() {
   // ترقية بيانات v1 وv2 إلى v3
-  for (const k of ['users', 'sessions', 'listings', 'orders', 'transactions', 'conversations', 'messages', 'offers', 'ratings', 'notifications', 'reports', 'bids', 'walletTransactions', 'savedSearches', 'verificationRequests', 'coupons', 'fraudFlags', 'auditLog', 'comments', 'follows', 'resetTokens'])
+  for (const k of ['users', 'sessions', 'listings', 'orders', 'transactions', 'conversations', 'messages', 'offers', 'ratings', 'notifications', 'reports', 'bids', 'walletTransactions', 'savedSearches', 'verificationRequests', 'coupons', 'fraudFlags', 'auditLog', 'comments', 'follows', 'resetTokens', 'transportProviders', 'transportRequests'])
     if (!Array.isArray(store[k])) store[k] = [];
   if (!store.favorites || typeof store.favorites !== 'object') store.favorites = {};
   // رموز استعادة كلمة المرور: هاشات فقط، وتُحذف المنتهية/المستخدمة/المشوّهة عند أي ترقية/استعادة
@@ -433,6 +443,46 @@ function createApp(options = {}) {
     b.shippingMethod = normalizeShippingMethod(b.shippingMethod, b.deliveryMethod);
     b.deliveryMethod = b.shippingMethod === 'platform' ? 'shipping' : 'pickup';
   }
+  // خدمات النقل: تنظيف البيانات القديمة/المستعادة — رقم غير صالح يُحذف ويُقفل إظهاره،
+  // والعمولة تُعاد حسابها من السعر المتفق عليه حتى لا تحمل البيانات أرقامًا متناقضة.
+  const seenProviderUsers = new Set();
+  store.transportProviders = store.transportProviders.filter(p => {
+    if (!p || typeof p.id !== 'string' || typeof p.userId !== 'string') return false;
+    if (!store.users.some(u => u.id === p.userId) || seenProviderUsers.has(p.userId)) return false;
+    seenProviderUsers.add(p.userId);
+    p.type = transportTypeOf(p.type) ? p.type : 'general';
+    p.city = CITIES.includes(p.city) ? p.city : '';
+    p.phone = canonicalPhone(p.phone) || null;
+    p.showPhone = !!(p.showPhone && p.phone);
+    p.description = typeof p.description === 'string' ? p.description.slice(0, 1000) : '';
+    p.active = p.active !== false;
+    if (typeof p.createdAt !== 'number') p.createdAt = nowFn();
+    if (typeof p.updatedAt !== 'number') p.updatedAt = p.createdAt;
+    return true;
+  });
+  store.transportRequests = store.transportRequests.filter(r => {
+    if (!r || typeof r.id !== 'string' || typeof r.providerId !== 'string'
+      || typeof r.providerUserId !== 'string' || typeof r.customerId !== 'string') return false;
+    if (!['pending', 'accepted', 'declined'].includes(r.status)) r.status = 'pending';
+    r.fromCity = CITIES.includes(r.fromCity) ? r.fromCity : '';
+    r.toCity = CITIES.includes(r.toCity) ? r.toCity : '';
+    r.what = typeof r.what === 'string' ? r.what.slice(0, 200) : '';
+    r.notes = typeof r.notes === 'string' ? r.notes.slice(0, 1000) : '';
+    if (r.status === 'accepted' && Number(r.agreedPrice) > 0) {
+      r.agreedPrice = Math.round(Number(r.agreedPrice) * 100) / 100;
+      r.commissionRate = TRANSPORT_COMMISSION_RATE;
+      r.commissionAmount = Math.round(r.agreedPrice * TRANSPORT_COMMISSION_RATE * 100) / 100;
+      r.providerNet = Math.round((r.agreedPrice - r.commissionAmount) * 100) / 100;
+    } else {
+      if (r.status === 'accepted') r.status = 'pending';
+      r.agreedPrice = null; r.commissionRate = TRANSPORT_COMMISSION_RATE;
+      r.commissionAmount = null; r.providerNet = null;
+    }
+    r.simulated = true;
+    if (typeof r.createdAt !== 'number') r.createdAt = nowFn();
+    if (r.respondedAt === undefined) r.respondedAt = null;
+    return true;
+  });
 
   }
   normalizeStore();
@@ -693,6 +743,32 @@ function createApp(options = {}) {
   const safeLogo = (u) => (u && typeof u.logo === 'string' && /^\/uploads\/[a-f0-9]{32}\.(?:png|jpg|webp|gif)$/.test(u.logo) ? u.logo : null);
   // الرقم المخفي لا يخرج في أي حمولة عامة أبدًا؛ يظهر فقط إن فعّل صاحبه الإظهار
   const publicSellerPhone = (u) => (u && u.showPhone ? (canonicalPhone(u.phone) || null) : null);
+  // مقدم نقل: الرقم لا يخرج في الحمولة العامة إلا إن فعّل صاحبه الإظهار صراحة
+  const publicTransportProvider = (p, ownerView) => {
+    const owner = store.users.find(u => u.id === p.userId);
+    const type = transportTypeOf(p.type) || TRANSPORT_TYPES[3];
+    const phone = canonicalPhone(p.phone) || null;
+    return { id: p.id, userId: p.userId, name: owner ? owner.name : (p.name || 'مقدم نقل'),
+      logo: safeLogo(owner), type: type.id, typeLabel: type.name, icon: type.icon,
+      city: p.city, description: p.description || '', active: p.active !== false,
+      phone: ownerView ? phone : (p.showPhone ? phone : null),
+      showPhone: !!(p.showPhone && phone),
+      commissionRate: TRANSPORT_COMMISSION_RATE, createdAt: p.createdAt, updatedAt: p.updatedAt };
+  };
+  const publicTransportRequest = (r) => {
+    const provider = store.transportProviders.find(p => p.id === r.providerId);
+    const type = transportTypeOf(provider ? provider.type : r.type) || TRANSPORT_TYPES[3];
+    return { id: r.id, providerId: r.providerId, providerUserId: r.providerUserId,
+      providerName: r.providerName, providerPhone: provider ? publicTransportProvider(provider).phone : null,
+      type: type.id, typeLabel: type.name, icon: type.icon,
+      customerId: r.customerId, customerName: r.customerName,
+      fromCity: r.fromCity, toCity: r.toCity, what: r.what, notes: r.notes || '',
+      status: r.status, agreedPrice: r.agreedPrice == null ? null : r.agreedPrice,
+      commissionRate: TRANSPORT_COMMISSION_RATE,
+      commissionAmount: r.commissionAmount == null ? null : r.commissionAmount,
+      providerNet: r.providerNet == null ? null : r.providerNet,
+      simulated: true, createdAt: r.createdAt, respondedAt: r.respondedAt || null };
+  };
   const followersCount = (sellerId) => (store.follows || []).filter(f => f.sellerId === sellerId).length;
   const isFollowing = (followerId, sellerId) => !!followerId && (store.follows || []).some(f => f.followerId === followerId && f.sellerId === sellerId);
   const publicComment = (c) => ({ id: c.id, listingId: c.listingId, userId: c.userId, userName: c.userName, text: c.text, at: c.at });
@@ -1098,7 +1174,7 @@ function createApp(options = {}) {
     }
     if (method === 'GET' && p === '/sw.js') {
       res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Service-Worker-Allowed': '/', 'Cache-Control': 'no-cache', ...res._secHeaders });
-      return res.end("const C='ghali-v22';self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(['/','/app.js?v=22','/styles.css?v=22','/manifest.webmanifest','/icon.svg'])).then(()=>self.skipWaiting()))});"
+      return res.end("const C='ghali-v23';self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(['/','/app.js?v=23','/styles.css?v=23','/manifest.webmanifest','/icon.svg'])).then(()=>self.skipWaiting()))});"
         + "self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});"
         + "self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||e.request.url.includes('/api/'))return;e.respondWith(fetch(e.request).then(r=>{const cp=r.clone();caches.open(C).then(c=>c.put(e.request,cp));return r}).catch(()=>caches.match(e.request)))})");
     }
@@ -1129,7 +1205,7 @@ function createApp(options = {}) {
         + '<meta property="og:image" content="' + escHtml(img) + '">'
         + '<meta name="twitter:card" content="summary_large_image">'
         + '<link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon.svg">'
-        + '<link rel="stylesheet" href="/styles.css?v=22"></head><body>'
+        + '<link rel="stylesheet" href="/styles.css?v=23"></head><body>'
         + '<header><div class="header-inner"><div class="brand-row"><div class="brand-mark">غ</div><div><div class="logo">غالي<span class="logo-dot">.</span></div><div class="tagline">بيع واشترِ بضمان</div></div></div></div></header>'
         + '<main><div class="panel"><div class="big-icon">' + escHtml(l.icon) + '</div>'
         + '<h2>' + escHtml(l.title) + '</h2><div class="price" style="font-size:26px">' + l.price + ' ر.س</div>'
@@ -1178,7 +1254,7 @@ function createApp(options = {}) {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', ...res._secHeaders });
       return res.end('<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">'
         + '<meta name="viewport" content="width=device-width, initial-scale=1"><title>' + escHtml(title) + ' — غالي</title>'
-        + '<link rel="stylesheet" href="/styles.css?v=22"></head><body>'
+        + '<link rel="stylesheet" href="/styles.css?v=23"></head><body>'
         + '<header><div class="header-inner"><div class="brand-row"><div class="brand-mark">غ</div><div><div class="logo">غالي<span class="logo-dot">.</span></div><div class="tagline">بيع واشترِ بضمان</div></div></div></div></header>'
         + '<main><div class="panel"><h2>' + escHtml(title) + '</h2>'
         + '<div class="msg err">⚠️ مسودة للنسخة التجريبية — تحتاج مراجعة واعتمادًا قانونيًا قبل الإنتاج الحقيقي، والدفع حاليًا محاكاة بدون فلوس حقيقية.</div>'
@@ -1189,7 +1265,7 @@ function createApp(options = {}) {
     }
     if (p === '/health') return send(res, 200, { ok: true, app: 'ghali-market', version: APP_VERSION,
       persistence: { mode: persistence.mode, ready: persistence.ready, degraded: !!persistence.lastError } });
-    if (p === '/api/meta') return send(res, 200, { categories: CATEGORIES, cities: CITIES, commissionRate, featuredPricePerDay, shippingFee, shippingMethodLabels: SHIPPING_METHOD_LABELS, storePricePerMonth, freeListingLimit, storeListingLimit, maxImages: null, maxImageBytes: MAX_IMAGE_BYTES, googleEnabled, passwordResetEnabled: !!(brevoApiKey && isValidEmail(mailFrom) && fetchImpl), persistenceMode: persistence.mode,
+    if (p === '/api/meta') return send(res, 200, { categories: CATEGORIES, cities: CITIES, commissionRate, featuredPricePerDay, shippingFee, shippingMethodLabels: SHIPPING_METHOD_LABELS, transportTypes: TRANSPORT_TYPES, transportCommissionRate: TRANSPORT_COMMISSION_RATE, storePricePerMonth, freeListingLimit, storeListingLimit, maxImages: null, maxImageBytes: MAX_IMAGE_BYTES, googleEnabled, passwordResetEnabled: !!(brevoApiKey && isValidEmail(mailFrom) && fetchImpl), persistenceMode: persistence.mode,
       specFields: SPEC_FIELDS, carMakes: CAR_MAKES, preModeration: !!store.settings.preModeration, version: APP_VERSION, demo: true });
 
     // ---- الحسابات ----
@@ -1510,6 +1586,133 @@ function createApp(options = {}) {
       u.showPhone = !!(showPhone && phone);
       persist();
       return send(res, 200, { ok: true, phone: u.phone, showPhone: u.showPhone });
+    }
+
+    // ---- خدمات النقل: سطحات ونقل عفش وحيوانات ونقل عام ----
+    // التسجيل/التعديل: حساب واحد لكل مستخدم، والرقم باختيار إظهار/إخفاء صريح
+    // (افتراضيًا ظاهر للمقدم الجديد حتى يتواصل معه العملاء، ويقدر يقفله أي وقت).
+    if (p === '/api/transport/providers' && method === 'GET') {
+      const type = url.searchParams.get('type') || '';
+      const city = url.searchParams.get('city') || '';
+      if (type && !transportTypeOf(type)) return send(res, 400, { error: 'نوع نقل غير معروف' });
+      if (city && !CITIES.includes(city)) return send(res, 400, { error: 'مدينة غير معروفة' });
+      const providers = store.transportProviders
+        .filter(x => x.active !== false && (!type || x.type === type) && (!city || x.city === city))
+        .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))
+        .map(x => publicTransportProvider(x));
+      return send(res, 200, { providers, types: TRANSPORT_TYPES, commissionRate: TRANSPORT_COMMISSION_RATE, simulated: true });
+    }
+    if (p === '/api/my/transport-provider' && method === 'GET') {
+      const u = authUser(req); if (!u) return send(res, 401, { error: 'سجل الدخول أولًا' });
+      const mine = store.transportProviders.find(x => x.userId === u.id);
+      return send(res, 200, { provider: mine ? publicTransportProvider(mine, true) : null,
+        types: TRANSPORT_TYPES, commissionRate: TRANSPORT_COMMISSION_RATE, simulated: true });
+    }
+    if (p === '/api/my/transport-provider' && method === 'POST') {
+      const u = authUser(req); if (!u) return send(res, 401, { error: 'سجل الدخول أولًا لتسجيل خدمة النقل' });
+      const rateTransport = checkRate(u.id, 'transport'); if (rateTransport) return send(res, 429, { error: rateTransport });
+      const b = await readBody(req); if (!b) return send(res, 400, { error: 'بيانات غير صالحة' });
+      const existing = store.transportProviders.find(x => x.userId === u.id);
+      const type = transportTypeOf(b.type) ? b.type : (existing && b.type === undefined ? existing.type : null);
+      if (!type) return send(res, 400, { error: 'اختر نوع النقل: سطحة نقل سيارات، سيارة نقل عفش، نقل حيوانات، أو نقل عام' });
+      const city = b.city === undefined && existing ? existing.city : clean(b.city, 80);
+      if (!CITIES.includes(city)) return send(res, 400, { error: 'اختر مدينة من قائمة مدن ومحافظات السعودية' });
+      let phone = existing ? (canonicalPhone(existing.phone) || null) : null;
+      if (Object.prototype.hasOwnProperty.call(b, 'phone')) {
+        const parsed = canonicalPhone(b.phone);
+        if (parsed === null) return send(res, 400, { error: 'اكتب رقم جوال صحيحًا (9 إلى 15 رقمًا، ويمكن أن يبدأ بـ +)' });
+        phone = parsed || null;
+      }
+      if (!phone) return send(res, 400, { error: 'اكتب رقم جوالك حتى يتواصل معك العملاء' });
+      const description = b.description === undefined && existing ? existing.description : clean(b.description, 1000);
+      const bannedDescription = checkBanned(description);
+      if (bannedDescription.error) return send(res, 400, { error: bannedDescription.error });
+      const showPhone = b.showPhone === undefined
+        ? (existing ? !!existing.showPhone : true) : b.showPhone === true;
+      const active = b.active === undefined
+        ? (existing ? existing.active !== false : true) : b.active === true;
+      let provider = existing;
+      if (!provider) {
+        provider = { id: id('transport'), userId: u.id, createdAt: nowFn() };
+        store.transportProviders.push(provider);
+      }
+      provider.name = u.name; provider.type = type; provider.city = city; provider.phone = phone;
+      provider.showPhone = !!(showPhone && phone); provider.description = description;
+      provider.active = active; provider.updatedAt = nowFn();
+      persist();
+      return send(res, existing ? 200 : 201, { ok: true, provider: publicTransportProvider(provider, true),
+        commissionRate: TRANSPORT_COMMISSION_RATE, simulated: true });
+    }
+    const transportRequestMatch = p.match(/^\/api\/transport\/providers\/([\w-]+)\/requests$/);
+    if (transportRequestMatch && method === 'POST') {
+      const u = authUser(req); if (!u) return send(res, 401, { error: 'سجل الدخول أولًا لطلب النقل' });
+      const rateRequest = checkRate(u.id, 'transportRequests'); if (rateRequest) return send(res, 429, { error: rateRequest });
+      const provider = store.transportProviders.find(x => x.id === transportRequestMatch[1] && x.active !== false);
+      if (!provider) return send(res, 404, { error: 'مقدم النقل غير موجود أو خدمته موقوفة حاليًا' });
+      if (provider.userId === u.id) return send(res, 400, { error: 'لا يمكنك طلب النقل من نفسك' });
+      const b = await readBody(req); if (!b) return send(res, 400, { error: 'بيانات غير صالحة' });
+      const fromCity = clean(b.fromCity, 80), toCity = clean(b.toCity, 80);
+      if (!CITIES.includes(fromCity)) return send(res, 400, { error: 'اختر مدينة الانطلاق من القائمة' });
+      if (!CITIES.includes(toCity)) return send(res, 400, { error: 'اختر مدينة الوصول من القائمة' });
+      const what = clean(b.what, 200);
+      if (!what) return send(res, 400, { error: 'اكتب وش تبي تنقل (مثال: سيارة كامري / عفش شقة / حصان)' });
+      const notes = clean(b.notes, 1000);
+      const bannedRequest = checkBanned(what + ' ' + notes);
+      if (bannedRequest.error) return send(res, 400, { error: bannedRequest.error });
+      if (store.transportRequests.some(r => r.providerId === provider.id && r.customerId === u.id
+        && r.status === 'pending' && r.fromCity === fromCity && r.toCity === toCity && r.what === what))
+        return send(res, 409, { error: 'عندك طلب نقل قيد الانتظار عند نفس المقدم لنفس النقلة — انتظر رده' });
+      const owner = store.users.find(x => x.id === provider.userId);
+      const request = { id: id('trequest'), providerId: provider.id, providerUserId: provider.userId,
+        providerName: owner ? owner.name : (provider.name || 'مقدم نقل'), type: provider.type,
+        customerId: u.id, customerName: u.name, fromCity, toCity, what, notes,
+        status: 'pending', agreedPrice: null, commissionRate: TRANSPORT_COMMISSION_RATE,
+        commissionAmount: null, providerNet: null, simulated: true,
+        createdAt: nowFn(), respondedAt: null };
+      store.transportRequests.push(request);
+      notify(provider.userId, 'transport', '🚛 طلب نقل جديد من ' + u.name + ': «' + what + '» من ' + fromCity + ' إلى ' + toCity
+        + '. راجع الطلب من «خدمات النقل» واقبله بسعره المتفق عليه أو ارفضه.', request.id);
+      persist();
+      return send(res, 201, { ok: true, request: publicTransportRequest(request), simulated: true });
+    }
+    if (p === '/api/my/transport-requests' && method === 'GET') {
+      const u = authUser(req); if (!u) return send(res, 401, { error: 'سجل الدخول أولًا' });
+      const byNewest = (a, b) => (b.createdAt || 0) - (a.createdAt || 0);
+      return send(res, 200, {
+        sent: store.transportRequests.filter(r => r.customerId === u.id).sort(byNewest).map(publicTransportRequest),
+        received: store.transportRequests.filter(r => r.providerUserId === u.id).sort(byNewest).map(publicTransportRequest),
+        commissionRate: TRANSPORT_COMMISSION_RATE, simulated: true });
+    }
+    const transportActionMatch = p.match(/^\/api\/transport\/requests\/([\w-]+)\/(accept|decline)$/);
+    if (transportActionMatch && method === 'POST') {
+      const u = authUser(req); if (!u) return send(res, 401, { error: 'سجل الدخول أولًا' });
+      const rateAction = checkRate(u.id, 'transportRequests'); if (rateAction) return send(res, 429, { error: rateAction });
+      const request = store.transportRequests.find(r => r.id === transportActionMatch[1]);
+      if (!request) return send(res, 404, { error: 'طلب النقل غير موجود' });
+      if (request.providerUserId !== u.id) return send(res, 403, { error: 'هذا الطلب ليس موجهًا إليك' });
+      if (request.status !== 'pending') return send(res, 409, { error: 'تم الرد على هذا الطلب من قبل' });
+      const b = await readBody(req) || {};
+      if (transportActionMatch[2] === 'decline') {
+        request.status = 'declined'; request.respondedAt = nowFn();
+        request.agreedPrice = null; request.commissionAmount = null; request.providerNet = null;
+        notify(request.customerId, 'transport', '🚛 اعتذر ' + u.name + ' عن طلب النقل «' + request.what + '» من '
+          + request.fromCity + ' إلى ' + request.toCity + '. جرّب مقدم نقل آخر من «خدمات النقل».', request.id);
+        persist();
+        return send(res, 200, { ok: true, request: publicTransportRequest(request), simulated: true });
+      }
+      const agreedPrice = round2(Number(b.agreedPrice));
+      if (!(agreedPrice > 0) || agreedPrice > 1000000)
+        return send(res, 400, { error: 'اكتب السعر المتفق عليه للنقلة بالريال (أكبر من صفر)' });
+      request.status = 'accepted'; request.respondedAt = nowFn();
+      request.agreedPrice = agreedPrice;
+      request.commissionRate = TRANSPORT_COMMISSION_RATE;
+      request.commissionAmount = round2(agreedPrice * TRANSPORT_COMMISSION_RATE);
+      request.providerNet = round2(agreedPrice - request.commissionAmount);
+      notify(request.customerId, 'transport', '✅ قبل ' + u.name + ' طلب النقل «' + request.what + '» من ' + request.fromCity
+        + ' إلى ' + request.toCity + ' بسعر متفق عليه ' + agreedPrice + ' ر.س. عمولة المنصة 5% = ' + request.commissionAmount
+        + ' ر.س، وصافي مقدم النقل ' + request.providerNet + ' ر.س (محاكاة — لا دفع حقيقي الآن).', request.id);
+      persist();
+      return send(res, 200, { ok: true, request: publicTransportRequest(request), simulated: true });
     }
 
     // ---- المحفظة بالمحاكاة ----

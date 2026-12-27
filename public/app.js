@@ -1,7 +1,7 @@
 'use strict';
 const $ = (s) => document.querySelector(s);
 const app = $('#app');
-let meta = { categories: [{id:'cars',name:'سيارات',icon:'🚗'},{id:'electronics',name:'أجهزة',icon:'📱'},{id:'animals',name:'حيوانات',icon:'🐾'},{id:'realestate',name:'عقارات',icon:'🏠'},{id:'furniture',name:'أثاث',icon:'🛋️'},{id:'cosmetics',name:'مستحضرات تجميل',icon:'💄'},{id:'equipment',name:'معدات',icon:'🏗️'},{id:'kitchenware',name:'أواني منزلية',icon:'🍳'},{id:'fashion',name:'ملابس وأزياء',icon:'👗'},{id:'watches',name:'ساعات ومجوهرات',icon:'⌚'},{id:'gaming',name:'ألعاب إلكترونية',icon:'🎮'},{id:'services',name:'خدمات',icon:'🛠️'},{id:'jobs',name:'وظائف',icon:'💼'}], cities: ['الرياض','جدة','مكة المكرمة','المدينة المنورة','الدمام','الخبر','الطائف','تبوك','أبها','حائل','القصيم','جازان','الدرعية','الخرج','الدوادمي','المجمعة','القويعية','وادي الدواسر','الأفلاج','الزلفي','شقراء','حوطة بني تميم','عفيف','السليل','ضرما','المزاحمية','رماح','ثادق','حريملاء','الحريق','الغاط','مرات','رابغ','القنفذة','الليث','الجموم','خليص','الكامل','الخرمة','رنية','تربة','المويه','ميسان','أضم','العرضيات','بحرة','ينبع','العلا','المهد','الحناكية','بدر','خيبر','العيص','وادي الفرع','بريدة','عنيزة','الرس','المذنب','البكيرية','البدائع','الأسياح','النبهانية','الشماسية','عيون الجواء','رياض الخبراء','عقلة الصقور','ضرية','الظهران','الأحساء','الهفوف','المبرز','القطيف','الجبيل','حفر الباطن','الخفجي','رأس تنورة','بقيق','النعيرية','قرية العليا','العديد','خميس مشيط','بيشة','النماص','محايل عسير','ظهران الجنوب','سراة عبيدة','رجال ألمع','بلقرن','أحد رفيدة','تثليث','البرك','بارق','المجاردة','تنومة','طريب','الحرجة','الفرشة','ضباء','الوجه','أملج','حقل','تيماء','البدع','بقعاء','الغزالة','الشنان','الحائط','السليمي','الشملي','موقق','سميراء','عرعر','رفحاء','طريف','العويقيلة','صبيا','أبو عريش','صامطة','بيش','الدرب','الحرث','ضمد','الريث','الدائر','العيدابي','العارضة','أحد المسارحة','فرسان','فيفا','هروب','الطوال','نجران','شرورة','حبونا','بدر الجنوب','يدمة','ثار','خباش','الخرخير','الباحة','بلجرشي','المندق','المخواة','قلوة','العقيق','القرى','غامد الزناد','الحجرة','بني حسن','سكاكا','القريات','دومة الجندل','طبرجل'], commissionRate: 0.025, featuredPricePerDay: 20, shippingFee: 30, storePricePerMonth: 99, freeListingLimit: 5, storeListingLimit: 50, maxImages: null, maxImageBytes: 2097152, googleEnabled: false, passwordResetEnabled: false, specFields: {}, carMakes: {}, preModeration: false };
+let meta = { categories: [{id:'cars',name:'سيارات',icon:'🚗'},{id:'electronics',name:'أجهزة',icon:'📱'},{id:'animals',name:'حيوانات',icon:'🐾'},{id:'realestate',name:'عقارات',icon:'🏠'},{id:'furniture',name:'أثاث',icon:'🛋️'},{id:'cosmetics',name:'مستحضرات تجميل',icon:'💄'},{id:'equipment',name:'معدات',icon:'🏗️'},{id:'kitchenware',name:'أواني منزلية',icon:'🍳'},{id:'fashion',name:'ملابس وأزياء',icon:'👗'},{id:'watches',name:'ساعات ومجوهرات',icon:'⌚'},{id:'gaming',name:'ألعاب إلكترونية',icon:'🎮'},{id:'services',name:'خدمات',icon:'🛠️'},{id:'jobs',name:'وظائف',icon:'💼'}], cities: ['الرياض','جدة','مكة المكرمة','المدينة المنورة','الدمام','الخبر','الطائف','تبوك','أبها','حائل','القصيم','جازان','الدرعية','الخرج','الدوادمي','المجمعة','القويعية','وادي الدواسر','الأفلاج','الزلفي','شقراء','حوطة بني تميم','عفيف','السليل','ضرما','المزاحمية','رماح','ثادق','حريملاء','الحريق','الغاط','مرات','رابغ','القنفذة','الليث','الجموم','خليص','الكامل','الخرمة','رنية','تربة','المويه','ميسان','أضم','العرضيات','بحرة','ينبع','العلا','المهد','الحناكية','بدر','خيبر','العيص','وادي الفرع','بريدة','عنيزة','الرس','المذنب','البكيرية','البدائع','الأسياح','النبهانية','الشماسية','عيون الجواء','رياض الخبراء','عقلة الصقور','ضرية','الظهران','الأحساء','الهفوف','المبرز','القطيف','الجبيل','حفر الباطن','الخفجي','رأس تنورة','بقيق','النعيرية','قرية العليا','العديد','خميس مشيط','بيشة','النماص','محايل عسير','ظهران الجنوب','سراة عبيدة','رجال ألمع','بلقرن','أحد رفيدة','تثليث','البرك','بارق','المجاردة','تنومة','طريب','الحرجة','الفرشة','ضباء','الوجه','أملج','حقل','تيماء','البدع','بقعاء','الغزالة','الشنان','الحائط','السليمي','الشملي','موقق','سميراء','عرعر','رفحاء','طريف','العويقيلة','صبيا','أبو عريش','صامطة','بيش','الدرب','الحرث','ضمد','الريث','الدائر','العيدابي','العارضة','أحد المسارحة','فرسان','فيفا','هروب','الطوال','نجران','شرورة','حبونا','بدر الجنوب','يدمة','ثار','خباش','الخرخير','الباحة','بلجرشي','المندق','المخواة','قلوة','العقيق','القرى','غامد الزناد','الحجرة','بني حسن','سكاكا','القريات','دومة الجندل','طبرجل'], commissionRate: 0.025, featuredPricePerDay: 20, shippingFee: 30, transportTypes: [{id:'car_carrier',name:'سطحة نقل سيارات',icon:'🚛'},{id:'furniture',name:'سيارة نقل عفش',icon:'🚚'},{id:'animals',name:'نقل حيوانات',icon:'🐾'},{id:'general',name:'نقل عام',icon:'📦'}], transportCommissionRate: 0.05, storePricePerMonth: 99, freeListingLimit: 5, storeListingLimit: 50, maxImages: null, maxImageBytes: 2097152, googleEnabled: false, passwordResetEnabled: false, specFields: {}, carMakes: {}, preModeration: false };
 function storageGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
 function storageSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
 function storageRemove(k) { try { localStorage.removeItem(k); } catch (e) {} }
@@ -171,7 +171,7 @@ const I18N = {
 };
 const TAB_EN = { home: '🏠 Home', post: '➕ Post ad', favorites: '❤️ Favorites', my: '📋 My ads', chats: '✉️ Chats',
   offers: '💬 Offers', orders: '🛡️ My orders', wallet: '👛 Wallet', dashboard: '📊 Seller dashboard',
-  store: '🏪 My store', saved: '🔎 Saved search', notifications: '🔔 Notifications', admin: '👑 Admin' };
+  store: '🏪 My store', transport: '🚛 Transport services', saved: '🔎 Saved search', notifications: '🔔 Notifications', admin: '👑 Admin' };
 const t = (k) => (I18N[lang] && I18N[lang][k]) || I18N.ar[k] || k;
 function applyLangTheme() {
   document.documentElement.lang = lang;
@@ -473,7 +473,7 @@ async function home() {
 }
 function categoriesView() {
   const links = [['my', '📋 إعلاناتي'], ['favorites', '❤️ المفضلة'], ['offers', '💬 عروضي'], ['orders', '🛡️ صفقاتي'],
-    ['wallet', '👛 محفظتي'], ['dashboard', '📊 لوحة البائع'], ['store', '🏪 متجري'], ['saved', '🔎 بحثي المحفوظ']];
+    ['wallet', '👛 محفظتي'], ['dashboard', '📊 لوحة البائع'], ['store', '🏪 متجري'], ['transport', '🚛 خدمات النقل'], ['saved', '🔎 بحثي المحفوظ']];
   if (me && me.isAdmin) links.push(['admin', '👑 الأدمن']);
   app.innerHTML = '<div class="section-head"><h2>كل الأقسام</h2><span>اختر قسمًا لتصفح إعلاناته</span></div>'
     + catTilesHtml()
@@ -1239,6 +1239,161 @@ window.requestVerification = async () => {
   } catch (e) { alert(e.message); }
 };
 
+// ---- خدمات النقل: سطحات ونقل عفش وحيوانات ونقل عام ----
+let transportFilters = { type: '', city: '' };
+const TRANSPORT_STATUS = { pending: '⏳ بانتظار رد مقدم النقل', accepted: '✅ مقبول', declined: '❌ مرفوض' };
+const transportTypes = () => meta.transportTypes && meta.transportTypes.length ? meta.transportTypes
+  : [{ id: 'car_carrier', name: 'سطحة نقل سيارات', icon: '🚛' }, { id: 'furniture', name: 'سيارة نقل عفش', icon: '🚚' },
+     { id: 'animals', name: 'نقل حيوانات', icon: '🐾' }, { id: 'general', name: 'نقل عام', icon: '📦' }];
+const transportCommissionPct = () => pctText(meta.transportCommissionRate == null ? 0.05 : meta.transportCommissionRate);
+const transportCityOptions = (selected, allLabel) =>
+  (allLabel ? '<option value="">' + esc(allLabel) + '</option>' : '')
+  + meta.cities.map(c => '<option' + (selected === c ? ' selected' : '') + '>' + esc(c) + '</option>').join('');
+const transportProviderCard = (p) => {
+  const mine = me && me.id === p.userId;
+  return '<article class="transport-card">'
+    + '<div class="transport-card-head"><div class="transport-icon" aria-hidden="true">' + esc(p.icon || '🚛') + '</div>'
+    + '<div><h3>' + esc(p.name) + '</h3><div class="meta"><b>' + esc(p.typeLabel) + '</b> • 📍 ' + esc(p.city) + '</div></div></div>'
+    + (p.description ? '<p class="transport-desc">' + esc(p.description) + '</p>' : '')
+    + '<div class="transport-actions">' + phoneButtonsHtml(p.phone)
+    + (mine ? '<span class="meta">هذا حسابك — عدّل خدمتك من النموذج تحت</span>'
+      : '<button type="button" class="btn small blue" onclick="toggleTransportRequest(\'' + p.id + '\')">🚛 اطلب النقل</button>')
+    + '</div>'
+    + (mine ? '' : '<div id="transportForm-' + p.id + '" class="transport-request-form" style="display:none">'
+      + '<label>من مدينة</label><select id="trFrom-' + p.id + '">' + transportCityOptions(p.city) + '</select>'
+      + '<label>إلى مدينة</label><select id="trTo-' + p.id + '">' + transportCityOptions(p.city) + '</select>'
+      + '<label>وش تبي تنقل؟</label><input id="trWhat-' + p.id + '" maxlength="200" placeholder="مثال: سيارة كامري / عفش شقة غرفتين / حصان">'
+      + '<label>ملاحظات (اختياري)</label><textarea id="trNotes-' + p.id + '" rows="2" maxlength="1000" placeholder="الموعد المناسب، الدور، وجود مصعد..."></textarea>'
+      + '<div id="trMsg-' + p.id + '"></div>'
+      + '<button type="button" class="btn" onclick="submitTransportRequest(\'' + p.id + '\')">إرسال طلب النقل</button></div>')
+    + '</article>';
+};
+const transportRequestCard = (r, received) => {
+  let html = '<div class="order transport-request"><b>' + esc(r.icon || '🚛') + ' ' + esc(r.what) + '</b> '
+    + '<span class="badge ' + (r.status === 'accepted' ? 'b-completed' : r.status === 'declined' ? 'b-refunded' : 'b-held') + '">'
+    + (TRANSPORT_STATUS[r.status] || esc(r.status)) + '</span><br>'
+    + esc(r.typeLabel) + ' • من <b>' + esc(r.fromCity) + '</b> إلى <b>' + esc(r.toCity) + '</b><br>'
+    + (received ? 'العميل: <b>' + esc(r.customerName) + '</b>' : 'مقدم النقل: <b>' + esc(r.providerName) + '</b>')
+    + ' <span class="meta">• ' + relativeTime(r.createdAt) + '</span>'
+    + (r.notes ? '<div class="meta">ملاحظات: ' + esc(r.notes) + '</div>' : '');
+  if (r.status === 'accepted') {
+    html += '<div class="transport-price">السعر المتفق عليه: <b>' + money(r.agreedPrice) + '</b>'
+      + ' • عمولة المنصة ' + transportCommissionPct() + '%: <b>' + money(r.commissionAmount) + '</b>'
+      + ' • صافي مقدم النقل: <b>' + money(r.providerNet) + '</b>'
+      + '<div class="meta">محاكاة — لا دفع حقيقي الآن، والعمولة تُحسب وتُعرض فقط.</div></div>'
+      + (!received ? '<div class="transport-actions">' + phoneButtonsHtml(r.providerPhone) + '</div>' : '');
+  }
+  if (received && r.status === 'pending') {
+    html += '<label>السعر المتفق عليه للنقلة (ريال)</label>'
+      + '<input id="tpPrice-' + r.id + '" type="number" min="1" inputmode="decimal" placeholder="مثال: 400">'
+      + '<div class="meta">عمولة المنصة ' + transportCommissionPct() + '% من السعر (محاكاة) — مثال: سعر 400 ر.س عمولته 20 ر.س وصافيك 380 ر.س.</div>'
+      + '<div><button type="button" class="btn small" onclick="transportRequestAct(\'' + r.id + '\',\'accept\')">✅ قبول بالسعر</button> '
+      + '<button type="button" class="btn red small" onclick="transportRequestAct(\'' + r.id + '\',\'decline\')">❌ رفض</button></div>';
+  }
+  return html + '</div>';
+};
+async function transport() {
+  const params = new URLSearchParams();
+  if (transportFilters.type) params.set('type', transportFilters.type);
+  if (transportFilters.city) params.set('city', transportFilters.city);
+  const d = await api('/api/transport/providers' + (params.toString() ? '?' + params : ''));
+  let mine = null, requests = { sent: [], received: [] };
+  if (me) {
+    mine = (await api('/api/my/transport-provider')).provider;
+    requests = await api('/api/my/transport-requests');
+  }
+  const form = mine || { type: 'car_carrier', city: meta.cities[0], phone: '', showPhone: true, description: '', active: true };
+  app.innerHTML = '<div class="section-head"><h2>🚛 خدمات النقل</h2><span>سطحات سيارات • نقل عفش • نقل حيوانات • نقل عام</span></div>'
+    + '<div class="msg ok">عندك سطحة أو سيارة نقل؟ سجّل رقمك هنا والناس تتواصل معك وتطلب النقل من التطبيق. '
+    + 'عمولة المنصة ' + transportCommissionPct() + '% من السعر المتفق عليه عند قبول الطلب (محاكاة — لا دفع حقيقي الآن).</div>'
+    + '<div class="transport-filters"><select id="transportTypeFilter" aria-label="نوع النقل" onchange="setTransportFilter()">'
+    + '<option value="">كل أنواع النقل</option>'
+    + transportTypes().map(t => '<option value="' + t.id + '"' + (transportFilters.type === t.id ? ' selected' : '') + '>' + esc(t.icon) + ' ' + esc(t.name) + '</option>').join('')
+    + '</select><select id="transportCityFilter" aria-label="المدينة" onchange="setTransportFilter()">'
+    + transportCityOptions(transportFilters.city, '📍 كل المدن') + '</select></div>'
+    + (d.providers.length ? '<div class="transport-grid">' + d.providers.map(transportProviderCard).join('') + '</div>'
+      : '<div class="empty">لا مقدمي نقل بهذا الاختيار بعد 🚛<br>جرّب مدينة أو نوعًا آخر، أو كن أول من يسجل خدمته تحت.</div>')
+    + (me ? '<div class="panel transport-register"><h2>' + (mine ? '🚛 خدمة النقل الخاصة بي' : '🚛 سجّل خدمة النقل الخاصة بك') + '</h2>'
+      + '<label for="tpType">نوع النقل</label><select id="tpType">'
+      + transportTypes().map(t => '<option value="' + t.id + '"' + (form.type === t.id ? ' selected' : '') + '>' + esc(t.icon) + ' ' + esc(t.name) + '</option>').join('') + '</select>'
+      + '<label for="tpCity">مدينتك</label><select id="tpCity">' + transportCityOptions(form.city) + '</select>'
+      + '<label for="tpPhone">رقم جوالك</label><input id="tpPhone" type="tel" inputmode="tel" autocomplete="tel" dir="ltr" maxlength="20" placeholder="05xxxxxxxx" value="' + esc(form.phone || '') + '">'
+      + '<label class="phone-toggle" for="tpShowPhone"><input id="tpShowPhone" type="checkbox"' + (form.showPhone ? ' checked' : '') + '> إظهار رقمي للعملاء</label>'
+      + '<div class="meta">لو الإظهار مفعّل بيظهر زر اتصال وواتساب برقمك في بطاقتك، ولو مقفول رقمك مش هيظهر لأي حد والطلبات توصلك داخل التطبيق بس.</div>'
+      + '<label for="tpDescription">وصف خدمتك (اختياري)</label><textarea id="tpDescription" rows="3" maxlength="1000" placeholder="مثال: سطحة هيدروليك داخل الرياض وخارجها، خدمة 24 ساعة">' + esc(form.description || '') + '</textarea>'
+      + '<label class="phone-toggle" for="tpActive"><input id="tpActive" type="checkbox"' + (form.active !== false ? ' checked' : '') + '> خدمتي مفعّلة وظاهرة للعملاء</label>'
+      + '<div id="tpMsg"></div><button type="button" class="btn blue" onclick="saveTransportProvider()">'
+      + (mine ? 'حفظ تعديلات خدمة النقل' : 'تسجيل خدمة النقل') + '</button></div>'
+      + '<h2>📥 طلبات نقل وصلتني</h2>'
+      + (requests.received.length ? requests.received.map(r => transportRequestCard(r, true)).join('')
+        : '<div class="empty">لا طلبات نقل وصلتك بعد 📥</div>')
+      + '<h2>📤 طلبات النقل الخاصة بي</h2>'
+      + (requests.sent.length ? requests.sent.map(r => transportRequestCard(r, false)).join('')
+        : '<div class="empty">لم تطلب نقلًا بعد 📤 اختر مقدم نقل فوق واضغط «اطلب النقل».</div>')
+      : '<div class="panel transport-register"><h2>🚛 عندك سطحة أو سيارة نقل؟</h2>'
+        + '<p>سجّل الدخول وحط رقمك، والناس تتواصل معك وتطلب النقل من التطبيق.</p>'
+        + '<button type="button" class="btn blue" onclick="needLogin()">تسجيل الدخول وتسجيل خدمتي</button></div>');
+}
+window.setTransportFilter = () => {
+  const typeEl = document.getElementById('transportTypeFilter');
+  const cityEl = document.getElementById('transportCityFilter');
+  transportFilters = { type: typeEl ? typeEl.value : '', city: cityEl ? cityEl.value : '' };
+  transport();
+};
+window.toggleTransportRequest = (providerId) => {
+  if (!me) return needLogin();
+  const box = document.getElementById('transportForm-' + providerId);
+  if (box) box.style.display = box.style.display === 'none' ? 'block' : 'none';
+};
+window.submitTransportRequest = async (providerId) => {
+  if (!me) return needLogin();
+  const val = (id) => { const el = document.getElementById(id); return el ? el.value.trim() : ''; };
+  try {
+    await api('/api/transport/providers/' + providerId + '/requests', { method: 'POST', body: JSON.stringify({
+      fromCity: val('trFrom-' + providerId), toCity: val('trTo-' + providerId),
+      what: val('trWhat-' + providerId), notes: val('trNotes-' + providerId) }) });
+    alert('🚛 وصل طلب النقل لمقدم الخدمة — هيوصلك إشعار عند قبوله أو رفضه.');
+    transport(); refreshBadges();
+  } catch (e) {
+    const box = document.getElementById('trMsg-' + providerId);
+    if (box) box.innerHTML = msg(e.message, false); else alert(e.message);
+  }
+};
+window.saveTransportProvider = async () => {
+  if (!me) return needLogin();
+  const val = (id) => { const el = document.getElementById(id); return el ? el.value.trim() : ''; };
+  const checked = (id) => { const el = document.getElementById(id); return !!(el && el.checked); };
+  try {
+    const d = await api('/api/my/transport-provider', { method: 'POST', body: JSON.stringify({
+      type: val('tpType'), city: val('tpCity'), phone: val('tpPhone'),
+      showPhone: checked('tpShowPhone'), description: val('tpDescription'), active: checked('tpActive') }) });
+    alert(d.provider.active
+      ? '🚛 تم حفظ خدمة النقل — بطاقتك ظاهرة دلوقتي في «خدمات النقل»' + (d.provider.showPhone ? ' ورقمك ظاهر للعملاء.' : ' ورقمك مخفي.')
+      : '🚛 تم الحفظ — خدمتك موقوفة ومش ظاهرة للعملاء لحد ما تفعّلها.');
+    transport();
+  } catch (e) {
+    const box = document.getElementById('tpMsg');
+    if (box) box.innerHTML = msg(e.message, false); else alert(e.message);
+  }
+};
+window.transportRequestAct = async (requestId, action) => {
+  const body = {};
+  if (action === 'accept') {
+    const el = document.getElementById('tpPrice-' + requestId);
+    body.agreedPrice = el ? Number(el.value) : 0;
+    if (!(body.agreedPrice > 0)) return alert('اكتب السعر المتفق عليه للنقلة بالريال أولًا.');
+  }
+  try {
+    const d = await api('/api/transport/requests/' + requestId + '/' + action,
+      { method: 'POST', body: JSON.stringify(body) });
+    alert(action === 'accept'
+      ? '✅ قبلت طلب النقل بسعر ' + money(d.request.agreedPrice) + ' — عمولة المنصة ' + transportCommissionPct() + '% = '
+        + money(d.request.commissionAmount) + ' وصافيك ' + money(d.request.providerNet) + ' (محاكاة).'
+      : 'تم رفض طلب النقل وإشعار العميل.');
+    transport(); refreshBadges();
+  } catch (e) { alert(e.message); }
+};
+
 // ---- البحث المحفوظ ----
 async function saved() {
   if (!me) return needLogin();
@@ -1472,7 +1627,7 @@ window.restoreBackup = async () => {
 
 const views = { home, categories: categoriesView, post, escrow: escrowGuide, favorites: () => listView('/api/favorites', 'لا مفضلة بعد ❤️ اضغط القلب على أي إعلان'),
   my: () => listView('/api/my/listings', 'لا إعلانات لك بعد — انشر أول إعلان', true),
-  chats, offers, notifications, orders, wallet, dashboard, store, saved, admin };
+  chats, offers, notifications, orders, wallet, dashboard, store, transport, saved, admin };
 let userNavigated = false;
 window.show = (view) => {
   userNavigated = true;

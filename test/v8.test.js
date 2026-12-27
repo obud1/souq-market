@@ -123,16 +123,16 @@ test('v8: فلترة السيارات بالشركة والموديل والسن
     assert.equal(rows.data.listings[0].title, 'كامري الرياض 2020');
 
     const home = await (await fetch(base + '/')).text();
-    assert.match(home, /app\.js\?v=22/);
-    assert.match(home, /styles\.css\?v=22/);
+    assert.match(home, /app\.js\?v=23/);
+    assert.match(home, /styles\.css\?v=23/);
     assert.match(home, /id="bottomNav"/);
     assert.match(home, /كل الأقسام/);
     assert.match(home, /انشر إعلان/);
     assert.match(home, /الإشعارات/);
     assert.match(home, /الرسائل/);
-    assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v22/);
+    assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v23/);
 
-    const js = await (await fetch(base + '/app.js?v=22')).text();
+    const js = await (await fetch(base + '/app.js?v=23')).text();
     assert.match(js, /cat-tiles/);
     assert.match(js, /chips-row/);
     assert.match(js, /setBrand/);
@@ -147,7 +147,7 @@ test('v8: فلترة السيارات بالشركة والموديل والسن
     assert.doesNotMatch(js, /\?\./); // توافق ES2018
     assert.doesNotMatch(js, /catch \{/);
 
-    const css = await (await fetch(base + '/styles.css?v=22')).text();
+    const css = await (await fetch(base + '/styles.css?v=23')).text();
     assert.match(css, /#bottomNav/);
     assert.match(css, /\.gallery img\{[^}]*width:100%/);
     assert.match(css, /\.listing-list \.card \.thumb\{[^}]*width:160px[^}]*object-fit:cover/);
@@ -195,13 +195,13 @@ test('v8: لوجو البائع/المعرض — رفع، ظهور في الإع
     assert.equal((await fetch(base + up.data.logo)).status, 200);
 
     // واجهة الرفع موجودة والأصول ما زالت v18
-    const js = await (await fetch(base + '/app.js?v=22')).text();
+    const js = await (await fetch(base + '/app.js?v=23')).text();
     assert.match(js, /pickLogo/);
     assert.match(js, /removeLogo/);
     assert.match(js, /sellerLogo/);
     assert.match(js, /لوجو المعرض/);
     assert.doesNotMatch(js, /\?\./);
-    const css = await (await fetch(base + '/styles.css?v=22')).text();
+    const css = await (await fetch(base + '/styles.css?v=23')).text();
     assert.match(css, /\.seller-mini/);
     assert.match(css, /\.seller-logo-img\{[^}]*object-fit:cover/);
 
@@ -215,7 +215,7 @@ test('v8: لوجو البائع/المعرض — رفع، ظهور في الإع
   } finally { app.server.close(); }
 });
 
-test('كل مدن ومحافظات السعودية في القائمة وتقبل النشر بها، والأصول v22', async () => {
+test('كل مدن ومحافظات السعودية في القائمة وتقبل النشر بها، والأصول v23', async () => {
   const { app, base } = await start();
   try {
     const meta = (await req(base, '/api/meta')).data;
@@ -235,9 +235,9 @@ test('كل مدن ومحافظات السعودية في القائمة وتقب
     assert.equal(created.status, 201, JSON.stringify(created.data));
     assert.equal(created.data.listing.city, 'سكاكا');
     const home = await (await fetch(base + '/')).text();
-    assert.match(home, /app\.js\?v=22/);
-    assert.match(home, /styles\.css\?v=22/);
-    assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v22/);
+    assert.match(home, /app\.js\?v=23/);
+    assert.match(home, /styles\.css\?v=23/);
+    assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v23/);
   } finally { app.server.close(); }
 });
 
@@ -329,10 +329,10 @@ test('رقم تواصل البائع — حفظ وإظهار/إخفاء، وال
     assert.deepEqual({ phone: cleared.data.phone, showPhone: cleared.data.showPhone }, { phone: null, showPhone: false });
     assert.equal((await req(base, '/api/me', { token: seller.token })).data.phone, null);
 
-    // واجهة الرقم وأزرار الاتصال/واتساب موجودة والأصول ما زالت v22
+    // واجهة الرقم وأزرار الاتصال/واتساب موجودة والأصول ما زالت v23
     const home = await (await fetch(base + '/')).text();
-    assert.match(home, /app\.js\?v=22/);
-    const js = await (await fetch(base + '/app.js?v=22')).text();
+    assert.match(home, /app\.js\?v=23/);
+    const js = await (await fetch(base + '/app.js?v=23')).text();
     assert.match(js, /savePhone/);
     assert.match(js, /\/api\/me\/phone/);
     assert.match(js, /إظهار رقمي في إعلاناتي/);
@@ -343,7 +343,7 @@ test('رقم تواصل البائع — حفظ وإظهار/إخفاء، وال
     assert.match(js, /اتصال/);
     assert.doesNotMatch(js, /\?\./); // توافق ES2018
     assert.doesNotMatch(js, /catch \{/);
-    const css = await (await fetch(base + '/styles.css?v=22')).text();
+    const css = await (await fetch(base + '/styles.css?v=23')).text();
     assert.match(css, /\.phone-toggle/);
     assert.match(css, /\.call-btn/);
     assert.match(css, /\.whatsapp-call-btn/);
@@ -447,12 +447,12 @@ test('اختيار الشحن: عن طريق التطبيق برسوم أو ات
     const myBids = (await req(base, '/api/my/bids', { token: buyer.token })).data.bids;
     assert.match(myBids.find(b => b.id === bid.data.bid.id).shippingMethodLabel, /اتفاق مع البائع/);
 
-    // واجهة الاختيار والبطاقات والأصول v22 (ES2018)
+    // واجهة الاختيار والبطاقات والأصول v23 (ES2018)
     const home = await (await fetch(base + '/')).text();
-    assert.match(home, /app\.js\?v=22/);
-    assert.match(home, /styles\.css\?v=22/);
-    assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v22/);
-    const js = await (await fetch(base + '/app.js?v=22')).text();
+    assert.match(home, /app\.js\?v=23/);
+    assert.match(home, /styles\.css\?v=23/);
+    assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v23/);
+    const js = await (await fetch(base + '/app.js?v=23')).text();
     assert.match(js, /id="shippingMethod"/);
     assert.match(js, /value="platform">🚚 شحن عن طريق التطبيق/);
     assert.match(js, /value="agree">🤝 اتفاق مع البائع على الشحن\/الاستلام/);
@@ -490,4 +490,210 @@ test('اختيار الشحن: عن طريق التطبيق برسوم أو ات
     if (app2) app2.server.close();
     try { app.server.close(); } catch (e) {}
   }
+});
+
+test('خدمات النقل: تسجيل مقدمين وفلترة وإخفاء الرقم وطلب وقبول بعمولة 5% ورفض وإشعارات، والأصول v23', async () => {
+  const { app, base } = await start();
+  try {
+    const carrier = await makeUser(base, 'carrier@example.com', 'أبو سطحه');
+    const mover = await makeUser(base, 'mover@example.com', 'نقل العفش السريع');
+    const customer = await makeUser(base, 'transport-customer@example.com', 'عميل النقل');
+    const other = await makeUser(base, 'transport-other@example.com', 'شخص آخر');
+
+    // meta يعرض الأنواع الأربعة وعمولة النقل 5%
+    const meta = (await req(base, '/api/meta')).data;
+    assert.deepEqual(meta.transportTypes.map(t => t.id), ['car_carrier', 'furniture', 'animals', 'general']);
+    assert.equal(meta.transportCommissionRate, 0.05);
+
+    // بدون دخول لا تسجيل ولا طلبات
+    assert.equal((await req(base, '/api/my/transport-provider', { method: 'POST', body: {
+      type: 'car_carrier', city: 'الرياض', phone: '0551234567' } })).status, 401);
+    assert.equal((await req(base, '/api/my/transport-provider')).status, 401);
+    assert.equal((await req(base, '/api/my/transport-requests')).status, 401);
+
+    // تحقق: نوع/مدينة/رقم غير صالح، ورقم مفقود
+    for (const body of [
+      { type: 'plane', city: 'الرياض', phone: '0551234567' },
+      { type: 'car_carrier', city: 'مدينة وهمية', phone: '0551234567' },
+      { type: 'car_carrier', city: 'الرياض', phone: '123' },
+      { type: 'car_carrier', city: 'الرياض', phone: '' },
+      { type: 'car_carrier', city: 'الرياض' },
+    ]) {
+      assert.equal((await req(base, '/api/my/transport-provider',
+        { method: 'POST', token: carrier.token, body })).status, 400, JSON.stringify(body));
+    }
+
+    // تسجيل سطحة: الرقم ظاهر افتراضيًا للمقدم الجديد (اختيار صريح يقدر يقفله)
+    const reg = await req(base, '/api/my/transport-provider', { method: 'POST', token: carrier.token, body: {
+      type: 'car_carrier', city: 'الرياض', phone: '055 123-4567',
+      description: 'سطحة هيدروليك داخل الرياض وخارجها، خدمة 24 ساعة' } });
+    assert.equal(reg.status, 201, JSON.stringify(reg.data));
+    assert.equal(reg.data.provider.typeLabel, 'سطحة نقل سيارات');
+    assert.equal(reg.data.provider.phone, '0551234567');
+    assert.equal(reg.data.provider.showPhone, true);
+    assert.equal(reg.data.provider.active, true);
+    const carrierId = reg.data.provider.id;
+
+    // تسجيل نقل عفش في جدة برقم مخفي صراحة
+    const reg2 = await req(base, '/api/my/transport-provider', { method: 'POST', token: mover.token, body: {
+      type: 'furniture', city: 'جدة', phone: '+966559876543', showPhone: false,
+      description: 'فك ونقل وتركيب عفش' } });
+    assert.equal(reg2.status, 201, JSON.stringify(reg2.data));
+    assert.equal(reg2.data.provider.phone, '+966559876543'); // صاحب الحساب يرى رقمه
+    assert.equal(reg2.data.provider.showPhone, false);
+
+    // القائمة العامة + الفلترة بالنوع والمدينة
+    const all = await req(base, '/api/transport/providers');
+    assert.equal(all.status, 200);
+    assert.equal(all.data.providers.length, 2);
+    assert.equal(all.data.commissionRate, 0.05);
+    const shown = all.data.providers.find(p => p.id === carrierId);
+    assert.equal(shown.phone, '0551234567');
+    const hidden = all.data.providers.find(p => p.id === reg2.data.provider.id);
+    assert.equal(hidden.phone, null);
+    assert.ok(!all.text.includes('559876543'), 'الرقم المخفي لا يتسرب في نص الحمولة');
+    const byType = await req(base, '/api/transport/providers?type=car_carrier');
+    assert.deepEqual(byType.data.providers.map(p => p.id), [carrierId]);
+    const byCity = await req(base, '/api/transport/providers?city=' + encodeURIComponent('جدة'));
+    assert.deepEqual(byCity.data.providers.map(p => p.type), ['furniture']);
+    assert.equal((await req(base, '/api/transport/providers?type=plane')).status, 400);
+    assert.equal((await req(base, '/api/transport/providers?city=' + encodeURIComponent('وهمية'))).status, 400);
+
+    // تحديث نفس الحساب لا يكرر المقدم، وإخفاء الرقم يخفيه من العامة فورًا
+    const upd = await req(base, '/api/my/transport-provider', { method: 'POST', token: carrier.token, body: {
+      type: 'car_carrier', city: 'الخرج', phone: '0551234567', showPhone: false,
+      description: 'سطحة في الخرج والرياض', active: true } });
+    assert.equal(upd.status, 200);
+    assert.equal(upd.data.provider.id, carrierId);
+    assert.equal((await req(base, '/api/transport/providers')).data.providers.length, 2);
+    let pub = await req(base, '/api/transport/providers?type=car_carrier');
+    assert.equal(pub.data.providers[0].city, 'الخرج');
+    assert.equal(pub.data.providers[0].phone, null);
+    assert.ok(!pub.text.includes('0551234567'));
+    // إعادة الإظهار + الرجوع للرياض
+    assert.equal((await req(base, '/api/my/transport-provider', { method: 'POST', token: carrier.token, body: {
+      type: 'car_carrier', city: 'الرياض', phone: '0551234567', showPhone: true,
+      description: 'سطحة هيدروليك داخل الرياض وخارجها', active: true } })).status, 200);
+    pub = await req(base, '/api/transport/providers?type=car_carrier&city=' + encodeURIComponent('الرياض'));
+    assert.equal(pub.data.providers[0].phone, '0551234567');
+
+    // إيقاف الخدمة يخفيها من العامة ويمنع الطلبات، وإعادة التفعيل ترجعها
+    assert.equal((await req(base, '/api/my/transport-provider', { method: 'POST', token: mover.token, body: {
+      type: 'furniture', city: 'جدة', phone: '+966559876543', showPhone: false, active: false } })).status, 200);
+    assert.equal((await req(base, '/api/transport/providers?type=furniture')).data.providers.length, 0);
+    assert.equal((await req(base, '/api/transport/providers/' + reg2.data.provider.id + '/requests',
+      { method: 'POST', token: customer.token, body: { fromCity: 'جدة', toCity: 'مكة المكرمة', what: 'عفش شقة' } })).status, 404);
+    assert.equal((await req(base, '/api/my/transport-provider', { method: 'POST', token: mover.token, body: {
+      type: 'furniture', city: 'جدة', phone: '+966559876543', showPhone: false, active: true } })).status, 200);
+    assert.equal((await req(base, '/api/transport/providers?type=furniture')).data.providers.length, 1);
+
+    // طلب نقل: تحقق المدن والمحتوى، ومنع طلب النفس، ومنع التكرار المعلق
+    assert.equal((await req(base, '/api/transport/providers/' + carrierId + '/requests',
+      { method: 'POST', body: { fromCity: 'الرياض', toCity: 'جدة', what: 'سيارة' } })).status, 401);
+    assert.equal((await req(base, '/api/transport/providers/' + carrierId + '/requests',
+      { method: 'POST', token: carrier.token, body: { fromCity: 'الرياض', toCity: 'جدة', what: 'سيارتي' } })).status, 400);
+    for (const body of [
+      { fromCity: 'وهمية', toCity: 'جدة', what: 'سيارة' },
+      { fromCity: 'الرياض', toCity: 'وهمية', what: 'سيارة' },
+      { fromCity: 'الرياض', toCity: 'جدة', what: '   ' },
+    ]) {
+      assert.equal((await req(base, '/api/transport/providers/' + carrierId + '/requests',
+        { method: 'POST', token: customer.token, body })).status, 400, JSON.stringify(body));
+    }
+    const sent = await req(base, '/api/transport/providers/' + carrierId + '/requests',
+      { method: 'POST', token: customer.token, body: {
+        fromCity: 'الرياض', toCity: 'جدة', what: 'سيارة كامري 2020', notes: 'السيارة لا تعمل، تحتاج سطحة هيدروليك' } });
+    assert.equal(sent.status, 201, JSON.stringify(sent.data));
+    assert.equal(sent.data.request.status, 'pending');
+    assert.equal(sent.data.request.agreedPrice, null);
+    assert.equal(sent.data.request.commissionRate, 0.05);
+    assert.equal(sent.data.request.simulated, true);
+    const requestId = sent.data.request.id;
+    assert.equal((await req(base, '/api/transport/providers/' + carrierId + '/requests',
+      { method: 'POST', token: customer.token, body: { fromCity: 'الرياض', toCity: 'جدة', what: 'سيارة كامري 2020' } })).status, 409);
+
+    // إشعار للمقدم، والطلب ظاهر في الواردة عنده والصادرة عند العميل
+    const carrierNotifs = await req(base, '/api/my/notifications', { token: carrier.token });
+    assert.ok(carrierNotifs.data.notifications.some(n => n.type === 'transport' && n.refId === requestId));
+    const carrierReqs = await req(base, '/api/my/transport-requests', { token: carrier.token });
+    assert.equal(carrierReqs.data.received.length, 1);
+    assert.equal(carrierReqs.data.received[0].customerName, 'عميل النقل');
+    const customerReqs = await req(base, '/api/my/transport-requests', { token: customer.token });
+    assert.equal(customerReqs.data.sent.length, 1);
+    assert.equal(customerReqs.data.sent[0].providerPhone, '0551234567');
+
+    // القبول من غير صاحب الطلب مرفوض، وبسعر غير صالح مرفوض
+    assert.equal((await req(base, '/api/transport/requests/' + requestId + '/accept',
+      { method: 'POST', token: other.token, body: { agreedPrice: 400 } })).status, 403);
+    assert.equal((await req(base, '/api/transport/requests/' + requestId + '/accept',
+      { method: 'POST', token: customer.token, body: { agreedPrice: 400 } })).status, 403);
+    for (const agreedPrice of [0, -5, 'abc', null]) {
+      assert.equal((await req(base, '/api/transport/requests/' + requestId + '/accept',
+        { method: 'POST', token: carrier.token, body: { agreedPrice } })).status, 400);
+    }
+
+    // القبول بسعر 400: عمولة 5% = 20 وصافي المقدم 380 (محاكاة)
+    const accepted = await req(base, '/api/transport/requests/' + requestId + '/accept',
+      { method: 'POST', token: carrier.token, body: { agreedPrice: 400 } });
+    assert.equal(accepted.status, 200, JSON.stringify(accepted.data));
+    assert.equal(accepted.data.request.status, 'accepted');
+    assert.equal(accepted.data.request.agreedPrice, 400);
+    assert.equal(accepted.data.request.commissionAmount, 20);
+    assert.equal(accepted.data.request.providerNet, 380);
+    assert.equal(accepted.data.request.simulated, true);
+    // لا رد ثانٍ على نفس الطلب
+    assert.equal((await req(base, '/api/transport/requests/' + requestId + '/decline',
+      { method: 'POST', token: carrier.token, body: {} })).status, 409);
+    // إشعار القبول للعميل فيه السعر والعمولة
+    const customerNotifs = await req(base, '/api/my/notifications', { token: customer.token });
+    assert.ok(customerNotifs.data.notifications.some(n => n.type === 'transport' && n.refId === requestId
+      && n.text.includes('400') && n.text.includes('20')));
+
+    // حساب العمولة مع كسور: 333.33 × 5% = 16.67 وصافي 316.66
+    const sent2 = await req(base, '/api/transport/providers/' + reg2.data.provider.id + '/requests',
+      { method: 'POST', token: customer.token, body: { fromCity: 'جدة', toCity: 'مكة المكرمة', what: 'عفش شقة غرفتين' } });
+    assert.equal(sent2.status, 201);
+    assert.equal(sent2.data.request.providerPhone, null); // رقم المقدم مخفي فلا يظهر حتى في الطلب
+    assert.ok(!sent2.text.includes('559876543'));
+    const accepted2 = await req(base, '/api/transport/requests/' + sent2.data.request.id + '/accept',
+      { method: 'POST', token: mover.token, body: { agreedPrice: 333.33 } });
+    assert.equal(accepted2.data.request.commissionAmount, 16.67);
+    assert.equal(accepted2.data.request.providerNet, 316.66);
+
+    // الرفض: طلب ثالث يُرفض ويصل إشعار للعميل
+    const sent3 = await req(base, '/api/transport/providers/' + carrierId + '/requests',
+      { method: 'POST', token: other.token, body: { fromCity: 'الرياض', toCity: 'الدمام', what: 'دباب' } });
+    assert.equal(sent3.status, 201);
+    const declined = await req(base, '/api/transport/requests/' + sent3.data.request.id + '/decline',
+      { method: 'POST', token: carrier.token, body: {} });
+    assert.equal(declined.status, 200);
+    assert.equal(declined.data.request.status, 'declined');
+    assert.equal(declined.data.request.agreedPrice, null);
+    assert.equal(declined.data.request.commissionAmount, null);
+    const otherNotifs = await req(base, '/api/my/notifications', { token: other.token });
+    assert.ok(otherNotifs.data.notifications.some(n => n.type === 'transport' && n.refId === sent3.data.request.id));
+    assert.equal((await req(base, '/api/transport/requests/nope-123/accept',
+      { method: 'POST', token: carrier.token, body: { agreedPrice: 100 } })).status, 404);
+
+    // الواجهة: صفحة خدمات النقل والتسجيل والطلب والقبول، والأصول v23 (ES2018)
+    const home = await (await fetch(base + '/')).text();
+    assert.match(home, /app\.js\?v=23/);
+    assert.match(home, /styles\.css\?v=23/);
+    assert.match(home, /data-view="transport"/);
+    assert.match(home, /خدمات النقل/);
+    assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v23/);
+    const js = await (await fetch(base + '/app.js?v=23')).text();
+    for (const hook of ['async function transport()', 'saveTransportProvider', 'submitTransportRequest',
+      'transportRequestAct', 'toggleTransportRequest', 'setTransportFilter', 'سطحة نقل سيارات',
+      'إظهار رقمي للعملاء', 'طلبات نقل وصلتني', 'السعر المتفق عليه', 'transportCommissionRate']) {
+      assert.ok(js.includes(hook), hook);
+    }
+    assert.match(js, /phoneButtonsHtml\(p\.phone\)/);
+    assert.doesNotMatch(js, /\?\./);
+    assert.doesNotMatch(js, /catch \{/);
+    const css = await (await fetch(base + '/styles.css?v=23')).text();
+    assert.match(css, /\.transport-grid/);
+    assert.match(css, /\.transport-card/);
+    assert.match(css, /\.transport-filters/);
+  } finally { app.server.close(); }
 });
