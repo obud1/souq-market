@@ -441,6 +441,7 @@ window.toggleFav = async (id, btn) => {
 };
 
 let activeCat = '';
+let postCat = '';
 let activeBrand = '';
 let activeModel = '';
 let activeYear = '';
@@ -533,7 +534,7 @@ window.filterCarChanged = () => {
     if (modelOther) modelOther.style.display = modelEl.value === OTHER ? 'block' : 'none';
   }
 };
-window.setCat = (c) => { captureHomeFilters(); activeCat = c; activeBrand = ''; activeModel = ''; activeYear = ''; window._filterBrand = ''; show('home'); };
+window.setCat = (c) => { captureHomeFilters(); activeCat = c; postCat = c; activeBrand = ''; activeModel = ''; activeYear = ''; window._filterBrand = ''; show('home'); };
 window.setBrand = (b) => { captureHomeFilters(); activeBrand = activeBrand === b ? '' : b; activeModel = ''; home(); };
 window.setModel = (m) => { captureHomeFilters(); activeModel = activeModel === m ? '' : m; home(); };
 window.setYearFilter = (y) => { activeYear = y; captureHomeFilters(); search(); };
@@ -935,12 +936,15 @@ async function notifications() {
 function post() {
   if (!me) return needLogin();
   pendingImages = [];
+  // ابدأ بالقسم الذي اختاره المستخدم من بلاطات الأقسام (مثلًا وظائف) بدل الرجوع دائمًا للسيارات
+  const initialCat = meta.categories.some(c => c.id === postCat) ? postCat
+    : (meta.categories.some(c => c.id === activeCat) ? activeCat : 'cars');
   app.innerHTML = `<div class="panel post-panel"><div class="panel-kicker" id="postKicker">بيع بثقة، والمشتري يدفع بالضمان</div><h2 id="postTitle">➕ انشر إعلانك مجانًا</h2>
     <div class="step-head"><span>1</span> <span id="step1Head">وش تبيع؟</span></div>
     <label>العنوان</label><input id="t" placeholder="مثال: آيفون 14 نظيف">
-    <label>القسم</label><select id="c" onchange="postCatChanged()">${meta.categories.map(c => `<option value="${c.id}">${esc(c.icon || '📦')} ${c.name}</option>`).join('')}</select>
+    <label>القسم</label><select id="c" onchange="postCatChanged()" oninput="postCatChanged()">${meta.categories.map(c => `<option value="${c.id}"${c.id === initialCat ? ' selected' : ''}>${esc(c.icon || '📦')} ${c.name}</option>`).join('')}</select>
     <label>المدينة</label><select id="city" onchange="postSuggestion()">${meta.cities.map(c => `<option>${c}</option>`).join('')}</select>
-    <div id="postSpecs">${specInputsHtml('cars')}</div>
+    <div id="postSpecs">${specInputsHtml(initialCat)}</div>
     <div id="suggestionBox" class="steps"></div>
     <div class="step-head"><span>2</span> <span id="step2Head">السعر والوصف</span></div>
     <div id="ltypeWrap"><label>نوع الإعلان</label><select id="ltype" onchange="document.getElementById('auctionFields').style.display=this.value==='auction'?'block':'none'">
@@ -966,8 +970,8 @@ const CAT_POST_NOTICES = {
   services: '<div class="meta">🛠️ الخدمات بسعر ثابت يناسب نطاق العمل — لا مزاد عليها. الضمان ينطبق على خدمتك: يُحجز مبلغها عند المنصة ويصلك بعد إتمامها وتأكيد العميل، وتُخصم عمولة المنصة قبل التحويل.</div>',
   jobs: '<div class="meta">💼 الوظائف للإعلانات والتواصل فقط — لا دفع ضمان ولا عروض سعر عليها، والمبلغ هنا هو الراتب/المقابل المعلن.</div>',
 };
-window.postCatChanged = () => { const cat = $('#c').value; const ui = catUi(cat); const noAuction = !ui.auction; const jobs = cat === 'jobs';
-  $('#postSpecs').innerHTML = specInputsHtml(cat) + (CAT_POST_NOTICES[cat] || '');
+window.postCatChanged = () => { const catEl = $('#c'); if (!catEl) return; const cat = catEl.value; const ui = catUi(cat); const noAuction = !ui.auction; const jobs = cat === 'jobs';
+  postCat = cat;
   const lt = $('#ltype');
   if (lt) { if (noAuction) { lt.value = 'fixed'; lt.disabled = true; } else lt.disabled = false; }
   const auctionOption = document.getElementById('auctionOption');
@@ -976,7 +980,8 @@ window.postCatChanged = () => { const cat = $('#c').value; const ui = catUi(cat)
   if (fixedOption) fixedOption.textContent = ui.fixedOption || 'بيع مباشر بسعر ثابت';
   const ltypeWrap = document.getElementById('ltypeWrap');
   if (ltypeWrap) ltypeWrap.style.display = noAuction ? 'none' : '';
-  document.getElementById('auctionFields').style.display = (!noAuction && lt && lt.value === 'auction') ? 'block' : 'none';
+  const auctionFields = document.getElementById('auctionFields');
+  if (auctionFields) auctionFields.style.display = (!noAuction && lt && lt.value === 'auction') ? 'block' : 'none';
   const setText = (id, text) => { const el = document.getElementById(id); if (el) el.textContent = text; };
   setText('postKicker', ui.kicker || 'بيع بثقة، والمشتري يدفع بالضمان');
   setText('postTitle', ui.postTitle || '➕ انشر إعلانك مجانًا');
@@ -994,7 +999,9 @@ window.postCatChanged = () => { const cat = $('#c').value; const ui = catUi(cat)
   if (submitBtn && !submittingPost && !readingPostPhotos) submitBtn.textContent = ui.submit || 'نشر الإعلان الآن';
   const box = document.getElementById('suggestionBox');
   if (box && ui.noSuggestion) { box.style.display = 'none'; box.innerHTML = ''; }
-  postSuggestion(); };
+  // المواصفات واقتراح السعر بعد تحديث التسميات، وأي خطأ فيهما لا يمنع تحديث الواجهة
+  try { const specs = $('#postSpecs'); if (specs) specs.innerHTML = specInputsHtml(cat) + (CAT_POST_NOTICES[cat] || ''); } catch (e) {}
+  try { postSuggestion(); } catch (e) {} };
 window.postSuggestion = () => {
   loadSuggestion($('#c').value, $('#city').value, specValue('spec_', 'brand'), '', 'suggestionBox'); };
 const submitPostLabel = () => { const c = document.getElementById('c'); return (c && catUi(c.value).submit) || 'نشر الإعلان الآن'; };
