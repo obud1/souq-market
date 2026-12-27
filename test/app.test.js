@@ -397,80 +397,73 @@ test('v3: استرداد للمحفظة عند الإلغاء', async () => {
   assert.equal((await req('/api/wallet', { token: buyer })).data.balance, 500);
 });
 
-test('v3: مسار كامل مزاد ينتهي ← ضمان من محفظة الفائز مع شحن ← شحن ← إتمام ← عمولة ← صافي البائع', async () => {
-  const seller = await makeUser('seller.auction', 'بائع مزاد');
-  const bidderA = await makeUser('bidder.a', 'مزايد أول');
-  const bidderB = await makeUser('bidder.b', 'مزايد فائز');
-  const ad = (await req('/api/listings', { method: 'POST', token: seller, body: { title: 'مزاد اختبار كامل', category: 'electronics', city: 'الرياض', price: 500, description: '', type: 'auction', endsInMinutes: 60 } })).data.listing;
-  assert.equal(ad.type, 'auction');
-  assert.equal(ad.startPrice, 500);
-  // البائع لا يزايد على مزاده، ولا شراء مباشر ولا عرض على مزاد
-  assert.equal((await req(`/api/listings/${ad.id}/bid`, { method: 'POST', token: seller, body: { amount: 600 } })).status, 400);
-  assert.equal((await req('/api/orders', { method: 'POST', token: bidderA, body: { listingId: ad.id } })).status, 400);
-  assert.equal((await req('/api/offers', { method: 'POST', token: bidderA, body: { listingId: ad.id, amount: 600 } })).status, 400);
-  // مزايدة أقل من سعر البداية
-  assert.equal((await req(`/api/listings/${ad.id}/bid`, { method: 'POST', token: bidderA, body: { amount: 400 } })).status, 400);
-
-  await req('/api/wallet/topup', { method: 'POST', token: bidderA, body: { amount: 1000 } });
-  const bidA = await req(`/api/listings/${ad.id}/bid`, { method: 'POST', token: bidderA, body: { amount: 600, deliveryMethod: 'shipping', paymentMethod: 'wallet' } });
-  assert.equal(bidA.status, 201);
-  assert.equal(bidA.data.balance, 370); // حُجز 600 + شحن 30
-  // مزايدة مساوية مرفوضة
-  assert.equal((await req(`/api/listings/${ad.id}/bid`, { method: 'POST', token: bidderB, body: { amount: 600 } })).status, 400);
-
-  await req('/api/wallet/topup', { method: 'POST', token: bidderB, body: { amount: 2000 } });
-  const bidB = await req(`/api/listings/${ad.id}/bid`, { method: 'POST', token: bidderB, body: { amount: 800, deliveryMethod: 'shipping', paymentMethod: 'wallet' } });
-  assert.equal(bidB.status, 201);
-  assert.equal(bidB.data.balance, 1170); // حُجز 830
-  assert.equal(bidB.data.listing.currentBid, 800);
-  // المتجاوَز استعاد حجزه ووصلته إشعارات
-  assert.equal((await req('/api/wallet', { token: bidderA })).data.balance, 1000);
-  assert.ok((await req('/api/my/notifications', { token: bidderA })).data.notifications.some(n => n.type === 'auction'));
-
-  // انتهاء المزاد بالتقديم الزمني في الاختبار
-  now += 61 * 60e3;
-  const winnerOrders = (await req('/api/my/orders', { token: bidderB })).data.orders;
-  const order = winnerOrders.find(o => o.listingId === ad.id);
-  assert.ok(order, 'يجب أن يبدأ الضمان تلقائيًا للفائز');
-  assert.equal(order.status, 'held');
-  assert.equal(order.amount, 800);
-  assert.equal(order.shippingFee, 30);
-  assert.equal(order.totalHeld, 830);
-  assert.equal(order.commission, 40);       // 5% من 800
-  assert.equal(order.sellerPayout, 790);    // 760 + شحن 30
-  assert.equal(order.walletCharged, true);
-  // لم يُخصم من الفائز مرة ثانية عند التسوية
-  assert.equal((await req('/api/wallet', { token: bidderB })).data.balance, 1170);
-  assert.ok((await req('/api/my/notifications', { token: bidderB })).data.notifications.some(n => n.type === 'auction'));
-  assert.ok((await req('/api/my/notifications', { token: bidderA })).data.notifications.some(n => /انتهى مزاد/.test(n.text)));
-
-  const sellerBefore = (await req('/api/wallet', { token: seller })).data.balance;
-  await req(`/api/orders/${order.id}/prepare`, { method: 'POST', token: seller, body: {} });
-  await req(`/api/orders/${order.id}/ship`, { method: 'POST', token: seller, body: {} });
-  await req(`/api/orders/${order.id}/transit`, { method: 'POST', token: seller, body: {} });
-  await req(`/api/orders/${order.id}/delivered`, { method: 'POST', token: seller, body: {} });
-  const done = await req(`/api/orders/${order.id}/confirm`, { method: 'POST', token: bidderB, body: {} });
-  assert.equal(done.data.order.status, 'completed');
-  assert.equal((await req('/api/wallet', { token: seller })).data.balance, sellerBefore + 790);
-  // لوحة البائع
-  const dash = (await req('/api/my/dashboard', { token: seller })).data;
-  assert.equal(dash.totalSales, 800);
-  assert.equal(dash.commissionPaid, 40);
-  assert.equal(dash.netEarnings, 790);
+test('v28: لا مزاد رسمي — سعر ثابت وسوم في التعليقات وشراء/عرض بالضمان', async () => {
+  const seller = await makeUser('seller.noauction', 'بائع سعر ثابت');
+  const buyer = await makeUser('buyer.noauction', 'شاري سوم');
+  // إنشاء مزاد مرفوض في أي قسم
+  for (const cat of ['cars', 'electronics', 'animals', 'realestate', 'services', 'jobs']) {
+    const a = await req('/api/listings', { method: 'POST', token: seller, body: { title: 'محاولة مزاد ' + cat, category: cat, city: 'الرياض', price: 500, description: '', type: 'auction', endsInMinutes: 60 } });
+    assert.equal(a.status, 400, cat);
+    assert.match(a.data.error, /لا مزاد رسمي|لا يوجد مزاد رسمي/, cat);
+  }
+  const ad = (await req('/api/listings', { method: 'POST', token: seller, body: { title: 'سلعة سوم بالتعليقات', category: 'electronics', city: 'الرياض', price: 500, description: '' } })).data.listing;
+  assert.equal(ad.type, 'fixed');
+  assert.equal(ad.price, 500);
+  assert.equal(ad.startPrice, undefined);
+  assert.equal(ad.currentBid, undefined);
+  // المزايدة الرسمية مرفوضة وتوجّه للتعليقات
+  const bid = await req(`/api/listings/${ad.id}/bid`, { method: 'POST', token: buyer, body: { amount: 600 } });
+  assert.equal(bid.status, 400);
+  assert.match(bid.data.error, /التعليقات/);
+  // السوم في التعليقات يعمل
+  const comment = await req(`/api/listings/${ad.id}/comments`, { method: 'POST', token: buyer, body: { text: 'أسوم 450 ريال' } });
+  assert.equal(comment.status, 201);
+  assert.ok(comment.data.comments.some(c => c.text.includes('450')));
+  // العرض والشراء بالضمان باقيان
+  const offer = await req('/api/offers', { method: 'POST', token: buyer, body: { listingId: ad.id, amount: 450 } });
+  assert.equal(offer.status, 201);
+  const detail = await req('/api/listings/' + ad.id);
+  assert.deepEqual(detail.data.bids, []);
+  assert.equal(detail.data.listing.type, 'fixed');
 });
 
-test('v3: مزاد بلا مزايدات ينتهي، ومزايدة بدفع مباشر تفوز', async () => {
-  const seller = await makeUser('seller.auction2', 'بائع مزاد ثانٍ');
-  const bidder = await makeUser('bidder.direct', 'مزايد مباشر');
-  const empty = (await req('/api/listings', { method: 'POST', token: seller, body: { title: 'مزاد فارغ', category: 'electronics', city: 'جدة', price: 100, description: '', type: 'auction', endsInMinutes: 30 } })).data.listing;
-  const direct = (await req('/api/listings', { method: 'POST', token: seller, body: { title: 'مزاد دفع مباشر', category: 'electronics', city: 'جدة', price: 100, description: '', type: 'auction', endsInMinutes: 30 } })).data.listing;
-  await req(`/api/listings/${direct.id}/bid`, { method: 'POST', token: bidder, body: { amount: 150 } });
-  now += 31 * 60e3;
-  assert.equal((await req('/api/listings/' + empty.id)).data.listing.status, 'ended');
-  const order = (await req('/api/my/orders', { token: bidder })).data.orders.find(o => o.listingId === direct.id);
-  assert.equal(order.status, 'held');
-  assert.equal(order.amount, 150);
-  assert.equal(order.walletCharged, false);
+test('v28: إعلان مزاد قديم يتحول لسعر ثابت ويُعاد حجز المحفظة دون حذف البيانات', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'souq-old-auction-'));
+  const file = path.join(dir, 'store.json');
+  fs.writeFileSync(file, JSON.stringify({
+    users: [{ id: 'old-bidder', username: 'oldbidder', name: 'مزايد قديم', walletBalance: 170 }],
+    sessions: [], favorites: {}, orders: [], transactions: [], conversations: [], messages: [],
+    offers: [], ratings: [], notifications: [], reports: [],
+    bids: [{ id: 'bid-old-1', listingId: 'old-auction-1', listingTitle: 'ساعة قديمة', bidderId: 'old-bidder',
+      bidderName: 'مزايد قديم', amount: 800, shippingMethod: 'platform', deliveryMethod: 'shipping',
+      paymentMethod: 'wallet', walletReserved: true, reservedTotal: 830, status: 'leading', at: now }],
+    walletTransactions: [], savedSearches: [], verificationRequests: [], coupons: [], fraudFlags: [],
+    auditLog: [], comments: [], follows: [], resetTokens: [], transportProviders: [], transportRequests: [],
+    settings: { preModeration: false },
+    listings: [{ id: 'old-auction-1', category: 'electronics', title: 'ساعة قديمة', price: 800, startPrice: 500,
+      currentBid: 800, bidCount: 1, highestBidderId: 'old-bidder', highestBidderName: 'مزايد قديم',
+      endsAt: now + 3600e3, auctionStatus: 'active', city: 'الرياض', icon: '⌚', description: '',
+      sellerId: 'old-seller', sellerName: 'بائع قديم', status: 'active', images: [], featuredUntil: null,
+      specs: {}, priceHistory: [], createdAt: now, publishedAt: now, type: 'auction', views: 0 }],
+  }));
+  const legacy = createApp({ dataFile: file, adminToken: ADMIN, now: () => now });
+  await new Promise(r => legacy.server.listen(0, r));
+  const lbase = 'http://127.0.0.1:' + legacy.server.address().port;
+  try {
+    const detail = await (await fetch(lbase + '/api/listings/old-auction-1')).json();
+    assert.equal(detail.listing.type, 'fixed');
+    assert.equal(detail.listing.price, 800); // أعلى مزايدة سابقة أصبحت السعر الثابت
+    assert.equal(detail.listing.currentBid, undefined);
+    assert.deepEqual(detail.bids, []);
+    const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
+    const savedListing = saved.listings.find(l => l.id === 'old-auction-1');
+    assert.equal(savedListing.type, 'fixed');
+    assert.equal(savedListing.startPrice, 500); // بيانات قديمة محفوظة للسجل
+    assert.equal(saved.bids[0].status, 'cancelled');
+    assert.equal(saved.users[0].walletBalance, 1000); // 170 + إعادة حجز 830
+    assert.ok(saved.walletTransactions.some(t => t.type === 'bid_release' && t.amount === 830));
+    assert.ok(saved.notifications.some(n => /أُلغي المزاد الرسمي/.test(n.text)));
+  } finally { legacy.server.close(); }
 });
 
 test('v3: متجر واشتراك وشارة وحد إعلانات أعلى وتوثيق بائع', async () => {
@@ -722,7 +715,7 @@ test('v4: صفحة مشاركة وPWA وبيانات وصفية', async () => {
   }
   const sw = await fetch(base + '/sw.js');
   assert.equal(sw.status, 200);
-  assert.match(await sw.text(), /ghali-v27/);
+  assert.match(await sw.text(), /ghali-v28/);
   const home = await (await fetch(base + '/')).text();
   assert.match(home, /manifest\.webmanifest/);
   assert.match(home, /rel="apple-touch-icon" href="\/apple-touch-icon\.png"/);
@@ -862,7 +855,7 @@ test('v5: إشارات احتيال سعر منخفض ومكرر وكلمات م
   await req('/api/admin/settings', { method: 'POST', admin: ADMIN, body: { bannedWordAction: 'block' } });
 });
 
-test('v5: حدود معدل النشر والرسائل والمزايدات قابلة للضبط', async () => {
+test('v5: حدود معدل النشر والرسائل قابلة للضبط، والمزايدة مرفوضة', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'souq-rate-'));
   const app2 = createApp({ dataFile: path.join(dir, 'store.json'), adminToken: ADMIN, now: () => now,
     rateLimits: { listings: { max: 2, windowMs: 3600e3 }, messages: { max: 1, windowMs: 3600e3 }, bids: { max: 1, windowMs: 3600e3 } } });
@@ -886,13 +879,11 @@ test('v5: حدود معدل النشر والرسائل والمزايدات ق�
     const conv = (await req2('/api/conversations', { method: 'POST', token: buyer, body: { listingId: ad1.data.listing.id } })).data.conversation;
     assert.equal((await req2('/api/conversations/' + conv.id + '/messages', { method: 'POST', token: buyer, body: { text: 'مرحبًا' } })).status, 201);
     assert.equal((await req2('/api/conversations/' + conv.id + '/messages', { method: 'POST', token: buyer, body: { text: 'رسالة ثانية' } })).status, 429);
-    // مزايدات: واحدة ثم حجب (مزاد جديد لأن وقت الاختبار متقدم عن التجريبي)
-    await req2('/api/register', { method: 'POST', body: { username: 'rate.auctioneer', name: 'بائع مزاد معدل', password: 'secret123' } });
-    const auctioneer = (await req2('/api/login', { method: 'POST', body: { username: 'rate.auctioneer', password: 'secret123' } })).data.token;
-    const auction = (await req2('/api/listings', { method: 'POST', token: auctioneer,
-      body: { title: 'مزاد معدل', category: 'electronics', city: 'الرياض', price: 800, description: '', type: 'auction', endsInMinutes: 1440 } })).data.listing;
-    assert.equal((await req2('/api/listings/' + auction.id + '/bid', { method: 'POST', token: buyer, body: { amount: 900 } })).status, 201);
-    assert.equal((await req2('/api/listings/' + auction.id + '/bid', { method: 'POST', token: buyer, body: { amount: 1000 } })).status, 429);
+    // لا مزاد رسمي: الإنشاء والمزايدة مرفوضان
+    const auction = await req2('/api/listings', { method: 'POST', token: seller,
+      body: { title: 'محاولة مزاد معدل', category: 'electronics', city: 'الرياض', price: 800, description: '', type: 'auction', endsInMinutes: 1440 } });
+    assert.equal(auction.status, 400);
+    assert.equal((await req2('/api/listings/' + ad1.data.listing.id + '/bid', { method: 'POST', token: buyer, body: { amount: 900 } })).status, 400);
   } finally { app2.server.close(); }
 });
 
@@ -977,7 +968,7 @@ test('v6: إخفاء التجريبية بعد الحقيقي ومنع التك�
   assert.equal(list.data.demoListingsHidden, true);
   assert.ok(list.data.listings.length >= 1);
   assert.ok(list.data.listings.every(l => !l.isSeed && !String(l.id).startsWith('seed-')));
-  const js = await (await fetch(base + '/app.js?v=27')).text();
+  const js = await (await fetch(base + '/app.js?v=28')).text();
   assert.doesNotMatch(js, /id="publishAt"|جدولة النشر|وقت النشر المجدول/);
   assert.match(js, /submitPostBtn/);
   assert.match(js, /btn\.disabled = true/);
@@ -1019,10 +1010,10 @@ test('v6: صور المحادثة وإعلانات مشابهة وواتساب �
   assert.ok(convList.data.conversations.some(c => c.id === conv.id && c.lastMessage === '📷 صورة'));
 
   const home = await (await fetch(base + '/')).text();
-  assert.match(home, /styles\.css\?v=27/);
-  assert.match(home, /app\.js\?v=27/);
+  assert.match(home, /styles\.css\?v=28/);
+  assert.match(home, /app\.js\?v=28/);
   assert.match(home, /كيف يعمل الضمان/);
-  const js = await (await fetch(base + '/app.js?v=27')).text();
+  const js = await (await fetch(base + '/app.js?v=28')).text();
   assert.match(js, /سلع مشابهة/);
   assert.match(js, /whatsapp-btn/);
   assert.match(js, /شارك الإعلان في واتساب/);
@@ -1082,7 +1073,7 @@ test('شركات السيارات وموديلاتها: بيانات وفلتر�
   assert.ok(byCustom.data.listings.some(l => l.id === custom.id));
 
   // الواجهة: اختيار متسلسل في النشر/التعديل والفلاتر، بلا جدولة، أصول v11
-  const js = await (await fetch(base + '/app.js?v=27')).text();
+  const js = await (await fetch(base + '/app.js?v=28')).text();
   assert.match(js, /carBrandSelectHtml/);
   assert.match(js, /carModelSelectHtml/);
   assert.match(js, /carSpecChanged/);
@@ -1093,9 +1084,9 @@ test('شركات السيارات وموديلاتها: بيانات وفلتر�
   assert.doesNotMatch(js, /id="publishAt"|وقت النشر المجدول/);
   assert.doesNotMatch(js, /\?\.|\?\?|catch \{/);
   const home = await (await fetch(base + '/')).text();
-  assert.match(home, /styles\.css\?v=27/);
-  assert.match(home, /app\.js\?v=27/);
-  assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v27/);
+  assert.match(home, /styles\.css\?v=28/);
+  assert.match(home, /app\.js\?v=28/);
+  assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v28/);
   assert.equal((await req('/health')).data.version, 8);
 });
 
@@ -1159,7 +1150,7 @@ test('الأقسام الثلاثة عشر ومواصفاتها وإخفاء أ�
   }
 
   // الواجهة: 13 قسمًا وتنبيهات الأقسام الجديدة وأصول v12، بلا قسم «أخرى»
-  const js = await (await fetch(base + '/app.js?v=27')).text();
+  const js = await (await fetch(base + '/app.js?v=28')).text();
   for (const name of ['سيارات', 'أجهزة', 'حيوانات', 'عقارات', 'أثاث', 'مستحضرات تجميل', 'معدات', 'أواني منزلية', 'ملابس وأزياء', 'ساعات ومجوهرات', 'ألعاب إلكترونية', 'خدمات', 'وظائف']) assert.match(js, new RegExp(name));
   assert.doesNotMatch(js, /id:'other'/);
   assert.match(js, /المنتجات المقلدة قد تضر البشرة/);
@@ -1169,9 +1160,9 @@ test('الأقسام الثلاثة عشر ومواصفاتها وإخفاء أ�
   assert.match(js, /الوظائف للإعلانات والتواصل فقط/);
   assert.doesNotMatch(js, /\?\.|\?\?|catch \{/);
   const home = await (await fetch(base + '/')).text();
-  assert.match(home, /styles\.css\?v=27/);
-  assert.match(home, /app\.js\?v=27/);
-  assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v27/);
+  assert.match(home, /styles\.css\?v=28/);
+  assert.match(home, /app\.js\?v=28/);
+  assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v28/);
 });
 
 test('بيانات قسم أخرى القديمة محفوظة لكن مخفية، والوظائف والسيارة الحقيقية ظاهرتان', async () => {
@@ -1207,7 +1198,7 @@ test('بيانات قسم أخرى القديمة محفوظة لكن مخفية
   } finally { legacy.server.close(); }
 });
 
-test('الوظائف: لا شراء بالضمان ولا عروض ولا مزاد، والمحادثة تعمل', async () => {
+test('الوظائف: لا شراء بالضمان ولا عروض، ولا مزاد رسمي في أي قسم، والمحادثة تعمل', async () => {
   const employer = await makeUser('employer1', 'صاحب عمل');
   const seeker = await makeUser('seeker1', 'باحث عن عمل');
   const job = await req('/api/listings', { method: 'POST', token: employer, body: { title: 'مطلوب محاسب', category: 'jobs', city: 'الرياض', price: 6000, description: 'خبرة 3 سنوات', specs: { jobField: 'محاسبة', workType: 'عن بعد' } } });
@@ -1221,29 +1212,31 @@ test('الوظائف: لا شراء بالضمان ولا عروض ولا مزا
   assert.equal(auction.status, 400); assert.match(auction.data.error, /لا مزاد/);
   const conv = await req('/api/conversations', { method: 'POST', token: seeker, body: { listingId: job.data.listing.id } });
   assert.equal(conv.status, 200);
-  // واجهة الأقسام v26: لا مزاد للخدمات والوظائف، وتسمية مناسبة لكل قسم، وإخفاء اقتراح السعر عنهما
-  const js = await (await fetch(base + '/app.js?v=27')).text();
-  for (const marker of ['id="ltypeWrap"', 'id="auctionOption"', 'auctionOption.hidden = noAuction',
-    "ltypeWrap.style.display = noAuction ? 'none' : ''", "const NO_AUCTION_CATS = ['services', 'jobs']",
-    "'الراتب/المقابل (ريال)'", "'الراتب والوصف'", "'سعر الخدمة (ريال)'", "'سعر الخدمة والوصف'",
-    "'نشر الخدمة الآن'", "'السعر/الإيجار أو سعر بداية المزاد (ريال)'", "'بيع/إيجار بسعر ثابت'",
-    "'سعر السيارة / سعر بداية المزاد (ريال)'", "'سعر الحيوان / سعر بداية المزاد (ريال)'",
-    "'سعر الجهاز / سعر بداية المزاد (ريال)'", "'سعر الأثاث / سعر بداية المزاد (ريال)'",
-    "'سعر المنتج / سعر بداية المزاد (ريال)'", "'سعر المعدة / سعر بداية المزاد (ريال)'",
-    "'سعر الأداة / سعر بداية المزاد (ريال)'", "'سعر القطعة / سعر بداية المزاد (ريال)'",
-    "'سعر اللعبة/الجهاز / سعر بداية المزاد (ريال)'",
+  // واجهة الأقسام v28: لا مزاد رسمي في أي قسم، تسمية سعر مناسبة لكل قسم، والسوم في التعليقات
+  const js = await (await fetch(base + '/app.js?v=28')).text();
+  for (const marker of ["'الراتب/المقابل (ريال)'", "'الراتب والوصف'", "'سعر الخدمة (ريال)'", "'سعر الخدمة والوصف'",
+    "'نشر الخدمة الآن'", "'السعر/الإيجار (ريال)'",
+    "'سعر السيارة (ريال)'", "'سعر الحيوان (ريال)'",
+    "'سعر الجهاز (ريال)'", "'سعر الأثاث (ريال)'",
+    "'سعر المنتج (ريال)'", "'سعر المعدة (ريال)'",
+    "'سعر الأداة (ريال)'", "'سعر القطعة (ريال)'",
+    "'سعر اللعبة/الجهاز (ريال)'",
     'اكتب مهام الوظيفة والخبرة المطلوبة والمزايا وساعات العمل', "'نشر الوظيفة الآن'",
+    'انشر بسعرك، والناس تزايد/تسوم في التعليقات',
+    'زايد/سوم في التعليقات أو اسأل البائع هنا',
     'if (catUi(category).noSuggestion)']) assert.ok(js.includes(marker), marker);
-  assert.ok(!js.includes('ولا مزاد عليها، والسعر هنا'), 'تنبيه الوظائف بلا كلمة مزاد');
-  const meta26 = (await req('/api/meta')).data;
-  assert.deepEqual(meta26.noAuctionCategories, ['services', 'jobs']);
-  // الخدمات: المزاد مرفوض من الخادم
+  for (const gone of ['id="ltypeWrap"', 'id="auctionOption"', 'id="auctionFields"', 'placeBid', 'bidAmount',
+    'auction-badge', 'سعر بداية المزاد', '🔨 مزاد', 'مزايداتي'])
+    assert.ok(!js.includes(gone), 'يجب ألا يظهر: ' + gone);
+  const meta28 = (await req('/api/meta')).data;
+  assert.equal(meta28.auctionEnabled, false);
+  assert.deepEqual(meta28.noAuctionCategories, meta28.categories.map(c => c.id));
+  // المزاد مرفوض من الخادم في الخدمات وكل الأقسام
   const svcAuction = await req('/api/listings', { method: 'POST', token: employer, body: { title: 'خدمة مزاد', category: 'services', city: 'الرياض', price: 100, description: '', type: 'auction', endsInMinutes: 1440 } });
-  assert.equal(svcAuction.status, 400); assert.match(svcAuction.data.error, /الخدمات بسعر خدمة ثابت — لا مزاد عليها/);
-  // المزاد باقٍ للأقسام المناسبة: سيارات وعقارات وحيوانات
-  for (const [cat, title] of [['cars', 'مزاد سيارة اختبار'], ['realestate', 'مزاد عقار اختبار'], ['animals', 'مزاد حيوان اختبار']]) {
-    const a = await req('/api/listings', { method: 'POST', token: employer, body: { title, category: cat, city: 'الرياض', price: 1000, description: '', type: 'auction', endsInMinutes: 1440 } });
-    assert.equal(a.status, 201, cat); assert.equal(a.data.listing.type, 'auction', cat);
+  assert.equal(svcAuction.status, 400); assert.match(svcAuction.data.error, /الخدمات بسعر خدمة ثابت — لا مزاد رسمي عليها/);
+  for (const cat of meta28.categories.map(c => c.id)) {
+    const a = await req('/api/listings', { method: 'POST', token: employer, body: { title: 'محاولة مزاد ' + cat, category: cat, city: 'الرياض', price: 1000, description: '', type: 'auction', endsInMinutes: 1440 } });
+    assert.equal(a.status, 400, cat);
   }
   // الخدمات تبقى بالضمان: شراء خدمة يبدأ حجزًا
   const provider = await makeUser('provider1', 'مقدم خدمة');
@@ -1255,12 +1248,12 @@ test('الوظائف: لا شراء بالضمان ولا عروض ولا مزا
 });
 
 test('عارض الصور بملء الشاشة: معرض الإعلان وبطاقة ومحادثة وأدلة، وأصول v15', async () => {
-  const js = await (await fetch(base + '/app.js?v=27')).text();
-  const css = await (await fetch(base + '/styles.css?v=27')).text();
+  const js = await (await fetch(base + '/app.js?v=28')).text();
+  const css = await (await fetch(base + '/styles.css?v=28')).text();
   const home = await (await fetch(base + '/')).text();
-  assert.match(home, /styles\.css\?v=27/);
-  assert.match(home, /app\.js\?v=27/);
-  assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v27/);
+  assert.match(home, /styles\.css\?v=28/);
+  assert.match(home, /app\.js\?v=28/);
+  assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v28/);
   // العارض نفسه: إغلاق، أسهم، عداد عربي، سحب، لوحة مفاتيح، إغلاق بالضغط خارج الصورة، منع قائمة السياق
   for (const marker of ['lightbox-close', 'lightbox-prev', 'lightbox-next', 'lightbox-counter', 'arabicNum',
     'touchstart', 'touchend', "e.key === 'Escape'", "e.key === 'ArrowLeft'", "e.key === 'ArrowRight'",
@@ -1287,7 +1280,7 @@ test('أمان: رؤوس حماية وكوكي جلسة HttpOnly وخروج وت
   assert.equal(home.headers.get('x-frame-options'), 'DENY');
   assert.ok(home.headers.get('referrer-policy'));
   assert.ok(home.headers.get('permissions-policy'));
-  const js = await (await fetch(base + '/app.js?v=27')).text();
+  const js = await (await fetch(base + '/app.js?v=28')).text();
   assert.doesNotMatch(js, /storageSet\('souqToken'/);
   assert.doesNotMatch(js, /sessionStorage/);
 

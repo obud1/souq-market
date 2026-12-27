@@ -107,9 +107,6 @@ input:focus,select:focus,textarea:focus{border-color:#7c3aed;outline:3px solid r
 .fav{position:absolute;top:10px;inset-inline-end:10px;background:rgba(255,255,255,.97);border:0;border-radius:50%;width:39px;height:39px;font-size:18px;cursor:pointer;box-shadow:0 6px 16px rgba(36,16,94,.2);z-index:3}
 .featured-badge{position:absolute;top:10px;inset-inline-start:10px;background:linear-gradient(135deg,#ffb03a,#ff5a3c);color:#fff;font-size:12px;font-weight:900;padding:5px 12px;border-radius:999px;z-index:2;box-shadow:0 7px 16px rgba(255,90,60,.3)}
 .featured-badge.static{position:static;display:inline-block;margin-inline-start:8px}
-.auction-badge{position:absolute;top:10px;inset-inline-start:10px;background:linear-gradient(135deg,#7c3aed,#db2777);color:#fff;font-size:12px;font-weight:900;padding:5px 12px;border-radius:999px;z-index:2}
-.auction-badge.static{position:static;display:inline-block}
-.card .featured-badge + .auction-badge{top:44px}
 .vbadge{background:#4f46e5;color:#fff;font-size:11px;font-weight:900;padding:2px 8px;border-radius:999px;white-space:nowrap}
 .sbadge{background:#ff8a3d;color:#fff;font-size:11px;font-weight:900;padding:2px 8px;border-radius:999px;white-space:nowrap}
 .vacation-badge{background:#0284c7;color:#fff;font-size:11px;font-weight:900;padding:2px 8px;border-radius:999px;white-space:nowrap}
@@ -332,8 +329,6 @@ img{max-width:100%}
 .listing-list .price{font-size:23px}
 .listing-list .meta{font-size:14px}
 .listing-list .fav{inset-inline-end:auto;inset-inline-start:10px}
-.listing-list .featured-badge,.listing-list .auction-badge{inset-inline-start:auto;inset-inline-end:10px}
-.listing-list .card .featured-badge + .auction-badge{top:46px}
 .listing-list .photo-count{top:auto;bottom:12px;inset-inline-start:auto;inset-inline-end:12px}
 .listing-list .zoom-btn{top:auto;bottom:50px;inset-inline-end:12px}
 @media(max-width:640px){

@@ -1,7 +1,7 @@
 'use strict';
 const $ = (s) => document.querySelector(s);
 const app = $('#app');
-let meta = { categories: [{id:'cars',name:'سيارات',icon:'🚗'},{id:'electronics',name:'أجهزة',icon:'📱'},{id:'animals',name:'حيوانات',icon:'🐾'},{id:'realestate',name:'عقارات',icon:'🏠'},{id:'furniture',name:'أثاث',icon:'🛋️'},{id:'cosmetics',name:'مستحضرات تجميل',icon:'💄'},{id:'equipment',name:'معدات',icon:'🏗️'},{id:'kitchenware',name:'أواني منزلية',icon:'🍳'},{id:'fashion',name:'ملابس وأزياء',icon:'👗'},{id:'watches',name:'ساعات ومجوهرات',icon:'⌚'},{id:'gaming',name:'ألعاب إلكترونية',icon:'🎮'},{id:'services',name:'خدمات',icon:'🛠️'},{id:'jobs',name:'وظائف',icon:'💼'}], cities: ['الرياض','جدة','مكة المكرمة','المدينة المنورة','الدمام','الخبر','الطائف','تبوك','أبها','حائل','القصيم','جازان','الدرعية','الخرج','الدوادمي','المجمعة','القويعية','وادي الدواسر','الأفلاج','الزلفي','شقراء','حوطة بني تميم','عفيف','السليل','ضرما','المزاحمية','رماح','ثادق','حريملاء','الحريق','الغاط','مرات','رابغ','القنفذة','الليث','الجموم','خليص','الكامل','الخرمة','رنية','تربة','المويه','ميسان','أضم','العرضيات','بحرة','ينبع','العلا','المهد','الحناكية','بدر','خيبر','العيص','وادي الفرع','بريدة','عنيزة','الرس','المذنب','البكيرية','البدائع','الأسياح','النبهانية','الشماسية','عيون الجواء','رياض الخبراء','عقلة الصقور','ضرية','الظهران','الأحساء','الهفوف','المبرز','القطيف','الجبيل','حفر الباطن','الخفجي','رأس تنورة','بقيق','النعيرية','قرية العليا','العديد','خميس مشيط','بيشة','النماص','محايل عسير','ظهران الجنوب','سراة عبيدة','رجال ألمع','بلقرن','أحد رفيدة','تثليث','البرك','بارق','المجاردة','تنومة','طريب','الحرجة','الفرشة','ضباء','الوجه','أملج','حقل','تيماء','البدع','بقعاء','الغزالة','الشنان','الحائط','السليمي','الشملي','موقق','سميراء','عرعر','رفحاء','طريف','العويقيلة','صبيا','أبو عريش','صامطة','بيش','الدرب','الحرث','ضمد','الريث','الدائر','العيدابي','العارضة','أحد المسارحة','فرسان','فيفا','هروب','الطوال','نجران','شرورة','حبونا','بدر الجنوب','يدمة','ثار','خباش','الخرخير','الباحة','بلجرشي','المندق','المخواة','قلوة','العقيق','القرى','غامد الزناد','الحجرة','بني حسن','سكاكا','القريات','دومة الجندل','طبرجل'], commissionRate: 0.025, featuredPricePerDay: 20, shippingFee: 30, transportTypes: [{id:'car_carrier',name:'سطحة نقل سيارات',icon:'🚛'},{id:'furniture',name:'سيارة نقل عفش',icon:'🚚'},{id:'animals',name:'نقل حيوانات',icon:'🐾'},{id:'general',name:'نقل عام',icon:'📦'}], transportCommissionRate: 0.05, noAuctionCategories: ['services','jobs'], storePricePerMonth: 99, freeListingLimit: 5, storeListingLimit: 50, maxImages: null, maxImageBytes: 2097152, googleEnabled: false, passwordResetEnabled: false, specFields: {}, carMakes: {}, preModeration: false };
+let meta = { categories: [{id:'cars',name:'سيارات',icon:'🚗'},{id:'electronics',name:'أجهزة',icon:'📱'},{id:'animals',name:'حيوانات',icon:'🐾'},{id:'realestate',name:'عقارات',icon:'🏠'},{id:'furniture',name:'أثاث',icon:'🛋️'},{id:'cosmetics',name:'مستحضرات تجميل',icon:'💄'},{id:'equipment',name:'معدات',icon:'🏗️'},{id:'kitchenware',name:'أواني منزلية',icon:'🍳'},{id:'fashion',name:'ملابس وأزياء',icon:'👗'},{id:'watches',name:'ساعات ومجوهرات',icon:'⌚'},{id:'gaming',name:'ألعاب إلكترونية',icon:'🎮'},{id:'services',name:'خدمات',icon:'🛠️'},{id:'jobs',name:'وظائف',icon:'💼'}], cities: ['الرياض','جدة','مكة المكرمة','المدينة المنورة','الدمام','الخبر','الطائف','تبوك','أبها','حائل','القصيم','جازان','الدرعية','الخرج','الدوادمي','المجمعة','القويعية','وادي الدواسر','الأفلاج','الزلفي','شقراء','حوطة بني تميم','عفيف','السليل','ضرما','المزاحمية','رماح','ثادق','حريملاء','الحريق','الغاط','مرات','رابغ','القنفذة','الليث','الجموم','خليص','الكامل','الخرمة','رنية','تربة','المويه','ميسان','أضم','العرضيات','بحرة','ينبع','العلا','المهد','الحناكية','بدر','خيبر','العيص','وادي الفرع','بريدة','عنيزة','الرس','المذنب','البكيرية','البدائع','الأسياح','النبهانية','الشماسية','عيون الجواء','رياض الخبراء','عقلة الصقور','ضرية','الظهران','الأحساء','الهفوف','المبرز','القطيف','الجبيل','حفر الباطن','الخفجي','رأس تنورة','بقيق','النعيرية','قرية العليا','العديد','خميس مشيط','بيشة','النماص','محايل عسير','ظهران الجنوب','سراة عبيدة','رجال ألمع','بلقرن','أحد رفيدة','تثليث','البرك','بارق','المجاردة','تنومة','طريب','الحرجة','الفرشة','ضباء','الوجه','أملج','حقل','تيماء','البدع','بقعاء','الغزالة','الشنان','الحائط','السليمي','الشملي','موقق','سميراء','عرعر','رفحاء','طريف','العويقيلة','صبيا','أبو عريش','صامطة','بيش','الدرب','الحرث','ضمد','الريث','الدائر','العيدابي','العارضة','أحد المسارحة','فرسان','فيفا','هروب','الطوال','نجران','شرورة','حبونا','بدر الجنوب','يدمة','ثار','خباش','الخرخير','الباحة','بلجرشي','المندق','المخواة','قلوة','العقيق','القرى','غامد الزناد','الحجرة','بني حسن','سكاكا','القريات','دومة الجندل','طبرجل'], commissionRate: 0.025, featuredPricePerDay: 20, shippingFee: 30, transportTypes: [{id:'car_carrier',name:'سطحة نقل سيارات',icon:'🚛'},{id:'furniture',name:'سيارة نقل عفش',icon:'🚚'},{id:'animals',name:'نقل حيوانات',icon:'🐾'},{id:'general',name:'نقل عام',icon:'📦'}], transportCommissionRate: 0.05, noAuctionCategories: ['cars','electronics','animals','realestate','furniture','cosmetics','equipment','kitchenware','fashion','watches','gaming','services','jobs'], storePricePerMonth: 99, freeListingLimit: 5, storeListingLimit: 50, maxImages: null, maxImageBytes: 2097152, googleEnabled: false, passwordResetEnabled: false, specFields: {}, carMakes: {}, preModeration: false };
 function storageGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
 function storageSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
 function storageRemove(k) { try { localStorage.removeItem(k); } catch (e) {} }
@@ -22,25 +22,25 @@ const money = (n) => Number(n).toLocaleString('ar-SA') + ' ر.س';
 const pctText = (rate) => String(Math.round((Number(rate) || 0) * 10000) / 100);
 const LEGACY_CAT_NAMES = { other: 'أخرى' };
 const catName = (id) => (meta.categories.find(c => c.id === id) || {}).name || LEGACY_CAT_NAMES[id] || id;
-// تسميات كل قسم وملاءمة المزاد له (v26): المزاد للسلع/السيارات/العقارات/الحيوانات،
-// ولا مزاد للخدمات (سعر خدمة ثابت) ولا للوظائف (راتب/مقابل وتواصل فقط)
+// تسميات كل قسم (v28): لا مزاد رسمي في أي قسم — البائع يعرض بسعر، والناس تزايد/تسوم في التعليقات،
+// والشراء أو قبول العرض يتم بالضمان. الخدمات بسعر خدمة، والوظائف راتب/مقابل وتواصل فقط
 const CAT_UI = {
-  cars: { auction: true, step1: 'وش السيارة؟', step2: 'السعر والوصف', price: 'سعر السيارة / سعر بداية المزاد (ريال)', editPrice: 'سعر السيارة (ريال)', titlePh: 'مثال: هيونداي النترا 2020 نظيفة', descLabel: 'وصف السيارة', descPh: 'اكتب حالة السيارة والممشى والصيانة والحوادث بصدق', similar: 'سيارات مشابهة', commentPh: 'اسأل عن السيارة...' },
-  electronics: { auction: true, step1: 'وش الجهاز؟', step2: 'السعر والوصف', price: 'سعر الجهاز / سعر بداية المزاد (ريال)', editPrice: 'سعر الجهاز (ريال)', titlePh: 'مثال: آيفون 14 نظيف', descLabel: 'وصف الجهاز', descPh: 'اكتب حالة الجهاز والبطارية والملحقات والضمان بصدق', similar: 'أجهزة مشابهة', commentPh: 'اسأل عن الجهاز...' },
-  animals: { auction: true, step1: 'وش الحيوان؟', step2: 'السعر والوصف', price: 'سعر الحيوان / سعر بداية المزاد (ريال)', editPrice: 'سعر الحيوان (ريال)', titlePh: 'مثال: قط شيرازي صغير للبيع', descLabel: 'وصف الحيوان', descPh: 'اكتب العمر والسلالة والصحة والتطعيمات بصدق', similar: 'حيوانات مشابهة', commentPh: 'اسأل عن الحيوان...' },
-  realestate: { auction: true, step1: 'وش العقار؟', step2: 'السعر/الإيجار والوصف', price: 'السعر/الإيجار أو سعر بداية المزاد (ريال)', editPrice: 'السعر/الإيجار (ريال)', pricePrefix: 'السعر/الإيجار: ', fixedOption: 'بيع/إيجار بسعر ثابت', titlePh: 'مثال: شقة للإيجار في حي النرجس', descLabel: 'وصف العقار', descPh: 'اكتب هل هو بيع أو إيجار، والمساحة والموقع وعدد الغرف ومدة الإيجار إن وجدت', similar: 'عقارات مشابهة', commentPh: 'اسأل عن العقار...', buyLabel: '🛡️ احجز/اشترِ بالضمان (دفع تجريبي)' },
-  furniture: { auction: true, step1: 'وش قطعة الأثاث؟', step2: 'السعر والوصف', price: 'سعر الأثاث / سعر بداية المزاد (ريال)', editPrice: 'سعر الأثاث (ريال)', titlePh: 'مثال: كنب 7 مقاعد نظيف', descLabel: 'وصف الأثاث', descPh: 'اكتب الحالة والمقاسات والخامة ومدة الاستخدام بصدق', similar: 'أثاث مشابه', commentPh: 'اسأل عن الأثاث...' },
-  cosmetics: { auction: true, step1: 'وش المنتج؟', step2: 'السعر والوصف', price: 'سعر المنتج / سعر بداية المزاد (ريال)', editPrice: 'سعر المنتج (ريال)', titlePh: 'مثال: عطر أصلي 100 مل', descLabel: 'وصف المنتج', descPh: 'اكتب الأصالة والحجم وتاريخ الانتهاء وهل المنتج مفتوح أو جديد', similar: 'منتجات مشابهة', commentPh: 'اسأل عن المنتج...' },
-  equipment: { auction: true, step1: 'وش المعدة؟', step2: 'السعر والوصف', price: 'سعر المعدة / سعر بداية المزاد (ريال)', editPrice: 'سعر المعدة (ريال)', titlePh: 'مثال: مولد كهرباء 5 كيلو', descLabel: 'وصف المعدة', descPh: 'اكتب حالة المعدة وساعات التشغيل والصيانة والملحقات بصدق', similar: 'معدات مشابهة', commentPh: 'اسأل عن المعدة...' },
-  kitchenware: { auction: true, step1: 'وش الأداة المنزلية؟', step2: 'السعر والوصف', price: 'سعر الأداة / سعر بداية المزاد (ريال)', editPrice: 'سعر الأداة (ريال)', titlePh: 'مثال: طقم قدور ستانلس 10 قطع', descLabel: 'وصف الأداة', descPh: 'اكتب الخامة والمقاس وعدد القطع والحالة بصدق', similar: 'أوانٍ مشابهة', commentPh: 'اسأل عن الأداة...' },
-  fashion: { auction: true, step1: 'وش القطعة؟', step2: 'السعر والوصف', price: 'سعر القطعة / سعر بداية المزاد (ريال)', editPrice: 'سعر القطعة (ريال)', titlePh: 'مثال: حذاء رياضي مقاس 42', descLabel: 'وصف القطعة', descPh: 'اكتب المقاس واللون والماركة والحالة بصدق', similar: 'قطع مشابهة', commentPh: 'اسأل عن القطعة...' },
-  watches: { auction: true, step1: 'وش الساعة/المجوهرات؟', step2: 'السعر والوصف', price: 'سعر القطعة / سعر بداية المزاد (ريال)', editPrice: 'سعر القطعة (ريال)', titlePh: 'مثال: ساعة يد أصلية مع العلبة', descLabel: 'وصف القطعة', descPh: 'اكتب الماركة والأصالة والفاتورة/الشهادة والضمان والحالة بصدق', similar: 'ساعات ومجوهرات مشابهة', commentPh: 'اسأل عن القطعة...' },
-  gaming: { auction: true, step1: 'وش اللعبة/الجهاز؟', step2: 'السعر والوصف', price: 'سعر اللعبة/الجهاز / سعر بداية المزاد (ريال)', editPrice: 'سعر اللعبة/الجهاز (ريال)', titlePh: 'مثال: بلايستيشن 5 مع يدتين', descLabel: 'وصف اللعبة/الجهاز', descPh: 'اكتب الحالة والملحقات والألعاب المرفقة بصدق — بدون كلمات مرور', similar: 'ألعاب مشابهة', commentPh: 'اسأل عن اللعبة/الجهاز...' },
+  cars: { auction: false, step1: 'وش السيارة؟', step2: 'السعر والوصف', price: 'سعر السيارة (ريال)', editPrice: 'سعر السيارة (ريال)', titlePh: 'مثال: هيونداي النترا 2020 نظيفة', descLabel: 'وصف السيارة', descPh: 'اكتب حالة السيارة والممشى والصيانة والحوادث بصدق', similar: 'سيارات مشابهة', commentPh: 'زايد/سوم أو اسأل عن السيارة في التعليقات...' },
+  electronics: { auction: false, step1: 'وش الجهاز؟', step2: 'السعر والوصف', price: 'سعر الجهاز (ريال)', editPrice: 'سعر الجهاز (ريال)', titlePh: 'مثال: آيفون 14 نظيف', descLabel: 'وصف الجهاز', descPh: 'اكتب حالة الجهاز والبطارية والملحقات والضمان بصدق', similar: 'أجهزة مشابهة', commentPh: 'زايد/سوم أو اسأل عن الجهاز في التعليقات...' },
+  animals: { auction: false, step1: 'وش الحيوان؟', step2: 'السعر والوصف', price: 'سعر الحيوان (ريال)', editPrice: 'سعر الحيوان (ريال)', titlePh: 'مثال: قط شيرازي صغير للبيع', descLabel: 'وصف الحيوان', descPh: 'اكتب العمر والسلالة والصحة والتطعيمات بصدق', similar: 'حيوانات مشابهة', commentPh: 'زايد/سوم أو اسأل عن الحيوان في التعليقات...' },
+  realestate: { auction: false, step1: 'وش العقار؟', step2: 'السعر/الإيجار والوصف', price: 'السعر/الإيجار (ريال)', editPrice: 'السعر/الإيجار (ريال)', pricePrefix: 'السعر/الإيجار: ', fixedOption: 'بيع/إيجار بسعر ثابت', titlePh: 'مثال: شقة للإيجار في حي النرجس', descLabel: 'وصف العقار', descPh: 'اكتب هل هو بيع أو إيجار، والمساحة والموقع وعدد الغرف ومدة الإيجار إن وجدت', similar: 'عقارات مشابهة', commentPh: 'زايد/سوم أو اسأل عن العقار في التعليقات...', buyLabel: '🛡️ احجز/اشترِ بالضمان (دفع تجريبي)' },
+  furniture: { auction: false, step1: 'وش قطعة الأثاث؟', step2: 'السعر والوصف', price: 'سعر الأثاث (ريال)', editPrice: 'سعر الأثاث (ريال)', titlePh: 'مثال: كنب 7 مقاعد نظيف', descLabel: 'وصف الأثاث', descPh: 'اكتب الحالة والمقاسات والخامة ومدة الاستخدام بصدق', similar: 'أثاث مشابه', commentPh: 'زايد/سوم أو اسأل عن الأثاث في التعليقات...' },
+  cosmetics: { auction: false, step1: 'وش المنتج؟', step2: 'السعر والوصف', price: 'سعر المنتج (ريال)', editPrice: 'سعر المنتج (ريال)', titlePh: 'مثال: عطر أصلي 100 مل', descLabel: 'وصف المنتج', descPh: 'اكتب الأصالة والحجم وتاريخ الانتهاء وهل المنتج مفتوح أو جديد', similar: 'منتجات مشابهة', commentPh: 'زايد/سوم أو اسأل عن المنتج في التعليقات...' },
+  equipment: { auction: false, step1: 'وش المعدة؟', step2: 'السعر والوصف', price: 'سعر المعدة (ريال)', editPrice: 'سعر المعدة (ريال)', titlePh: 'مثال: مولد كهرباء 5 كيلو', descLabel: 'وصف المعدة', descPh: 'اكتب حالة المعدة وساعات التشغيل والصيانة والملحقات بصدق', similar: 'معدات مشابهة', commentPh: 'زايد/سوم أو اسأل عن المعدة في التعليقات...' },
+  kitchenware: { auction: false, step1: 'وش الأداة المنزلية؟', step2: 'السعر والوصف', price: 'سعر الأداة (ريال)', editPrice: 'سعر الأداة (ريال)', titlePh: 'مثال: طقم قدور ستانلس 10 قطع', descLabel: 'وصف الأداة', descPh: 'اكتب الخامة والمقاس وعدد القطع والحالة بصدق', similar: 'أوانٍ مشابهة', commentPh: 'زايد/سوم أو اسأل عن الأداة في التعليقات...' },
+  fashion: { auction: false, step1: 'وش القطعة؟', step2: 'السعر والوصف', price: 'سعر القطعة (ريال)', editPrice: 'سعر القطعة (ريال)', titlePh: 'مثال: حذاء رياضي مقاس 42', descLabel: 'وصف القطعة', descPh: 'اكتب المقاس واللون والماركة والحالة بصدق', similar: 'قطع مشابهة', commentPh: 'زايد/سوم أو اسأل عن القطعة في التعليقات...' },
+  watches: { auction: false, step1: 'وش الساعة/المجوهرات؟', step2: 'السعر والوصف', price: 'سعر القطعة (ريال)', editPrice: 'سعر القطعة (ريال)', titlePh: 'مثال: ساعة يد أصلية مع العلبة', descLabel: 'وصف القطعة', descPh: 'اكتب الماركة والأصالة والفاتورة/الشهادة والضمان والحالة بصدق', similar: 'ساعات ومجوهرات مشابهة', commentPh: 'زايد/سوم أو اسأل عن القطعة في التعليقات...' },
+  gaming: { auction: false, step1: 'وش اللعبة/الجهاز؟', step2: 'السعر والوصف', price: 'سعر اللعبة/الجهاز (ريال)', editPrice: 'سعر اللعبة/الجهاز (ريال)', titlePh: 'مثال: بلايستيشن 5 مع يدتين', descLabel: 'وصف اللعبة/الجهاز', descPh: 'اكتب الحالة والملحقات والألعاب المرفقة بصدق — بدون كلمات مرور', similar: 'ألعاب مشابهة', commentPh: 'زايد/سوم أو اسأل عن اللعبة/الجهاز في التعليقات...' },
   services: { auction: false, kicker: 'اعرض خدمتك، والعميل يدفع بالضمان', postTitle: '🛠️ انشر خدمتك مجانًا', step1: 'وش الخدمة؟', step2: 'سعر الخدمة والوصف', price: 'سعر الخدمة (ريال)', editPrice: 'سعر الخدمة (ريال)', pricePrefix: 'سعر الخدمة: ', titlePh: 'مثال: سباكة وصيانة منازل', descLabel: 'وصف الخدمة', descPh: 'اشرح الخدمة ونطاقها ومدة التنفيذ وما يشمله السعر', submit: 'نشر الخدمة الآن', similar: 'خدمات مشابهة', commentPh: 'اسأل عن الخدمة...', noSuggestion: true, buyLabel: '🛡️ اطلب الخدمة بالضمان (دفع تجريبي)' },
   jobs: { auction: false, kicker: 'انشر وظيفتك وتواصل مع المتقدمين داخل التطبيق', postTitle: '💼 انشر وظيفة مجانًا', step1: 'وش الوظيفة؟', step2: 'الراتب والوصف', price: 'الراتب/المقابل (ريال)', editPrice: 'الراتب/المقابل (ريال)', pricePrefix: 'الراتب/المقابل: ', titlePh: 'مثال: مطلوب موظف مبيعات', descLabel: 'وصف الوظيفة', descPh: 'اكتب مهام الوظيفة والخبرة المطلوبة والمزايا وساعات العمل', submit: 'نشر الوظيفة الآن', similar: 'وظائف مشابهة', commentPh: 'اسأل عن الوظيفة...', noSuggestion: true },
 };
-const catUi = (cat) => CAT_UI[cat] || { auction: true, step1: 'وش تبيع؟', step2: 'السعر والوصف', price: 'السعر / سعر بداية المزاد (ريال)', editPrice: 'السعر (ريال)', titlePh: 'مثال: آيفون 14 نظيف', descLabel: 'الوصف', descPh: 'اكتب حالة السلعة ومواصفاتها بصدق', similar: 'سلع مشابهة', commentPh: 'اسأل عن السلعة...' };
-const NO_AUCTION_CATS = ['services', 'jobs'];
+const catUi = (cat) => CAT_UI[cat] || { auction: false, step1: 'وش تبيع؟', step2: 'السعر والوصف', price: 'السعر (ريال)', editPrice: 'السعر (ريال)', titlePh: 'مثال: آيفون 14 نظيف', descLabel: 'الوصف', descPh: 'اكتب حالة السلعة ومواصفاتها بصدق', similar: 'سلع مشابهة', commentPh: 'زايد/سوم أو اسأل عن السلعة في التعليقات...' };
+const NO_AUCTION_CATS = ['cars','electronics','animals','realestate','furniture','cosmetics','equipment','kitchenware','fashion','watches','gaming','services','jobs'];
 
 const stars = (avg, count) => avg == null ? 'لا تقييم بعد' : '⭐ ' + avg + ' (' + count + ')';
 const starsVisual = (avg, count) => {
@@ -180,13 +180,13 @@ const I18N = {
     demo: '⚠️ نسخة تجريبية: الدفع محاكاة بدون فلوس حقيقية. التشغيل الحقيقي يحتاج شركة دفع/ضمان مرخصة في السعودية.',
     footer: 'غالي © — عمولة المنصة تُخصم من المبلغ المحجوز قبل تحويل الباقي للبائع، فحق المنصة وحق الطرفين مضمون.',
     searchPh: '🔍 ابحث عن سيارة، جوال، قطة، شقة، كنب...', allCities: 'كل المدن', priceFrom: 'السعر من', priceTo: 'السعر إلى',
-    allTypes: 'كل الأنواع', fixed: 'بيع مباشر', auctions: '🔨 مزادات', search: 'بحث', saveSearch: '🔔 نبهني عند نزول إعلان مشابه',
+    allTypes: 'كل الإعلانات', fixed: 'بيع مباشر بسعر ثابت', search: 'بحث', saveSearch: '🔔 نبهني عند نزول إعلان مشابه',
     all: 'الكل', loading: 'جاري التحميل...', noResults: 'لا توجد إعلانات مطابقة 🔍', login: 'تسجيل الدخول / حساب جديد', logout: 'خروج', hello: '👋 أهلًا ' },
   en: { skip: 'Skip to content', brand: 'Ghali', tagline: 'Buy and sell with escrow — your money is held until you receive',
     demo: '⚠️ Demo version: payments are simulated, no real money. Real operation needs a licensed Saudi payment/escrow provider.',
     footer: 'Ghali © — platform commission is deducted from the held amount before paying the seller, so everyone\'s rights are guaranteed.',
     searchPh: '🔍 Search cars, phones, pets, apartments, furniture...', allCities: 'All cities', priceFrom: 'Price from', priceTo: 'Price to',
-    allTypes: 'All types', fixed: 'Fixed price', auctions: '🔨 Auctions', search: 'Search', saveSearch: '🔔 Alert me about similar ads',
+    allTypes: 'All ads', fixed: 'Fixed price', search: 'Search', saveSearch: '🔔 Alert me about similar ads',
     all: 'All', loading: 'Loading...', noResults: 'No matching listings 🔍', login: 'Log in / New account', logout: 'Log out', hello: '👋 Hello ' },
 };
 const TAB_EN = { home: '🏠 Home', post: '➕ Post ad', favorites: '❤️ Favorites', my: '📋 My ads', chats: '✉️ Chats',
@@ -424,10 +424,8 @@ function card(l, extra = '') {
   return `<div class="card" role="button" tabindex="0" aria-label="${esc(l.title)} — ${money(l.price)}" onclick="detail('${l.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();detail('${l.id}')}">
     <button class="fav" aria-label="المفضلة: ${esc(l.title)}" onclick="event.stopPropagation();toggleFav('${l.id}',this)">${favIds.has(l.id) ? '❤️' : '🤍'}</button>
     ${l.featured ? '<span class="featured-badge">⭐ مميز</span>' : ''}
-    ${l.type === 'auction' && catUi(l.category).auction ? '<span class="auction-badge">🔨 مزاد</span>' : ''}
     ${thumb(l, 'thumb')}${l.images && l.images.length ? `<span class="photo-count">📷 ${l.images.length}</span><button type="button" class="zoom-btn" aria-label="تكبير صور ${esc(l.title)}" title="تكبير الصور" onclick="openImageSet('${imgSet}',0,event)">🔍</button>` : ''}<div class="card-body">${l.category === 'jobs' ? '<span class="escrow-badge">💼 إعلان وظيفة — تواصل فقط</span>' : '<span class="escrow-badge">🛡️ شراء بالضمان</span>'}<h3>${esc(l.title)}</h3>
-    <div class="price">${l.type === 'auction' && catUi(l.category).auction ? (l.currentBid ? 'أعلى مزايدة: ' + money(l.currentBid) : 'يبدأ من ' + money(l.startPrice)) : (catUi(l.category).pricePrefix || '') + money(l.price)}</div>
-    ${l.type === 'auction' && catUi(l.category).auction ? `<div class="meta">⏰ ينتهي خلال ${timeLeft(l.endsAt)} • ${l.bidCount || 0} مزايدة</div>` : ''}
+    <div class="price">${(catUi(l.category).pricePrefix || '') + money(l.price)}</div>
     <div class="meta">📍 ${esc(l.city)} • ${esc(catName(l.category))} • 🕒 ${relativeTime(l.publishedAt || l.createdAt)}${l.images && l.images.length ? ' • 📷 ' + l.images.length + (l.images.length === 1 ? ' صورة' : ' صور') : ''} • 👁️ ${l.views || 0}${l.commentCount ? ' • 💬 ' + l.commentCount : ''}</div>
     ${specFields(l.category).some(f => l.specs && l.specs[f.key] != null) ? `<div class="meta">${specFields(l.category).filter(f => l.specs && l.specs[f.key] != null).slice(0, 3).map(f => esc(f.label) + ': ' + esc(l.specs[f.key])).join(' • ')}</div>` : ''}
     <div class="meta seller-line"><span class="seller-mini" aria-hidden="true">${avatarInner(l.sellerName, l.sellerLogo)}</span> ${esc(l.sellerName)} ${badges(l)} ${l.sellerOnVacation ? '<span class="vacation-badge">🏖️ البائع في إجازة</span>' : ''} • ${stars(l.ratingAvg, l.ratingCount)} ${l.status !== 'active' ? '• ' + ({ sold: 'تم البيع', hidden: 'مخفي', ended: 'انتهى', paused: '⏸️ موقوف', pending_review: '⏳ بانتظار المراجعة', scheduled: '📅 مجدول للنشر', deleted: 'محذوف' }[l.status] || 'محجوز') : ''}</div>
@@ -479,7 +477,7 @@ async function home() {
     <input id="q" value="${esc(homeFilters.q)}" placeholder="${t('searchPh')}" aria-label="${t('search')}" onkeydown="if(event.key==='Enter')search()">
     <input id="min" type="number" value="${esc(homeFilters.min)}" placeholder="${t('priceFrom')}" aria-label="${t('priceFrom')}">
     <input id="max" type="number" value="${esc(homeFilters.max)}" placeholder="${t('priceTo')}" aria-label="${t('priceTo')}">
-    <select id="type" aria-label="${t('allTypes')}"><option value="">${t('allTypes')}</option><option value="fixed"${homeFilters.type === 'fixed' ? ' selected' : ''}>${t('fixed')}</option><option value="auction"${homeFilters.type === 'auction' ? ' selected' : ''}>${t('auctions')}</option></select>
+    <select id="type" aria-label="${t('allTypes')}"><option value="">${t('allTypes')}</option><option value="fixed"${homeFilters.type === 'fixed' ? ' selected' : ''}>${t('fixed')}</option></select>
     <button class="btn" style="margin:0" onclick="search()">${t('search')}</button>
     <button class="btn blue" style="margin:0" onclick="saveSearch()">${t('saveSearch')}</button>
     <div id="advFilters" style="grid-column:1/-1">${advFiltersHtml()}</div></div>
@@ -613,7 +611,7 @@ const deliveryPaymentHtml = () => `<label for="shippingMethod">اختيار ال
 
 window.detail = async (id) => {
   const detailData = await api('/api/listings/' + id);
-  const l = detailData.listing, bids = detailData.bids, similar = detailData.similar;
+  const l = detailData.listing, similar = detailData.similar;
   const comments = detailData.comments || [];
   const sellerFollowers = detailData.sellerFollowers || 0;
   const isFollowingSeller = !!detailData.isFollowingSeller;
@@ -632,10 +630,8 @@ window.detail = async (id) => {
     ${l.images && l.images.length
       ? `<div class="gallery">${l.images.map((src, i) => `<img class="zoomable" src="${esc(src)}" alt="${esc(l.title)}" title="اضغط لتكبير الصورة" role="button" tabindex="0" draggable="false" oncontextmenu="return false" onclick="openImageSet('${registerImages(l.images, l.title, 'detail-' + l.id)}',${i},event)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openImageSet('${registerImages(l.images, l.title, 'detail-' + l.id)}',${i},event)}">`).join('')}</div><div class="meta gallery-hint">🔍 اضغط أي صورة لتكبيرها بملء الشاشة</div>`
       : `<div class="big-icon">${esc(l.icon || '📦')}</div>`}
-    <h2>${esc(l.title)} ${l.type === 'auction' && catUi(l.category).auction ? '<span class="auction-badge static">🔨 مزاد</span>' : ''}</h2>
-    <div class="price" style="font-size:26px">${l.type === 'auction' && catUi(l.category).auction ? (l.currentBid ? 'أعلى مزايدة: ' + money(l.currentBid) : 'سعر البداية: ' + money(l.startPrice)) : (catUi(l.category).pricePrefix || '') + money(l.price)}</div>
-    ${l.type === 'auction' && catUi(l.category).auction ? `<div class="msg ${l.auctionLive ? 'ok' : 'err'}">⏰ ${l.auctionLive ? 'ينتهي المزاد خلال ' + timeLeft(l.endsAt) + ' (' + new Date(l.endsAt).toLocaleString('ar-SA') + ')' : 'انتهى هذا المزاد'} • ${l.bidCount || 0} مزايدة${l.highestBidderName ? ' • الأعلى الآن: ' + esc(l.highestBidderName) : ''}</div>
-    ${bids && bids.length ? `<h3>سجل المزايدات</h3>${bids.map(b => `<div class="order">${money(b.amount)} — ${esc(b.bidderName)} <span class="meta">${new Date(b.at).toLocaleString('ar-SA')}</span></div>`).join('')}` : ''}` : ''}
+    <h2>${esc(l.title)}</h2>
+    <div class="price" style="font-size:26px">${(catUi(l.category).pricePrefix || '') + money(l.price)}</div>
     <div class="meta">📍 ${esc(l.city)} • ${esc(catName(l.category))} • 🕒 نُشر ${relativeTime(l.publishedAt || l.createdAt)}${l.images && l.images.length ? ' • 📷 ' + l.images.length + (l.images.length === 1 ? ' صورة' : ' صور') : ''} • 👁️ ${l.views || 0} مشاهدة</div>
     <div class="seller-card">
       <button type="button" class="seller-avatar" aria-label="صفحة البائع ${esc(l.sellerName)}" onclick="sellerPage('${l.sellerId}')">${avatarInner(l.sellerName, l.sellerLogo)}</button>
@@ -670,20 +666,11 @@ window.detail = async (id) => {
     4️⃣ عند التأكيد تُخصم عمولة المنصة <b>${pct}% = ${money(commission)}</b> من المبلغ المحجوز، ويُحوَّل الباقي <b>${money(l.price - commission)}</b> للبائع — فحق المنصة مضمون لأن المبلغ عندها أصلًا.<br>
     5️⃣ لو السلعة لم تصلك أو لم تكن كما وُصفت، افتح نزاعًا ويبقى المبلغ محجوزًا حتى تحسمه إدارة المنصة لصالحك أو لصالح البائع.</div>`}
     <div id="m"></div>
-    ${l.sellerOnVacation && !mine ? `<div class="msg err">🏖️ البائع في إجازة مؤقتًا${l.vacationMessage ? ': ' + esc(l.vacationMessage) : ''} — الشراء والعروض والمزايدة موقوفة حتى يعود.</div>` : ''}
+    ${l.sellerOnVacation && !mine ? `<div class="msg err">🏖️ البائع في إجازة مؤقتًا${l.vacationMessage ? ': ' + esc(l.vacationMessage) : ''} — الشراء والعروض موقوفة حتى يعود.</div>` : ''}
     ${l.status === 'scheduled' && mine ? `<div class="msg ok">📅 إعلانك مجدول للنشر في ${new Date(l.scheduledAt).toLocaleString('ar-SA')} ولن يظهر قبلها.</div>` : ''}
     ${l.status === 'active' && !mine && !l.sellerOnVacation ? (l.category === 'jobs' ? `
       <button class="btn gray" onclick="startChat('${l.id}')">✉️ راسل المعلن داخل التطبيق</button>
-      <button class="btn red small" onclick="reportAd('${l.id}')">🚩 إبلاغ عن الإعلان</button>` : (l.type === 'auction' && !catUi(l.category).auction) ? `
-      <button class="btn gray" onclick="startChat('${l.id}')">✉️ راسل المعلن داخل التطبيق</button>
-      <button class="btn red small" onclick="reportAd('${l.id}')">🚩 إبلاغ عن الإعلان</button>` : l.type === 'auction' ? `
-      ${deliveryPaymentHtml()}
-      <div class="row"><input id="bidAmount" type="number" min="${l.currentBid ? l.currentBid + 1 : l.startPrice}" placeholder="مزايدتك — على الأقل ${money(l.currentBid ? l.currentBid + 1 : l.startPrice)}">
-      <button class="btn" style="margin:0" onclick="placeBid('${l.id}')">🔨 زايد الآن</button></div>
-      <div class="meta">إن دفعت من محفظتك يُحجز مبلغ مزايدتك (+الشحن) ويُعاد إليك فورًا إن تجاوزك مزايد آخر. وعند انتهاء المزاد يبدأ الضمان للفائز تلقائيًا بسعر الفوز.</div>
-      <button class="btn gray" onclick="startChat('${l.id}')">✉️ راسل البائع داخل التطبيق</button>
-      <button class="btn red small" onclick="reportAd('${l.id}')">🚩 إبلاغ عن الإعلان</button>` : `
-      ${deliveryPaymentHtml()}
+      <button class="btn red small" onclick="reportAd('${l.id}')">🚩 إبلاغ عن الإعلان</button>` : `${deliveryPaymentHtml()}
       <button class="btn" onclick="buy('${l.id}')">${catUi(l.category).buyLabel || '🛡️ اشترِ الآن بالضمان (دفع تجريبي)'}</button>
       <div class="row"><input id="offerAmount" type="number" min="1" placeholder="مبلغ عرضك بالريال">
       <button class="btn blue" style="margin:0" onclick="makeOffer('${l.id}')">💬 قدّم عرض سعر</button></div>
@@ -698,8 +685,8 @@ window.detail = async (id) => {
       : `<div class="msg err">هذا الإعلان غير متاح للشراء حاليًا (${l.status === 'sold' ? 'تم بيعه' : 'محجوز لصفقة جارية'})</div>`}
   </div>
   <section class="panel comments-section" aria-label="التعليقات">
-    <div class="section-head"><h2>💬 التعليقات (${comments.length})</h2><span>اسأل البائع هنا أو راسله خاصًا</span></div>
-    <div id="commentsList">${comments.length ? comments.map(c => commentHtml(c)).join('') : '<div class="empty">لا تعليقات بعد — اكتب أول سؤال للبائع هنا.</div>'}</div>
+    <div class="section-head"><h2>💬 التعليقات (${comments.length})</h2><span>زايد/سوم في التعليقات أو اسأل البائع هنا</span></div>
+    <div id="commentsList">${comments.length ? comments.map(c => commentHtml(c)).join('') : '<div class="empty">لا تعليقات بعد — اكتب أول سوم/سؤال للبائع هنا.</div>'}</div>
     ${me ? `<label for="commentText">اكتب تعليقك</label><textarea id="commentText" rows="3" maxlength="500" placeholder="${catUi(l.category).commentPh}"></textarea>
     <button type="button" class="btn blue" onclick="postComment('${l.id}')">نشر التعليق</button>`
       : '<button type="button" class="btn blue" onclick="needLogin()">سجل الدخول للتعليق</button>'}
@@ -742,13 +729,6 @@ window.makeOffer = async (id) => {
   try { await api('/api/offers', { method: 'POST', body: JSON.stringify({ listingId: id, amount: $('#offerAmount').value, shippingMethod: $('#shippingMethod').value, paymentMethod: $('#paymentMethod').value, couponCode: ($('#couponCode') || {}).value || '' }) });
     alert('✅ تم إرسال عرضك للبائع. لو قبله يبدأ الضمان بسعر عرضك تلقائيًا.');
     show('offers');
-  } catch (e) { $('#m').innerHTML = msg(e.message, false); }
-};
-window.placeBid = async (id) => {
-  if (!me) return needLogin();
-  try { const d = await api(`/api/listings/${id}/bid`, { method: 'POST', body: JSON.stringify({ amount: $('#bidAmount').value, shippingMethod: $('#shippingMethod').value, paymentMethod: $('#paymentMethod').value, couponCode: ($('#couponCode') || {}).value || '' }) });
-    alert('🔨 أنت الأعلى الآن بـ' + money(d.bid.amount) + '. إن فزت يبدأ الضمان تلقائيًا عند انتهاء المزاد.');
-    detail(id);
   } catch (e) { $('#m').innerHTML = msg(e.message, false); }
 };
 window.reportAd = async (id) => {
@@ -947,13 +927,8 @@ function post() {
     <div id="postSpecs">${specInputsHtml(initialCat)}</div>
     <div id="suggestionBox" class="steps"></div>
     <div class="step-head"><span>2</span> <span id="step2Head">السعر والوصف</span></div>
-    <div id="ltypeWrap"><label>نوع الإعلان</label><select id="ltype" onchange="document.getElementById('auctionFields').style.display=this.value==='auction'?'block':'none'">
-      <option value="fixed" id="fixedOption">بيع مباشر بسعر ثابت</option><option value="auction" id="auctionOption">🔨 مزاد</option></select></div>
-    <label id="priceLabel">السعر / سعر بداية المزاد (ريال)</label><input id="price" type="number" min="1">
-    <div id="auctionFields" style="display:none"><label>مدة المزاد</label>
-    <select id="endsInMinutes"><option value="60">ساعة</option><option value="360">6 ساعات</option>
-    <option value="1440" selected>يوم</option><option value="4320">3 أيام</option><option value="10080">أسبوع</option></select>
-    <div class="meta">عند انتهاء المزاد يبدأ الضمان تلقائيًا للفائز بسعر الفوز وتُخصم عمولة المنصة قبل تحويلك.</div></div>
+    <div class="meta">💬 انشر بسعرك، والناس تزايد/تسوم في التعليقات — والشراء أو قبول العرض يتم بالضمان داخل التطبيق.</div>
+    <label id="priceLabel">السعر (ريال)</label><input id="price" type="number" min="1">
     <label id="descLabel">الوصف</label><textarea id="d" rows="4" placeholder="اكتب حالة السلعة ومواصفاتها بصدق"></textarea>
     <div class="step-head"><span>3</span> <span id="step3Head">الصور — عدد مفتوح</span></div>
     <label id="photosLabel">صور الإعلان (عدد مفتوح، كل صورة 2MB كحد أقصى — صوّر من كل الزوايا)</label>
@@ -967,21 +942,11 @@ const CAT_POST_NOTICES = {
   watches: '<div class="meta">⌚ اذكر في الوصف هل توجد فاتورة أو شهادة أصالة/ضمان — ترفع ثقة المشتري وسعرك.</div>',
   gaming: '<div class="meta">🎮 تنبيه أمان: لا تكتب كلمة مرور أي حساب في الإعلان أو المحادثة قبل بدء الضمان.</div>',
   realestate: '<div class="meta">🏠 اذكر في الوصف هل العقار للبيع أو للإيجار ومدة الإيجار إن وجدت، ولا تدفع عربونًا خارج الضمان.</div>',
-  services: '<div class="meta">🛠️ الخدمات بسعر ثابت يناسب نطاق العمل — لا مزاد عليها. الضمان ينطبق على خدمتك: يُحجز مبلغها عند المنصة ويصلك بعد إتمامها وتأكيد العميل، وتُخصم عمولة المنصة قبل التحويل.</div>',
+  services: '<div class="meta">🛠️ الخدمات بسعر ثابت يناسب نطاق العمل. الضمان ينطبق على خدمتك: يُحجز مبلغها عند المنصة ويصلك بعد إتمامها وتأكيد العميل، وتُخصم عمولة المنصة قبل التحويل.</div>',
   jobs: '<div class="meta">💼 الوظائف للإعلانات والتواصل فقط — لا دفع ضمان ولا عروض سعر عليها، والمبلغ هنا هو الراتب/المقابل المعلن.</div>',
 };
-window.postCatChanged = () => { const catEl = $('#c'); if (!catEl) return; const cat = catEl.value; const ui = catUi(cat); const noAuction = !ui.auction; const jobs = cat === 'jobs';
+window.postCatChanged = () => { const catEl = $('#c'); if (!catEl) return; const cat = catEl.value; const ui = catUi(cat); const jobs = cat === 'jobs';
   postCat = cat;
-  const lt = $('#ltype');
-  if (lt) { if (noAuction) { lt.value = 'fixed'; lt.disabled = true; } else lt.disabled = false; }
-  const auctionOption = document.getElementById('auctionOption');
-  if (auctionOption) { auctionOption.hidden = noAuction; auctionOption.disabled = noAuction; }
-  const fixedOption = document.getElementById('fixedOption');
-  if (fixedOption) fixedOption.textContent = ui.fixedOption || 'بيع مباشر بسعر ثابت';
-  const ltypeWrap = document.getElementById('ltypeWrap');
-  if (ltypeWrap) ltypeWrap.style.display = noAuction ? 'none' : '';
-  const auctionFields = document.getElementById('auctionFields');
-  if (auctionFields) auctionFields.style.display = (!noAuction && lt && lt.value === 'auction') ? 'block' : 'none';
   const setText = (id, text) => { const el = document.getElementById(id); if (el) el.textContent = text; };
   setText('postKicker', ui.kicker || 'بيع بثقة، والمشتري يدفع بالضمان');
   setText('postTitle', ui.postTitle || '➕ انشر إعلانك مجانًا');
@@ -1027,7 +992,7 @@ window.submitPost = async () => {
   submittingPost = true;
   const btn = $('#submitPostBtn');
   if (btn) { btn.disabled = true; btn.textContent = '⏳ جاري نشر إعلانك...'; }
-  try { const d = await api('/api/listings', { method: 'POST', body: JSON.stringify({ title: $('#t').value, category: $('#c').value, city: $('#city').value, price: $('#price').value, description: $('#d').value, images: pendingImages.filter(Boolean), type: $('#ltype').value, endsInMinutes: $('#endsInMinutes').value, specs: collectSpecs($('#c').value), publishMode: 'now' }) });
+  try { const d = await api('/api/listings', { method: 'POST', body: JSON.stringify({ title: $('#t').value, category: $('#c').value, city: $('#city').value, price: $('#price').value, description: $('#d').value, images: pendingImages.filter(Boolean), type: 'fixed', specs: collectSpecs($('#c').value), publishMode: 'now' }) });
     alert(d.listing.status === 'pending_review' ? '⏳ وصل إعلانك وهو بانتظار مراجعة الإدارة قبل ظهوره.' : '✅ تم نشر إعلانك الآن'); show('my');
   } catch (e) { if ($('#m')) $('#m').innerHTML = msg(e.message, false); }
   finally { submittingPost = false; const b = $('#submitPostBtn'); if (b) { b.disabled = false; b.textContent = submitPostLabel(); } }
@@ -1052,7 +1017,7 @@ async function orders() {
     <div style="font-size:30px">${esc(o.icon || '📦')}</div>
     <b>${esc(o.listingTitle)}</b> <span class="badge b-${o.status}">${STATUS[o.status]}</span><br>
     ${o.role === 'buyer' ? 'أنت الشاري' : 'أنت البائع'} • الطرف الآخر: ${esc(o.role === 'buyer' ? o.sellerName : o.buyerName)}<br>
-    ${o.auctionId ? '🔨 صفقة مزاد • ' : ''}اختيار الشحن: <b>${shippingMethodLabel(o)}</b>${shippingMethodOf(o) === 'agree' ? ' — تتفقان على من يتكفل بالشحن أو الاستلام، بدون رسوم شحن في التطبيق' : ''} • الدفع: ${o.paymentMethod === 'wallet' ? '👛 من محفظة الشاري' : '💳 مباشر بالمحاكاة'}<br>
+    اختيار الشحن: <b>${shippingMethodLabel(o)}</b>${shippingMethodOf(o) === 'agree' ? ' — تتفقان على من يتكفل بالشحن أو الاستلام، بدون رسوم شحن في التطبيق' : ''} • الدفع: ${o.paymentMethod === 'wallet' ? '👛 من محفظة الشاري' : '💳 مباشر بالمحاكاة'}<br>
     حالة الشحن: <b>${SHIP_STATUS[o.shippingStatus] || o.shippingStatus}</b><br>
     سعر السلعة: <b>${money(o.amount)}</b>${o.shippingFee ? ' + شحن ' + money(o.shippingFee) : ''}${o.couponDiscount ? ' − خصم كوبون ' + esc(o.couponCode || '') + ' على الشحن ' + money(o.couponDiscount) : ''} = المحجوز <b>${money(o.totalHeld)}</b> • عمولة المنصة ${pctText(o.commissionRate)}%: <b>${money(o.commission)}</b> • صافي البائع لمحفظته: <b>${money(o.sellerPayout)}</b>
     ${o.confirmDeadline && o.status === 'shipped' ? `<br>⏰ مهلة تأكيد الاستلام حتى: ${new Date(o.confirmDeadline).toLocaleString('ar-SA')}` : ''}
@@ -1455,18 +1420,13 @@ window.transportRequestAct = async (requestId, action) => {
 async function saved() {
   if (!me) return needLogin();
   const d = await api('/api/my/saved-searches');
-  const bids = await api('/api/my/bids');
   app.innerHTML = `<h2>🔎 بحثي المحفوظ</h2>
   ${d.savedSearches.length ? d.savedSearches.map(s => `<div class="order">
     ${s.q ? '«' + esc(s.q) + '» ' : ''}${s.category ? '• ' + esc(catName(s.category)) + ' ' : ''}${s.city ? '• 📍' + esc(s.city) + ' ' : ''}
     ${s.minPrice ? '• من ' + money(s.minPrice) + ' ' : ''}${s.maxPrice ? '• حتى ' + money(s.maxPrice) : ''}
     <button class="btn red small" onclick="deleteSaved('${s.id}')">حذف</button></div>`).join('')
     : '<div class="empty">لا بحث محفوظ — من الرئيسية حدّد بحثك واضغط «نبهني عند نزول إعلان مشابه».</div>'}
-  <h2>🔨 مزايداتي</h2>
-  ${bids.bids.length ? bids.bids.map(b => `<div class="order"><b>${esc(b.listingTitle)}</b> — مزايدتك ${money(b.amount)}
-    ${b.leading ? '<span class="badge b-completed">أنت الأعلى الآن</span>' : ''} ${b.status === 'won' ? '<span class="badge b-completed">فزت وبدأ الضمان</span>' : ''}
-    <div class="meta">اختيار الشحن: ${shippingMethodLabel(b)} • أعلى سعر الآن: ${b.currentBid ? money(b.currentBid) : '—'}${b.endsAt ? ' • ينتهي خلال ' + timeLeft(b.endsAt) : ''}</div></div>`).join('')
-    : '<div class="empty">لا مزايدات بعد 🔨</div>'}`;
+`;
 }
 window.deleteSaved = async (id) => {
   try { await api('/api/my/saved-searches/' + id, { method: 'DELETE' }); saved(); }
@@ -1497,7 +1457,6 @@ window.loadAdmin = async () => {
       <div class="stat"><b>${d.disputes.length}</b>نزاع مفتوح</div>
       <div class="stat"><b>${d.reports.length}</b>بلاغ بانتظار المراجعة</div>
       <div class="stat"><b>${d.listingsCount}</b>إعلان</div>
-      <div class="stat"><b>${d.activeAuctions}</b>مزاد نشط (${d.bidsCount} مزايدة)</div>
       <div class="stat"><b>${d.activeStores}</b>متجر مشترك من ${d.storesCount}</div>
       <div class="stat"><b>${d.verifiedCount}</b>بائع موثق (محاكاة)</div>
       <div class="stat"><b>${d.usersCount}</b>مستخدم</div>

@@ -32,11 +32,13 @@ const LEGACY_CATEGORIES = [
 ];
 const VISIBLE_CATEGORY_IDS = CATEGORIES.map(c => c.id);
 const isVisibleCategory = (id) => VISIBLE_CATEGORY_IDS.includes(id);
-// أقسام لا يناسبها المزاد (v26): الخدمات بسعر خدمة ثابت، والوظائف راتب/مقابل وتواصل فقط
-const NO_AUCTION_CATEGORIES = ['services', 'jobs'];
+// لا مزاد رسمي في أي قسم (v28، قرار Obud): البائع يعرض السلعة بسعر،
+// والناس تزايد/تسوم في التعليقات، والشراء أو قبول العرض يتم بالضمان.
+const NO_AUCTION_CATEGORIES = CATEGORIES.map(c => c.id);
+const NO_AUCTION_ERROR = 'لا يوجد مزاد رسمي في غالي — انشر إعلانك بسعر ثابت، والناس تزايد/تسوم في التعليقات، والشراء أو قبول العرض يتم بالضمان';
 const NO_AUCTION_ERRORS = {
-  services: 'الخدمات بسعر خدمة ثابت — لا مزاد عليها، حدد سعر خدمتك وانشرها',
-  jobs: 'الوظائف للإعلانات والتواصل فقط — لا مزاد ولا شراء بالضمان عليها',
+  services: 'الخدمات بسعر خدمة ثابت — لا مزاد رسمي عليها، حدد سعر خدمتك وانشرها',
+  jobs: 'الوظائف للإعلانات والتواصل فقط — لا مزاد رسمي ولا شراء بالضمان عليها',
 };
 // كل مدن ومحافظات السعودية (المناطق الثلاث عشرة) — الأسماء الأولى كما كانت حتى لا تتأثر الإعلانات الحالية
 const CITIES = [
@@ -303,12 +305,11 @@ function seedListings() {
     status: 'active', images: [], featuredUntil: null, specs: r[6] || {}, priceHistory: [], createdAt: now - (i + 1) * 3600e3,
     type: 'fixed', views: 0,
   }));
-  listings.push({ id: 'seed-auction-1', category: 'electronics', title: 'مزاد: ساعة ذكية إصدار خاص', price: 800,
-    startPrice: 800, currentBid: null, bidCount: 0, highestBidderId: null, highestBidderName: null,
-    endsAt: now + 2 * 24 * 3600e3, auctionStatus: 'active', city: 'الرياض', icon: '⌚',
-    description: 'ساعة ذكية بحالة ممتازة مع العلبة. زايد الآن، وعند انتهاء المزاد يبدأ الضمان تلقائيًا بسعر الفوز.',
+  listings.push({ id: 'seed-fixed-smartwatch', category: 'electronics', title: 'ساعة ذكية إصدار خاص', price: 800,
+    city: 'الرياض', icon: '⌚',
+    description: 'ساعة ذكية بحالة ممتازة مع العلبة. سوم في التعليقات أو اشترِ الآن بالضمان.',
     sellerId: 'seed-seller-4', sellerName: 'متجر النخبة', status: 'active', images: [], featuredUntil: null, specs: { deviceType:'أخرى', brand:'أخرى', condition:'شبه جديد' }, priceHistory: [],
-    createdAt: now - 1800e3, type: 'auction', views: 0 });
+    createdAt: now - 1800e3, type: 'fixed', views: 0 });
   return listings;
 }
 
@@ -426,10 +427,14 @@ function createApp(options = {}) {
     if (l.scheduledAt === undefined) l.scheduledAt = null;
     if (!l.publishedAt && l.status === 'active') l.publishedAt = l.createdAt || null;
     if (l.type === 'auction') {
-      if (l.startPrice === undefined) l.startPrice = l.price;
-      if (l.currentBid === undefined) l.currentBid = null;
-      if (l.bidCount === undefined) l.bidCount = 0;
-      if (!l.auctionStatus) l.auctionStatus = 'active';
+      // v28: إعلان مزاد قديم يتحول لسعر ثابت (أعلى مزايدة سابقة أو سعر البداية)
+      // دون حذف أي بيانات؛ حقول المزاد القديمة تبقى في التخزين للسجل فقط.
+      const fixedPrice = Number(l.currentBid) > 0 ? Number(l.currentBid)
+        : (Number(l.price) > 0 ? Number(l.price) : Number(l.startPrice));
+      if (fixedPrice > 0) l.price = fixedPrice;
+      l.type = 'fixed';
+      l.auctionStatus = 'ended';
+      if (l.status === 'ended') l.status = 'active'; // كان منتهيًا بالمزاد فقط
     }
   }
   for (const m of store.messages) { if (!Array.isArray(m.images)) m.images = []; if (typeof m.text !== 'string') m.text = ''; }
@@ -454,6 +459,24 @@ function createApp(options = {}) {
   for (const b of store.bids) {
     b.shippingMethod = normalizeShippingMethod(b.shippingMethod, b.deliveryMethod);
     b.deliveryMethod = b.shippingMethod === 'platform' ? 'shipping' : 'pickup';
+    // v28: إلغاء المزاد الرسمي — أي حجز محفظة لمزايدة قائمة يُعاد لصاحبه مرة واحدة
+    if (b.status === 'leading') {
+      b.status = 'cancelled';
+      if (b.walletReserved && Number(b.reservedTotal) > 0) {
+        const bidder = store.users.find(u => u.id === b.bidderId);
+        if (bidder) {
+          bidder.walletBalance = Math.round(((bidder.walletBalance || 0) + Number(b.reservedTotal)) * 100) / 100;
+          store.walletTransactions.push({ id: 'wtx-' + crypto.randomBytes(8).toString('hex'), userId: bidder.id,
+            type: 'bid_release', amount: Number(b.reservedTotal), balanceAfter: bidder.walletBalance,
+            note: 'إعادة حجز مزايدة قديمة «' + (b.listingTitle || '') + '» بعد إلغاء المزاد الرسمي — السوم الآن في التعليقات (محاكاة)',
+            refId: b.listingId || null, at: nowFn(), demo: true });
+          store.notifications.push({ id: 'notif-' + crypto.randomBytes(8).toString('hex'), userId: bidder.id,
+            type: 'auction', text: 'أُلغي المزاد الرسمي في غالي وأُعيد حجز مزايدتك على «' + (b.listingTitle || '') + '» إلى محفظتك. السوم الآن في تعليقات الإعلان.',
+            refId: b.listingId || null, read: false, at: nowFn() });
+        }
+        b.walletReserved = false;
+      }
+    }
   }
   // خدمات النقل: تنظيف البيانات القديمة/المستعادة — رقم غير صالح يُحذف ويُقفل إظهاره،
   // والعمولة تُعاد حسابها من السعر المتفق عليه حتى لا تحمل البيانات أرقامًا متناقضة.
@@ -651,7 +674,7 @@ function createApp(options = {}) {
       if (buyer) walletTx(buyer, 'refund_credit', total, 'استرداد صفقة «' + order.listingTitle + '» إلى المحفظة (محاكاة)', order.id);
     }
     const listing = store.listings.find(l => l.id === order.listingId);
-    if (listing && listing.status === 'reserved') listing.status = listing.type === 'auction' ? 'ended' : 'active';
+    if (listing && listing.status === 'reserved') listing.status = 'active';
     notify(order.buyerId, 'order', 'تم استرداد مبلغ صفقتك «' + order.listingTitle + '» كاملًا ' + total + ' ر.س' + (order.walletCharged ? ' إلى محفظتك' : '') + ' (محاكاة).', order.id);
     notify(order.sellerId, 'order', 'أُلغيت/استُردت صفقة «' + order.listingTitle + '».', order.id);
   }
@@ -694,34 +717,6 @@ function createApp(options = {}) {
     notify(listing.sellerId, 'order', 'صفقة جديدة بالضمان على «' + listing.title + '» بمبلغ ' + totalHeld + ' ر.س محجوز عند المنصة. اختيار الشحن: ' + shippingMethodLabel(shippingMethod) + '. جهّز الطلب واشحن/سلّم من صفقاتي.', order.id);
     return { order };
   }
-  function settleAuction(listing) {
-    listing.auctionStatus = 'ended';
-    const bids = store.bids.filter(b => b.listingId === listing.id).sort((a, b) => b.amount - a.amount);
-    if (!bids.length) {
-      listing.status = 'ended';
-      notify(listing.sellerId, 'auction', 'انتهى مزادك «' + listing.title + '» بدون مزايدات.', listing.id);
-      return;
-    }
-    const win = bids[0];
-    const winner = store.users.find(u => u.id === win.bidderId);
-    if (!winner) { listing.status = 'ended'; return; }
-    const { order, error } = createOrder(listing, winner, win.amount, {
-      auctionId: listing.id, shippingMethod: win.shippingMethod, deliveryMethod: win.deliveryMethod, paymentMethod: win.paymentMethod, couponCode: win.couponCode || null,
-      prepaidWallet: !!win.walletReserved,
-    });
-    if (error) { // دفع مباشر لا يفشل؛ محفظة بدون حجز مسبق قد لا تكفي
-      listing.status = 'ended'; listing.auctionStatus = 'failed_payment';
-      if (win.walletReserved) walletTx(winner, 'bid_release', win.reservedTotal, 'إعادة حجز مزايدة «' + listing.title + '» (محاكاة)', listing.id);
-      notify(winner.id, 'auction', 'فزت بمزاد «' + listing.title + '» لكن رصيد محفظتك لا يكفي لإتمام الضمان.', listing.id);
-      notify(listing.sellerId, 'auction', 'انتهى مزاد «' + listing.title + '» ولم يكتمل دفع الفائز.', listing.id);
-      return;
-    }
-    win.status = 'won'; win.orderId = order.id;
-    notify(winner.id, 'auction', '🎉 فزت بمزاد «' + listing.title + '» بسعر ' + win.amount + ' ر.س وبدأ الضمان تلقائيًا: المبلغ محجوز عند المنصة. تابع من صفقاتي.', order.id);
-    const losers = [...new Set(bids.slice(1).map(b => b.bidderId))];
-    for (const uid of losers) notify(uid, 'auction', 'انتهى مزاد «' + listing.title + '» وفاز مزايد آخر بسعر ' + win.amount + ' ر.س.', listing.id);
-    notify(listing.sellerId, 'auction', 'انتهى مزادك «' + listing.title + '» بسعر ' + win.amount + ' ر.س وبدأ الضمان مع الفائز. جهّز الطلب من صفقاتي.', order.id);
-  }
   function sweepDeadlines() {
     let changed = false;
     for (const o of store.orders) {
@@ -730,9 +725,6 @@ function createApp(options = {}) {
       }
     }
     for (const l of store.listings) {
-      if (l.type === 'auction' && l.status === 'active' && l.auctionStatus === 'active' && l.endsAt && nowFn() >= l.endsAt) {
-        settleAuction(l); changed = true;
-      }
       if (l.status === 'scheduled' && l.scheduledAt && nowFn() >= l.scheduledAt) {
         l.status = store.settings.preModeration ? 'pending_review' : 'active';
         l.scheduledAt = null; l.publishedAt = nowFn();
@@ -812,7 +804,8 @@ function createApp(options = {}) {
     const safeImages = (Array.isArray(l.images) ? l.images : []).filter(x => typeof x === 'string' && /^\/uploads\/[a-f0-9]{32}\.(?:png|jpg|webp|gif)$/.test(x));
     const out = { ...l, images: safeImages, imageCount: safeImages.length,
       isSeed: isSeedListing(l), publishedAt: l.publishedAt || l.createdAt || null,
-      views: l.views || 0, type: l.type || 'fixed',
+      views: l.views || 0, type: 'fixed',
+      price: Number(l.currentBid) > 0 && l.type === 'auction' ? Number(l.currentBid) : l.price,
       featured: !!(l.featuredUntil && l.featuredUntil > nowFn()),
       sellerVerified: !!(seller && seller.verified),
       sellerLogo: safeLogo(seller),
@@ -820,13 +813,17 @@ function createApp(options = {}) {
       storeName: seller && seller.store ? seller.store.name : null,
       storeLogo: seller && seller.store ? seller.store.logo : null,
       storeBadge: storeActive(seller),
-      auctionLive: l.type === 'auction' && l.status === 'active' && l.endsAt > nowFn(),
+      auctionLive: false,
       sellerOnVacation: !!sellerOnVacation(l.sellerId),
       vacationMessage: (sellerOnVacation(l.sellerId) || {}).message || '',
       commentCount: (store.comments || []).filter(c => c.listingId === l.id).length,
       sellerFollowers: followersCount(l.sellerId),
       ...ratingSummary(l.sellerId) };
     delete out.submissionKey;
+    // حقول مزاد قديمة لا تخرج للواجهة (تبقى في التخزين للسجل فقط)
+    delete out.startPrice; delete out.currentBid; delete out.bidCount;
+    delete out.highestBidderId; delete out.highestBidderName;
+    delete out.endsAt; delete out.auctionStatus;
     return out;
   }
   function matchesSavedSearch(s, l) {
@@ -1043,7 +1040,7 @@ function createApp(options = {}) {
   }
   // ---- v4: اقتراح سعر محلي من إعلانات مشابهة ----
   function priceSuggestion({ category, city, brand, excludeId }) {
-    let rows = store.listings.filter(l => isVisibleCategory(category) && l.category === category && l.status === 'active' && l.type !== 'auction' && l.id !== excludeId && l.price > 0);
+    let rows = store.listings.filter(l => isVisibleCategory(category) && l.category === category && l.status === 'active' && l.id !== excludeId && l.price > 0);
     let basis = 'إعلانات نشطة في نفس القسم';
     const byCity = city ? rows.filter(l => l.city === city) : [];
     const byBrand = brand ? rows.filter(l => l.specs && String(l.specs.brand || '').includes(brand)) : [];
@@ -1191,7 +1188,7 @@ function createApp(options = {}) {
     }
     if (method === 'GET' && p === '/sw.js') {
       res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Service-Worker-Allowed': '/', 'Cache-Control': 'no-cache', ...res._secHeaders });
-      return res.end("const C='ghali-v27';self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(['/','/app.js?v=27','/styles.css?v=27','/manifest.webmanifest','/icon-192.png','/icon-512.png','/favicon.png'])).then(()=>self.skipWaiting()))});"
+      return res.end("const C='ghali-v28';self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(['/','/app.js?v=28','/styles.css?v=28','/manifest.webmanifest','/icon-192.png','/icon-512.png','/favicon.png'])).then(()=>self.skipWaiting()))});"
         + "self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});"
         + "self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||e.request.url.includes('/api/'))return;e.respondWith(fetch(e.request).then(r=>{const cp=r.clone();caches.open(C).then(c=>c.put(e.request,cp));return r}).catch(()=>caches.match(e.request)))})");
     }
@@ -1222,7 +1219,7 @@ function createApp(options = {}) {
         + '<meta property="og:image" content="' + escHtml(img) + '">'
         + '<meta name="twitter:card" content="summary_large_image">'
         + '<link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/favicon.png" type="image/png"><link rel="apple-touch-icon" href="/apple-touch-icon.png">'
-        + '<link rel="stylesheet" href="/styles.css?v=27"></head><body>'
+        + '<link rel="stylesheet" href="/styles.css?v=28"></head><body>'
         + '<header><div class="header-inner"><div class="brand-row"><img class="brand-mark brand-logo" src="/icon-192.png" alt="شعار غالي" width="62" height="62"><div><div class="logo">غالي<span class="logo-dot">.</span></div><div class="tagline">بيع واشترِ بضمان</div></div></div></div></header>'
         + '<main><div class="panel"><div class="big-icon">' + escHtml(l.icon) + '</div>'
         + '<h2>' + escHtml(l.title) + '</h2><div class="price" style="font-size:26px">' + l.price + ' ر.س</div>'
@@ -1271,7 +1268,7 @@ function createApp(options = {}) {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', ...res._secHeaders });
       return res.end('<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">'
         + '<meta name="viewport" content="width=device-width, initial-scale=1"><title>' + escHtml(title) + ' — غالي</title>'
-        + '<link rel="stylesheet" href="/styles.css?v=27"></head><body>'
+        + '<link rel="stylesheet" href="/styles.css?v=28"></head><body>'
         + '<header><div class="header-inner"><div class="brand-row"><img class="brand-mark brand-logo" src="/icon-192.png" alt="شعار غالي" width="62" height="62"><div><div class="logo">غالي<span class="logo-dot">.</span></div><div class="tagline">بيع واشترِ بضمان</div></div></div></div></header>'
         + '<main><div class="panel"><h2>' + escHtml(title) + '</h2>'
         + '<div class="msg err">⚠️ مسودة للنسخة التجريبية — تحتاج مراجعة واعتمادًا قانونيًا قبل الإنتاج الحقيقي، والدفع حاليًا محاكاة بدون فلوس حقيقية.</div>'
@@ -1282,7 +1279,7 @@ function createApp(options = {}) {
     }
     if (p === '/health') return send(res, 200, { ok: true, app: 'ghali-market', version: APP_VERSION,
       persistence: { mode: persistence.mode, ready: persistence.ready, degraded: !!persistence.lastError } });
-    if (p === '/api/meta') return send(res, 200, { categories: CATEGORIES, cities: CITIES, commissionRate, featuredPricePerDay, shippingFee, shippingMethodLabels: SHIPPING_METHOD_LABELS, transportTypes: TRANSPORT_TYPES, transportCommissionRate: TRANSPORT_COMMISSION_RATE, noAuctionCategories: NO_AUCTION_CATEGORIES, storePricePerMonth, freeListingLimit, storeListingLimit, maxImages: null, maxImageBytes: MAX_IMAGE_BYTES, googleEnabled, passwordResetEnabled: !!(brevoApiKey && isValidEmail(mailFrom) && fetchImpl), persistenceMode: persistence.mode,
+    if (p === '/api/meta') return send(res, 200, { categories: CATEGORIES, cities: CITIES, commissionRate, featuredPricePerDay, shippingFee, shippingMethodLabels: SHIPPING_METHOD_LABELS, transportTypes: TRANSPORT_TYPES, transportCommissionRate: TRANSPORT_COMMISSION_RATE, noAuctionCategories: NO_AUCTION_CATEGORIES, auctionEnabled: false, storePricePerMonth, freeListingLimit, storeListingLimit, maxImages: null, maxImageBytes: MAX_IMAGE_BYTES, googleEnabled, passwordResetEnabled: !!(brevoApiKey && isValidEmail(mailFrom) && fetchImpl), persistenceMode: persistence.mode,
       specFields: SPEC_FIELDS, carMakes: CAR_MAKES, preModeration: !!store.settings.preModeration, version: APP_VERSION, demo: true });
 
     // ---- الحسابات ----
@@ -2015,10 +2012,7 @@ function createApp(options = {}) {
         || (['paused', 'pending_review', 'scheduled'].includes(l.status) && (!viewer || viewer.id !== l.sellerId)))
         return send(res, 404, { error: 'الإعلان غير موجود' });
       if (!viewer || viewer.id !== l.sellerId) { l.views = (l.views || 0) + 1; persist(); }
-      const bids = l.type === 'auction'
-        ? store.bids.filter(b => b.listingId === l.id).sort((a, b) => b.amount - a.amount)
-            .map(b => ({ amount: b.amount, bidderName: b.bidderName, at: b.at }))
-        : [];
+      const bids = []; // لا مزاد رسمي — السوم في التعليقات
       return send(res, 200, { listing: publicListing(l), bids, similar: similarListings(l, 6),
         comments: listingComments(l.id), sellerFollowers: followersCount(l.sellerId),
         sellerLogo: safeLogo(store.users.find(x => x.id === l.sellerId)),
@@ -2032,6 +2026,8 @@ function createApp(options = {}) {
       const price = Math.round(Number(b.price));
       const category = CATEGORIES.some(c => c.id === b.category) ? b.category : '';
       if (!category) return send(res, 400, { error: 'الأقسام المتاحة الآن: سيارات، أجهزة، حيوانات، عقارات، أثاث، مستحضرات تجميل، معدات، أواني منزلية، ملابس وأزياء، ساعات ومجوهرات، ألعاب إلكترونية، خدمات، وظائف فقط' });
+      if (b.type === 'auction')
+        return send(res, 400, { error: NO_AUCTION_ERRORS[category] || NO_AUCTION_ERROR });
       const city = CITIES.includes(b.city) ? b.city : 'الرياض';
       if (!title || !(price > 0) || price > 100000000) return send(res, 400, { error: 'أدخل عنوانًا وسعرًا صحيحًا (حتى 100 مليون ريال)' });
       const banned = checkBanned(title + ' ' + description);
@@ -2040,7 +2036,7 @@ function createApp(options = {}) {
       const imageKey = Array.isArray(b.images) ? b.images.map(x => crypto.createHash('sha256').update(String(x)).digest('hex')).join(',') : '';
       const submissionKey = crypto.createHash('sha256').update(JSON.stringify({
         title: title.replace(/\s+/g, ' ').toLowerCase(), description: description.replace(/\s+/g, ' '),
-        category, city, price, type: b.type === 'auction' ? 'auction' : 'fixed', specs: earlySpecs, imageKey,
+        category, city, price, type: 'fixed', specs: earlySpecs, imageKey,
       })).digest('hex');
       const duplicate = store.listings.find(l => l.sellerId === u.id
         && ['active', 'scheduled', 'pending_review'].includes(l.status)
@@ -2049,7 +2045,7 @@ function createApp(options = {}) {
           && clean(l.title, 120).replace(/\s+/g, ' ').toLowerCase() === title.replace(/\s+/g, ' ').toLowerCase()
           && clean(l.description, 2000).replace(/\s+/g, ' ') === description.replace(/\s+/g, ' ')
           && l.category === category && l.city === city && l.price === price
-          && (l.type || 'fixed') === (b.type === 'auction' ? 'auction' : 'fixed'))));
+          && (l.type || 'fixed') === 'fixed')));
       if (duplicate) return send(res, 409, { error: 'يبدو أنك نشرت هذا الإعلان للتو — منعنا تكراره بالضغط المزدوج. تجده في «إعلاناتي».', listingId: duplicate.id, duplicate: true });
       const rateErr = checkRate(u.id, 'listings');
       if (rateErr) return send(res, 429, { error: rateErr });
@@ -2061,16 +2057,6 @@ function createApp(options = {}) {
         scheduledAt = b.publishAt ? Number(b.publishAt) : nowFn() + Math.round(Number(b.publishInMinutes)) * 60e3;
         if (!(scheduledAt > nowFn()) || scheduledAt > nowFn() + 90 * 24 * 3600e3)
           return send(res, 400, { error: 'وقت النشر المجدول يجب أن يكون في المستقبل وخلال 90 يومًا' });
-        if (b.type === 'auction') return send(res, 400, { error: 'جدولة النشر للإعلانات الثابتة — المزاد يبدأ فور نشره' });
-      }
-      if (NO_AUCTION_CATEGORIES.includes(category) && b.type === 'auction')
-        return send(res, 400, { error: NO_AUCTION_ERRORS[category] });
-      const isAuction = b.type === 'auction';
-      let endsAt = null;
-      if (isAuction) {
-        endsAt = b.endsAt ? Number(b.endsAt) : nowFn() + Math.round(Number(b.endsInMinutes) || 0) * 60e3;
-        if (!(endsAt > nowFn()) || endsAt > nowFn() + 30 * 24 * 3600e3)
-          return send(res, 400, { error: 'وقت انتهاء المزاد يجب أن يكون في المستقبل وخلال 30 يومًا' });
       }
       const limit = storeActive(u) ? storeListingLimit : freeListingLimit;
       const activeCount = store.listings.filter(l => l.sellerId === u.id && ['active', 'scheduled', 'pending_review'].includes(l.status)).length;
@@ -2082,9 +2068,7 @@ function createApp(options = {}) {
       const specs = earlySpecs;
       const listing = { id: id('ad'), category, title, price, city, icon: cat.icon, description,
         images: saved.urls, featuredUntil: null, views: 0, specs, priceHistory: [],
-        type: isAuction ? 'auction' : 'fixed',
-        ...(isAuction ? { startPrice: price, currentBid: null, bidCount: 0,
-          highestBidderId: null, highestBidderName: null, endsAt, auctionStatus: 'active' } : {}),
+        type: 'fixed',
         sellerId: u.id, sellerName: u.name, scheduledAt, submissionKey,
         status: scheduledAt ? 'scheduled' : (store.settings.preModeration ? 'pending_review' : 'active'),
         createdAt: nowFn(), publishedAt: scheduledAt ? null : nowFn() };
@@ -2112,8 +2096,6 @@ function createApp(options = {}) {
       if (activeOrder || listing.status === 'reserved')
         return send(res, 409, { error: 'لا يمكن تعديل/حذف إعلان له صفقة ضمان جارية — أكمل الصفقة أو احسم نزاعها أولًا.' });
       if (method === 'DELETE') {
-        if (listing.type === 'auction' && listing.auctionStatus === 'active' && store.bids.some(b => b.listingId === listing.id && b.status === 'leading'))
-          return send(res, 409, { error: 'لا يمكن حذف مزاد عليه مزايدة قائمة وحجز محفظة.' });
         listing.status = 'deleted'; listing.deletedAt = nowFn();
         for (const uid of Object.keys(store.favorites))
           store.favorites[uid] = (store.favorites[uid] || []).filter(x => x !== listing.id);
@@ -2123,8 +2105,6 @@ function createApp(options = {}) {
       const b = await readBody(req); if (!b) return send(res, 400, { error: 'بيانات غير صالحة' });
       const bannedEdit = checkBanned((b.title != null ? b.title : listing.title) + ' ' + (b.description != null ? b.description : listing.description));
       if (bannedEdit.error) return send(res, 400, { error: bannedEdit.error });
-      if (listing.type === 'auction' && listing.auctionStatus === 'active' && store.bids.some(x => x.listingId === listing.id))
-        return send(res, 409, { error: 'لا يمكن تعديل مزاد بدأت عليه المزايدات.' });
       const oldPrice = listing.price;
       if (b.title != null) { const t = clean(b.title, 120); if (!t) return send(res, 400, { error: 'العنوان لا يمكن أن يكون فارغًا' }); listing.title = t; }
       if (b.description != null) listing.description = clean(b.description, 2000);
@@ -2134,7 +2114,6 @@ function createApp(options = {}) {
         if (!(price > 0) || price > 100000000) return send(res, 400, { error: 'أدخل سعرًا صحيحًا (حتى 100 مليون ريال)' });
         if (price !== oldPrice) {
           listing.price = price;
-          if (listing.type === 'auction') listing.startPrice = price;
           listing.priceHistory.push({ from: oldPrice, to: price, at: nowFn() });
         }
       }
@@ -2165,12 +2144,9 @@ function createApp(options = {}) {
         return send(res, 409, { error: 'لا يمكن إيقاف إعلان له صفقة ضمان جارية.' });
       if (pauseMatch[2] === 'pause') {
         if (listing.status !== 'active') return send(res, 409, { error: 'الإعلان غير نشط أصلًا' });
-        if (listing.type === 'auction' && store.bids.some(b => b.listingId === listing.id && b.status === 'leading'))
-          return send(res, 409, { error: 'لا يمكن إيقاف مزاد عليه مزايدة قائمة.' });
         listing.status = 'paused';
       } else {
         if (listing.status !== 'paused') return send(res, 409, { error: 'الإعلان غير موقوف' });
-        if (listing.type === 'auction' && listing.endsAt <= nowFn()) return send(res, 409, { error: 'انتهى وقت المزاد ولا يمكن إعادة تفعيله' });
         listing.status = 'active';
         alertSavedSearches(listing);
       }
@@ -2244,68 +2220,11 @@ function createApp(options = {}) {
       return send(res, 201, { report });
     }
 
-    // ---- المزادات ----
+    // ---- لا مزاد رسمي (v28): السوم/المزايدة في تعليقات الإعلان ----
     const bidMatch = p.match(/^\/api\/listings\/([\w-]+)\/bid$/);
     if (bidMatch && method === 'POST') {
-      const u = authUser(req); if (!u) return send(res, 401, { error: 'سجل الدخول أولًا للمزايدة' });
-      const listing = store.listings.find(l => l.id === bidMatch[1]);
-      if (!listing || listing.type !== 'auction') return send(res, 404, { error: 'المزاد غير موجود' });
-      if (NO_AUCTION_CATEGORIES.includes(listing.category))
-        return send(res, 400, { error: listing.category === 'jobs' ? 'الوظائف للإعلانات والتواصل فقط — لا مزايدة عليها' : 'الخدمات بسعر خدمة ثابت — لا مزايدة عليها' });
-      if (listing.status !== 'active' || listing.auctionStatus !== 'active' || nowFn() >= listing.endsAt)
-        return send(res, 409, { error: 'انتهى هذا المزاد' });
-      if (listing.sellerId === u.id) return send(res, 400, { error: 'لا يمكنك المزايدة على مزادك' });
-      const vacBid = sellerOnVacation(listing.sellerId);
-      if (vacBid) return send(res, 409, { error: '🏖️ البائع في إجازة مؤقتًا' + (vacBid.message ? ': ' + vacBid.message : '') + ' — المزايدة موقوفة حتى يعود.' });
-      const rateBid = checkRate(u.id, 'bids');
-      if (rateBid) return send(res, 429, { error: rateBid });
-      const b = await readBody(req) || {};
-      const amount = Math.round(Number(b.amount));
-      const minBid = listing.currentBid ? listing.currentBid + 1 : listing.startPrice;
-      if (!(amount >= minBid) || amount > 100000000) return send(res, 400, { error: 'مزايدتك يجب أن تكون ' + minBid + ' ر.س على الأقل وحتى 100 مليون ريال' });
-      const shippingMethod = normalizeShippingMethod(b.shippingMethod, b.deliveryMethod);
-      const deliveryMethod = shippingMethod === 'platform' ? 'shipping' : 'pickup';
-      const paymentMethod = b.paymentMethod === 'wallet' ? 'wallet' : 'direct';
-      let bidCouponDiscount = 0;
-      if (b.couponCode) {
-        if (shippingMethod !== 'platform') return send(res, 400, { error: 'الكوبون يخصم من رسوم الشحن فقط — اختر شحن عن طريق التطبيق لتطبيقه.' });
-        const found = findCoupon(b.couponCode, u.id, 'shipping');
-        if (found.error) return send(res, 400, { error: found.error });
-        bidCouponDiscount = couponDiscountFor(found.coupon, round2(shippingFee));
-      }
-      const reservedTotal = round2(amount + (shippingMethod === 'platform' ? shippingFee : 0) - bidCouponDiscount);
-      // إن كان المزايد نفسه الأعلى حاليًا ويدفع بالمحفظة، يُحتسب حجزه السابق
-      const prevBids = store.bids.filter(x => x.listingId === listing.id && x.status === 'leading');
-      const prev = prevBids[0] || null;
-      const myPrevReserve = prev && prev.bidderId === u.id && prev.walletReserved ? prev.reservedTotal : 0;
-      if (paymentMethod === 'wallet' && (u.walletBalance || 0) + myPrevReserve < reservedTotal)
-        return send(res, 400, { error: 'رصيد محفظتك التجريبية لا يكفي لحجز مزايدتك (' + reservedTotal + ' ر.س شاملًا الشحن إن اخترته). اشحنها بالمحاكاة أولًا.' });
-      // إعادة حجز المزايد المتجاوَز وإشعاره
-      for (const old of prevBids) {
-        old.status = 'outbid';
-        if (old.walletReserved) {
-          const oldUser = store.users.find(x => x.id === old.bidderId);
-          if (oldUser) walletTx(oldUser, 'bid_release', old.reservedTotal, 'إعادة حجز مزايدة متجاوَزة على «' + listing.title + '» إلى المحفظة (محاكاة)', listing.id);
-        }
-        if (old.bidderId !== u.id)
-          notify(old.bidderId, 'auction', 'تجاوز مزايد آخر مزايدتك على «' + listing.title + '» — السعر الآن ' + amount + ' ر.س.' + (old.walletReserved ? ' وأُعيد حجزك إلى محفظتك.' : ''), listing.id);
-      }
-      let walletReserved = false;
-      if (paymentMethod === 'wallet') {
-        walletTx(u, 'bid_hold', -reservedTotal, 'حجز مزايدة «' + listing.title + '» من المحفظة (محاكاة)', listing.id);
-        walletReserved = true;
-      }
-      const bid = { id: id('bid'), listingId: listing.id, listingTitle: listing.title,
-        bidderId: u.id, bidderName: u.name, amount, shippingMethod, deliveryMethod, paymentMethod,
-        couponCode: b.couponCode ? clean(b.couponCode, 40).toUpperCase() : null, couponDiscount: bidCouponDiscount,
-        walletReserved, reservedTotal, status: 'leading', at: nowFn() };
-      store.bids.push(bid);
-      listing.currentBid = amount; listing.price = amount;
-      listing.highestBidderId = u.id; listing.highestBidderName = u.name;
-      listing.bidCount = store.bids.filter(x => x.listingId === listing.id).length;
-      notify(listing.sellerId, 'auction', 'مزايدة جديدة ' + amount + ' ر.س على مزادك «' + listing.title + '» من ' + u.name + '.', listing.id);
-      persist();
-      return send(res, 201, { bid, listing: publicListing(listing), balance: u.walletBalance });
+      const u = authUser(req); if (!u) return send(res, 401, { error: 'سجل الدخول أولًا' });
+      return send(res, 400, { error: NO_AUCTION_ERROR });
     }
     if (p === '/api/my/bids') {
       const u = authUser(req); if (!u) return send(res, 401, { error: 'سجل الدخول أولًا' });
@@ -2313,8 +2232,7 @@ function createApp(options = {}) {
         .map(b => { const l = store.listings.find(x => x.id === b.listingId);
           const shippingMethod = normalizeShippingMethod(b.shippingMethod, b.deliveryMethod);
           return { ...b, shippingMethod, shippingMethodLabel: SHIPPING_METHOD_LABELS[shippingMethod],
-            currentBid: l ? l.currentBid : null, endsAt: l ? l.endsAt : null,
-            leading: !!(l && l.highestBidderId === u.id && l.status === 'active') }; });
+            currentBid: null, endsAt: null, leading: false }; });
       return send(res, 200, { bids: rows });
     }
 
@@ -2453,7 +2371,6 @@ function createApp(options = {}) {
       const listing = store.listings.find(l => l.id === b.listingId);
       if (!listing || !isVisibleCategory(listing.category) || listing.status !== 'active') return send(res, 404, { error: 'الإعلان غير متاح' });
       if (listing.category === 'jobs') return send(res, 400, { error: 'الوظائف للإعلانات والتواصل فقط — لا عروض سعر ولا دفع ضمان عليها، راسل المعلن داخل التطبيق' });
-      if (listing.type === 'auction') return send(res, 400, { error: 'هذا مزاد — زايد من صفحة المزاد بدل تقديم عرض' });
       if (listing.sellerId === u.id) return send(res, 400, { error: 'لا يمكنك تقديم عرض على إعلانك' });
       const vacOffer = sellerOnVacation(listing.sellerId);
       if (vacOffer) return send(res, 409, { error: '🏖️ البائع في إجازة مؤقتًا' + (vacOffer.message ? ': ' + vacOffer.message : '') + ' — تقديم العروض موقوف حتى يعود.' });
@@ -2534,7 +2451,6 @@ function createApp(options = {}) {
       const listing = store.listings.find(l => l.id === b.listingId);
       if (!listing || !isVisibleCategory(listing.category) || listing.status !== 'active') return send(res, 404, { error: 'الإعلان غير متاح للشراء' });
       if (listing.category === 'jobs') return send(res, 400, { error: 'الوظائف للإعلانات والتواصل فقط — لا شراء بالضمان عليها، راسل المعلن داخل التطبيق' });
-      if (listing.type === 'auction') return send(res, 400, { error: 'هذا مزاد — زايد عليه وعند انتهائه يبدأ الضمان للفائز' });
       if (listing.sellerId === u.id) return send(res, 400, { error: 'لا يمكنك شراء إعلانك' });
       const vacBuy = sellerOnVacation(listing.sellerId);
       if (vacBuy) return send(res, 409, { error: '🏖️ البائع في إجازة مؤقتًا' + (vacBuy.message ? ': ' + vacBuy.message : '') + ' — الشراء موقوف حتى يعود.' });

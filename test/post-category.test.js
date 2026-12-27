@@ -1,5 +1,5 @@
 'use strict';
-// اختبار DOM خفيف لنموذج النشر: كل قسم يحدّث التسميات والمزاد،
+// اختبار DOM خفيف لنموذج النشر: كل قسم يحدّث التسميات، ولا مزاد رسمي في أي قسم (v28)،
 // والقسم المختار من بلاطات الأقسام (مثل وظائف) ينتقل لنموذج النشر بدل الرجوع للسيارات.
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -26,7 +26,7 @@ test('نموذج النشر يبدأ بالقسم المختار من البلا
   assert.ok(js.includes('activeCat = c; postCat = c;'), 'tile selection syncs post category');
 });
 
-test('كل قسم من الأقسام الـ13 يحدّث تسميات نموذج النشر والمزاد', () => {
+test('كل قسم من الأقسام الـ13 يحدّث تسميات نموذج النشر وبلا مزاد رسمي', () => {
   const catUiCode = extract('const CAT_UI = {', 'const NO_AUCTION_CATS');
   const handlerCode = extract('const CAT_POST_NOTICES = {', 'window.postSuggestion');
 
@@ -63,8 +63,6 @@ test('كل قسم من الأقسام الـ13 يحدّث تسميات نموذ�
   for (const cat of expected) {
     const ui = CAT_UI[cat];
     el('c').value = cat;
-    el('ltype').value = 'auction'; // حتى لو كان المزاد مختارًا قبل التبديل
-    el('ltype').disabled = false;
     postCatChanged();
     assert.equal(getPostCat(), cat, cat + ': postCat remembered');
     assert.equal(el('priceLabel').textContent, ui.price, cat + ': price label');
@@ -75,22 +73,9 @@ test('كل قسم من الأقسام الـ13 يحدّث تسميات نموذ�
     assert.equal(el('d').placeholder, ui.descPh, cat + ': desc placeholder');
     assert.equal(el('submitPostBtn').textContent, ui.submit || 'نشر الإعلان الآن', cat + ': submit');
     assert.ok(el('postSpecs').innerHTML.includes('specs:' + cat), cat + ': specs rendered');
-    if (ui.auction) {
-      assert.equal(el('ltypeWrap').style.display, '', cat + ': auction row visible');
-      assert.equal(el('auctionOption').hidden, false, cat + ': auction option visible');
-      assert.equal(el('auctionOption').disabled, false, cat + ': auction option enabled');
-      assert.equal(el('ltype').disabled, false, cat + ': type select enabled');
-      assert.equal(el('auctionFields').style.display, 'block', cat + ': auction fields shown when auction chosen');
-    } else {
-      assert.equal(el('ltypeWrap').style.display, 'none', cat + ': auction row hidden');
-      assert.equal(el('auctionOption').hidden, true, cat + ': auction option hidden');
-      assert.equal(el('auctionOption').disabled, true, cat + ': auction option disabled');
-      assert.equal(el('ltype').value, 'fixed', cat + ': forced fixed');
-      assert.equal(el('ltype').disabled, true, cat + ': type select disabled');
-      assert.equal(el('auctionFields').style.display, 'none', cat + ': auction fields hidden');
-      assert.equal(el('suggestionBox').style.display, 'none', cat + ': price suggestion hidden');
-      assert.ok(!el('priceLabel').textContent.includes('مزاد'), cat + ': no auction wording in price label');
-    }
+    assert.equal(ui.auction, false, cat + ': no formal auction');
+    assert.ok(!el('priceLabel').textContent.includes('مزاد'), cat + ': no auction wording in price label');
+    if (ui.noSuggestion) assert.equal(el('suggestionBox').style.display, 'none', cat + ': price suggestion hidden');
   }
 
   // الحالة المُبلَّغ عنها تحديدًا: وظائف لا تعرض تسميات السيارات
