@@ -406,7 +406,7 @@ function card(l, extra = '') {
     ${l.featured ? '<span class="featured-badge">⭐ مميز</span>' : ''}
     ${l.type === 'auction' ? '<span class="auction-badge">🔨 مزاد</span>' : ''}
     ${thumb(l, 'thumb')}${l.images && l.images.length ? `<span class="photo-count">📷 ${l.images.length}</span><button type="button" class="zoom-btn" aria-label="تكبير صور ${esc(l.title)}" title="تكبير الصور" onclick="openImageSet('${imgSet}',0,event)">🔍</button>` : ''}<div class="card-body">${l.category === 'jobs' ? '<span class="escrow-badge">💼 إعلان وظيفة — تواصل فقط</span>' : '<span class="escrow-badge">🛡️ شراء بالضمان</span>'}<h3>${esc(l.title)}</h3>
-    <div class="price">${l.type === 'auction' ? (l.currentBid ? 'أعلى مزايدة: ' + money(l.currentBid) : 'يبدأ من ' + money(l.startPrice)) : money(l.price)}</div>
+    <div class="price">${l.category === 'jobs' ? 'الراتب/المقابل: ' + money(l.price) : l.type === 'auction' ? (l.currentBid ? 'أعلى مزايدة: ' + money(l.currentBid) : 'يبدأ من ' + money(l.startPrice)) : money(l.price)}</div>
     ${l.type === 'auction' ? `<div class="meta">⏰ ينتهي خلال ${timeLeft(l.endsAt)} • ${l.bidCount || 0} مزايدة</div>` : ''}
     <div class="meta">📍 ${esc(l.city)} • ${esc(catName(l.category))} • 🕒 ${relativeTime(l.publishedAt || l.createdAt)}${l.images && l.images.length ? ' • 📷 ' + l.images.length + (l.images.length === 1 ? ' صورة' : ' صور') : ''} • 👁️ ${l.views || 0}${l.commentCount ? ' • 💬 ' + l.commentCount : ''}</div>
     ${specFields(l.category).some(f => l.specs && l.specs[f.key] != null) ? `<div class="meta">${specFields(l.category).filter(f => l.specs && l.specs[f.key] != null).slice(0, 3).map(f => esc(f.label) + ': ' + esc(l.specs[f.key])).join(' • ')}</div>` : ''}
@@ -612,7 +612,7 @@ window.detail = async (id) => {
       ? `<div class="gallery">${l.images.map((src, i) => `<img class="zoomable" src="${esc(src)}" alt="${esc(l.title)}" title="اضغط لتكبير الصورة" role="button" tabindex="0" draggable="false" oncontextmenu="return false" onclick="openImageSet('${registerImages(l.images, l.title, 'detail-' + l.id)}',${i},event)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openImageSet('${registerImages(l.images, l.title, 'detail-' + l.id)}',${i},event)}">`).join('')}</div><div class="meta gallery-hint">🔍 اضغط أي صورة لتكبيرها بملء الشاشة</div>`
       : `<div class="big-icon">${esc(l.icon || '📦')}</div>`}
     <h2>${esc(l.title)} ${l.type === 'auction' ? '<span class="auction-badge static">🔨 مزاد</span>' : ''}</h2>
-    <div class="price" style="font-size:26px">${l.type === 'auction' ? (l.currentBid ? 'أعلى مزايدة: ' + money(l.currentBid) : 'سعر البداية: ' + money(l.startPrice)) : money(l.price)}</div>
+    <div class="price" style="font-size:26px">${l.category === 'jobs' ? 'الراتب/المقابل: ' + money(l.price) : l.type === 'auction' ? (l.currentBid ? 'أعلى مزايدة: ' + money(l.currentBid) : 'سعر البداية: ' + money(l.startPrice)) : money(l.price)}</div>
     ${l.type === 'auction' ? `<div class="msg ${l.auctionLive ? 'ok' : 'err'}">⏰ ${l.auctionLive ? 'ينتهي المزاد خلال ' + timeLeft(l.endsAt) + ' (' + new Date(l.endsAt).toLocaleString('ar-SA') + ')' : 'انتهى هذا المزاد'} • ${l.bidCount || 0} مزايدة${l.highestBidderName ? ' • الأعلى الآن: ' + esc(l.highestBidderName) : ''}</div>
     ${bids && bids.length ? `<h3>سجل المزايدات</h3>${bids.map(b => `<div class="order">${money(b.amount)} — ${esc(b.bidderName)} <span class="meta">${new Date(b.at).toLocaleString('ar-SA')}</span></div>`).join('')}` : ''}` : ''}
     <div class="meta">📍 ${esc(l.city)} • ${esc(catName(l.category))} • 🕒 نُشر ${relativeTime(l.publishedAt || l.createdAt)}${l.images && l.images.length ? ' • 📷 ' + l.images.length + (l.images.length === 1 ? ' صورة' : ' صور') : ''} • 👁️ ${l.views || 0} مشاهدة</div>
@@ -677,11 +677,11 @@ window.detail = async (id) => {
   <section class="panel comments-section" aria-label="التعليقات">
     <div class="section-head"><h2>💬 التعليقات (${comments.length})</h2><span>اسأل البائع هنا أو راسله خاصًا</span></div>
     <div id="commentsList">${comments.length ? comments.map(c => commentHtml(c)).join('') : '<div class="empty">لا تعليقات بعد — اكتب أول سؤال للبائع هنا.</div>'}</div>
-    ${me ? `<label for="commentText">اكتب تعليقك</label><textarea id="commentText" rows="3" maxlength="500" placeholder="اسأل عن السلعة..."></textarea>
+    ${me ? `<label for="commentText">اكتب تعليقك</label><textarea id="commentText" rows="3" maxlength="500" placeholder="${l.category === 'jobs' ? 'اسأل عن الوظيفة...' : 'اسأل عن السلعة...'}"></textarea>
     <button type="button" class="btn blue" onclick="postComment('${l.id}')">نشر التعليق</button>`
       : '<button type="button" class="btn blue" onclick="needLogin()">سجل الدخول للتعليق</button>'}
   </section>
-  <section class="similar-section" aria-label="سلع مشابهة"><div class="section-head"><h2>سلع مشابهة</h2><button type="button" class="btn blue small" onclick="alertSimilar()">🔔 متابعة العروض المشابهة</button></div>${similar && similar.length ? `<div class="listing-list">${similar.map(x => card(x)).join('')}</div>` : '<div class="empty">لا توجد سلع مشابهة بعد — انشر إعلانك وكن أول من يبيع في هذا القسم.</div>'}</section>`;
+  <section class="similar-section" aria-label="${l.category === 'jobs' ? 'وظائف مشابهة' : 'سلع مشابهة'}"><div class="section-head"><h2>${l.category === 'jobs' ? 'وظائف مشابهة' : 'سلع مشابهة'}</h2><button type="button" class="btn blue small" onclick="alertSimilar()">🔔 متابعة العروض المشابهة</button></div>${similar && similar.length ? `<div class="listing-list">${similar.map(x => card(x)).join('')}</div>` : '<div class="empty">' + (l.category === 'jobs' ? 'لا توجد وظائف مشابهة بعد.' : 'لا توجد سلع مشابهة بعد — انشر إعلانك وكن أول من يبيع في هذا القسم.') + '</div>'}</section>`;
   loadSuggestion(l.category, l.city, (l.specs && l.specs.brand) || '', l.id, 'suggestionBox');
 };
 function commentHtml(c) {
@@ -701,6 +701,7 @@ window.postComment = async (id) => {
 };
 window.loadSuggestion = async (category, city, brand, excludeId, boxId) => {
   const box = document.getElementById(boxId); if (!box) return;
+  if (category === 'jobs') { box.style.display = 'none'; box.innerHTML = ''; return; }
   try { const d = await api('/api/price-suggestion?category=' + encodeURIComponent(category) + '&city=' + encodeURIComponent(city || '') + '&brand=' + encodeURIComponent(brand || '') + '&excludeId=' + encodeURIComponent(excludeId || ''));
     box.style.display = 'block'; box.innerHTML = suggestionHtml(d);
   } catch (e) { box.style.display = 'none'; }
@@ -761,11 +762,11 @@ window.editAd = async (id) => {
   app.innerHTML = `<div class="panel"><h2>✏️ تعديل إعلانك</h2>
     <label>العنوان</label><input id="et" value="${esc(l.title)}">
     <label>المدينة</label><select id="ecity">${meta.cities.map(c => `<option ${c === l.city ? 'selected' : ''}>${c}</option>`).join('')}</select>
-    <label>السعر (ريال)</label><input id="eprice" type="number" min="1" value="${l.price}">
-    <div class="meta">لو خفّضت السعر سننبّه من وضع إعلانك في المفضلة أو بحثه المحفوظ 📉</div>
+    <label>${l.category === 'jobs' ? 'الراتب/المقابل (ريال)' : 'السعر (ريال)'}</label><input id="eprice" type="number" min="1" value="${l.price}">
+    ${l.category === 'jobs' ? '' : '<div class="meta">لو خفّضت السعر سننبّه من وضع إعلانك في المفضلة أو بحثه المحفوظ 📉</div>'}
     <div id="suggestionBox" class="steps"></div>
     <div id="especs">${specInputsHtml(l.category, l.specs || {}, 'espec_')}</div>
-    <label>الوصف</label><textarea id="ed" rows="4">${esc(l.description)}</textarea>
+    <label>${l.category === 'jobs' ? 'وصف الوظيفة' : 'الوصف'}</label><textarea id="ed" rows="4" placeholder="${l.category === 'jobs' ? 'اكتب مهام الوظيفة والخبرة المطلوبة والمزايا وساعات العمل' : 'اكتب حالة السلعة ومواصفاتها بصدق'}">${esc(l.description)}</textarea>
     <label>الصور الحالية</label><div class="previews">${editKeepImages.map(src => `<img src="${esc(src)}">`).join('') || '<span class="meta">لا صور</span>'}</div>
     <label>استبدال الصور بصور جديدة (اختياري، عدد مفتوح، كل صورة 2MB)</label>
     <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple onchange="pickEditPhotos(this)">
@@ -912,24 +913,24 @@ async function notifications() {
 function post() {
   if (!me) return needLogin();
   pendingImages = [];
-  app.innerHTML = `<div class="panel post-panel"><div class="panel-kicker">بيع بثقة، والمشتري يدفع بالضمان</div><h2>➕ انشر إعلانك مجانًا</h2>
-    <div class="step-head"><span>1</span> وش تبيع؟</div>
+  app.innerHTML = `<div class="panel post-panel"><div class="panel-kicker" id="postKicker">بيع بثقة، والمشتري يدفع بالضمان</div><h2 id="postTitle">➕ انشر إعلانك مجانًا</h2>
+    <div class="step-head"><span>1</span> <span id="step1Head">وش تبيع؟</span></div>
     <label>العنوان</label><input id="t" placeholder="مثال: آيفون 14 نظيف">
     <label>القسم</label><select id="c" onchange="postCatChanged()">${meta.categories.map(c => `<option value="${c.id}">${esc(c.icon || '📦')} ${c.name}</option>`).join('')}</select>
     <label>المدينة</label><select id="city" onchange="postSuggestion()">${meta.cities.map(c => `<option>${c}</option>`).join('')}</select>
     <div id="postSpecs">${specInputsHtml('cars')}</div>
     <div id="suggestionBox" class="steps"></div>
-    <div class="step-head"><span>2</span> السعر والوصف</div>
-    <label>نوع الإعلان</label><select id="ltype" onchange="document.getElementById('auctionFields').style.display=this.value==='auction'?'block':'none'">
-      <option value="fixed">بيع مباشر بسعر ثابت</option><option value="auction">🔨 مزاد</option></select>
+    <div class="step-head"><span>2</span> <span id="step2Head">السعر والوصف</span></div>
+    <div id="ltypeWrap"><label>نوع الإعلان</label><select id="ltype" onchange="document.getElementById('auctionFields').style.display=this.value==='auction'?'block':'none'">
+      <option value="fixed">بيع مباشر بسعر ثابت</option><option value="auction" id="auctionOption">🔨 مزاد</option></select></div>
     <label id="priceLabel">السعر / سعر بداية المزاد (ريال)</label><input id="price" type="number" min="1">
     <div id="auctionFields" style="display:none"><label>مدة المزاد</label>
     <select id="endsInMinutes"><option value="60">ساعة</option><option value="360">6 ساعات</option>
     <option value="1440" selected>يوم</option><option value="4320">3 أيام</option><option value="10080">أسبوع</option></select>
     <div class="meta">عند انتهاء المزاد يبدأ الضمان تلقائيًا للفائز بسعر الفوز وتُخصم عمولة المنصة قبل تحويلك.</div></div>
-    <label>الوصف</label><textarea id="d" rows="4" placeholder="اكتب حالة السلعة ومواصفاتها بصدق"></textarea>
-    <div class="step-head"><span>3</span> الصور — عدد مفتوح</div>
-    <label>صور الإعلان (عدد مفتوح، كل صورة 2MB كحد أقصى — صوّر من كل الزوايا)</label>
+    <label id="descLabel">الوصف</label><textarea id="d" rows="4" placeholder="اكتب حالة السلعة ومواصفاتها بصدق"></textarea>
+    <div class="step-head"><span>3</span> <span id="step3Head">الصور — عدد مفتوح</span></div>
+    <label id="photosLabel">صور الإعلان (عدد مفتوح، كل صورة 2MB كحد أقصى — صوّر من كل الزوايا)</label>
     <input id="photos" type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple onchange="pickPhotos(this)">
     <div id="previews" class="previews"></div>
     <div id="m"></div><button id="submitPostBtn" class="btn btn-big" onclick="submitPost()">نشر الإعلان الآن</button></div>`;
@@ -940,14 +941,38 @@ const CAT_POST_NOTICES = {
   watches: '<div class="meta">⌚ اذكر في الوصف هل توجد فاتورة أو شهادة أصالة/ضمان — ترفع ثقة المشتري وسعرك.</div>',
   gaming: '<div class="meta">🎮 تنبيه أمان: لا تكتب كلمة مرور أي حساب في الإعلان أو المحادثة قبل بدء الضمان.</div>',
   services: '<div class="meta">🛠️ الضمان ينطبق على خدمتك: يُحجز مبلغها عند المنصة ويصلك بعد إتمامها وتأكيد العميل، وتُخصم عمولة المنصة قبل التحويل.</div>',
-  jobs: '<div class="meta">💼 الوظائف للإعلانات والتواصل فقط — لا دفع ضمان ولا عروض سعر ولا مزاد عليها، والسعر هنا هو الراتب/المقابل المعلن.</div>',
+  jobs: '<div class="meta">💼 الوظائف للإعلانات والتواصل فقط — لا دفع ضمان ولا عروض سعر عليها، والمبلغ هنا هو الراتب/المقابل المعلن.</div>',
 };
-window.postCatChanged = () => { const cat = $('#c').value;
+window.postCatChanged = () => { const cat = $('#c').value; const jobs = cat === 'jobs';
   $('#postSpecs').innerHTML = specInputsHtml(cat) + (CAT_POST_NOTICES[cat] || '');
-  const lt = $('#ltype'); if (lt) { if (cat === 'jobs') { lt.value = 'fixed'; lt.disabled = true; document.getElementById('auctionFields').style.display = 'none'; } else lt.disabled = false; }
+  const lt = $('#ltype');
+  if (lt) { if (jobs) { lt.value = 'fixed'; lt.disabled = true; } else lt.disabled = false; }
+  const auctionOption = document.getElementById('auctionOption');
+  if (auctionOption) { auctionOption.hidden = jobs; auctionOption.disabled = jobs; }
+  const ltypeWrap = document.getElementById('ltypeWrap');
+  if (ltypeWrap) ltypeWrap.style.display = jobs ? 'none' : '';
+  document.getElementById('auctionFields').style.display = (!jobs && lt && lt.value === 'auction') ? 'block' : 'none';
+  const setText = (id, text) => { const el = document.getElementById(id); if (el) el.textContent = text; };
+  setText('postKicker', jobs ? 'انشر وظيفتك وتواصل مع المتقدمين داخل التطبيق' : 'بيع بثقة، والمشتري يدفع بالضمان');
+  setText('postTitle', jobs ? '💼 انشر وظيفة مجانًا' : '➕ انشر إعلانك مجانًا');
+  setText('step1Head', jobs ? 'وش الوظيفة؟' : 'وش تبيع؟');
+  setText('step2Head', jobs ? 'الراتب والوصف' : 'السعر والوصف');
+  setText('step3Head', jobs ? 'الصور — اختيارية' : 'الصور — عدد مفتوح');
+  setText('priceLabel', jobs ? 'الراتب/المقابل (ريال)' : 'السعر / سعر بداية المزاد (ريال)');
+  setText('descLabel', jobs ? 'وصف الوظيفة' : 'الوصف');
+  setText('photosLabel', jobs ? 'صور اختيارية (شعار الشركة أو مقر العمل، عدد مفتوح، كل صورة 2MB كحد أقصى)' : 'صور الإعلان (عدد مفتوح، كل صورة 2MB كحد أقصى — صوّر من كل الزوايا)');
+  const title = document.getElementById('t');
+  if (title) title.placeholder = jobs ? 'مثال: مطلوب موظف مبيعات' : 'مثال: آيفون 14 نظيف';
+  const desc = document.getElementById('d');
+  if (desc) desc.placeholder = jobs ? 'اكتب مهام الوظيفة والخبرة المطلوبة والمزايا وساعات العمل' : 'اكتب حالة السلعة ومواصفاتها بصدق';
+  const submitBtn = document.getElementById('submitPostBtn');
+  if (submitBtn && !submittingPost && !readingPostPhotos) submitBtn.textContent = jobs ? 'نشر الوظيفة الآن' : 'نشر الإعلان الآن';
+  const box = document.getElementById('suggestionBox');
+  if (box && jobs) { box.style.display = 'none'; box.innerHTML = ''; }
   postSuggestion(); };
 window.postSuggestion = () => {
   loadSuggestion($('#c').value, $('#city').value, specValue('spec_', 'brand'), '', 'suggestionBox'); };
+const submitPostLabel = () => { const c = document.getElementById('c'); return c && c.value === 'jobs' ? 'نشر الوظيفة الآن' : 'نشر الإعلان الآن'; };
 window.pickPhotos = (input) => {
   const files = [...input.files].filter(f => {
     if (f.size > 2 * 1024 * 1024) { alert('الصورة ' + f.name + ' أكبر من 2MB ولن تُرفع'); return false; } return true;
@@ -959,9 +984,9 @@ window.pickPhotos = (input) => {
   files.forEach((f, i) => {
     const reader = new FileReader();
     reader.onload = () => { pendingImages[i] = reader.result; $('#previews').innerHTML += `<img src="${reader.result}" alt="معاينة صورة الإعلان">`;
-      readingPostPhotos--; const b = $('#submitPostBtn'); if (b && !readingPostPhotos && !submittingPost) { b.disabled = false; b.textContent = 'نشر الإعلان الآن'; } };
+      readingPostPhotos--; const b = $('#submitPostBtn'); if (b && !readingPostPhotos && !submittingPost) { b.disabled = false; b.textContent = submitPostLabel(); } };
     reader.onerror = () => { pendingImages[i] = null; readingPostPhotos--;
-      const b = $('#submitPostBtn'); if (b && !readingPostPhotos && !submittingPost) { b.disabled = false; b.textContent = 'نشر الإعلان الآن'; } };
+      const b = $('#submitPostBtn'); if (b && !readingPostPhotos && !submittingPost) { b.disabled = false; b.textContent = submitPostLabel(); } };
     reader.readAsDataURL(f);
   });
 };
@@ -973,7 +998,7 @@ window.submitPost = async () => {
   try { const d = await api('/api/listings', { method: 'POST', body: JSON.stringify({ title: $('#t').value, category: $('#c').value, city: $('#city').value, price: $('#price').value, description: $('#d').value, images: pendingImages.filter(Boolean), type: $('#ltype').value, endsInMinutes: $('#endsInMinutes').value, specs: collectSpecs($('#c').value), publishMode: 'now' }) });
     alert(d.listing.status === 'pending_review' ? '⏳ وصل إعلانك وهو بانتظار مراجعة الإدارة قبل ظهوره.' : '✅ تم نشر إعلانك الآن'); show('my');
   } catch (e) { if ($('#m')) $('#m').innerHTML = msg(e.message, false); }
-  finally { submittingPost = false; const b = $('#submitPostBtn'); if (b) { b.disabled = false; b.textContent = 'نشر الإعلان الآن'; } }
+  finally { submittingPost = false; const b = $('#submitPostBtn'); if (b) { b.disabled = false; b.textContent = submitPostLabel(); } }
 };
 
 async function listView(path, emptyText, withFeature) {
