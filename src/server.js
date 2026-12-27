@@ -3,6 +3,12 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+// الشعار مضمّن Base64 في ملف نصي (أداة رفع GitHub لا تقبل الثنائيات) ويُفكّ مرة واحدة عند الإقلاع
+const LOGO_BUFFERS = {};
+try {
+  const logoData = require('../public/logo-data');
+  for (const name of Object.keys(logoData)) LOGO_BUFFERS[name] = Buffer.from(logoData[name], 'base64');
+} catch (e) { /* عند غياب الملف نرجع لملفات public الثنائية إن وُجدت */ }
 
 // الأقسام الظاهرة للمستخدم فقط (طلب Obud 2026-12-24): 13 قسمًا
 const CATEGORIES = [
@@ -1153,28 +1159,33 @@ function createApp(options = {}) {
       res.writeHead(200, { 'Content-Type': p === '/health' ? 'application/json; charset=utf-8' : 'text/html; charset=utf-8', ...res._secHeaders });
       return res.end();
     }
-    if (method === 'GET' && (p === '/' || p === '/index.html' || p === '/app.js' || p === '/styles.css')) {
+    if (method === 'GET' && (p === '/' || p === '/index.html' || p === '/app.js' || p === '/styles.css' || p === '/icon-192.png' || p === '/icon-512.png' || p === '/icon-maskable-512.png' || p === '/apple-touch-icon.png' || p === '/favicon.png' || p === '/favicon.ico')) {
       const file = p === '/' ? 'index.html' : p.slice(1);
       const fp = path.join(__dirname, '..', 'public', file);
-      const types = { 'index.html': 'text/html', 'app.js': 'text/javascript', 'styles.css': 'text/css' };
+      const types = { 'index.html': 'text/html', 'app.js': 'text/javascript', 'styles.css': 'text/css', 'icon-192.png': 'image/png', 'icon-512.png': 'image/png', 'icon-maskable-512.png': 'image/png', 'apple-touch-icon.png': 'image/png', 'favicon.png': 'image/png', 'favicon.ico': 'image/x-icon' };
       try {
-        res.writeHead(200, { 'Content-Type': types[file] + '; charset=utf-8', 'Cache-Control': file === 'index.html' ? 'no-cache' : 'public, max-age=3600', ...res._secHeaders });
-        return res.end(fs.readFileSync(fp));
+        // الأيقونات تأتي من Base64 المضمّن؛ الملف الثنائي المحلي احتياط فقط
+        const data = LOGO_BUFFERS[file] || fs.readFileSync(fp);
+        res.writeHead(200, { 'Content-Type': types[file] + (types[file].startsWith('image/') ? '' : '; charset=utf-8'), 'Content-Length': data.length, 'Cache-Control': file === 'index.html' ? 'no-cache' : 'public, max-age=86400', ...res._secHeaders });
+        return res.end(data);
       } catch { return send(res, 404, { error: 'غير موجود' }); }
     }
     if (method === 'GET' && p === '/manifest.webmanifest') {
       res.writeHead(200, { 'Content-Type': 'application/manifest+json; charset=utf-8', ...res._secHeaders });
       return res.end(JSON.stringify({ name: 'غالي — إعلانات مبوبة مع ضمان', short_name: 'غالي', lang: 'ar', dir: 'rtl',
         start_url: '/', scope: '/', display: 'standalone', background_color: '#f5f2ff', theme_color: '#17113f',
-        icons: [{ src: '/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }] }));
+        icons: [{ src: '/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' }, { src: '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' }, { src: '/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }] }));
     }
     if (method === 'GET' && p === '/icon.svg') {
-      res.writeHead(200, { 'Content-Type': 'image/svg+xml; charset=utf-8', 'Content-Security-Policy': "default-src 'none'; sandbox", ...res._secHeaders });
-      return res.end('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#17113f"/><stop offset=".58" stop-color="#6d28d9"/><stop offset="1" stop-color="#ff4d6d"/></linearGradient></defs><rect width="512" height="512" rx="112" fill="url(#g)"/><circle cx="414" cy="78" r="112" fill="#ff8a3d" opacity=".72"/><text x="256" y="348" font-family="Arial,sans-serif" font-size="270" font-weight="900" fill="#ffffff" text-anchor="middle">غ</text></svg>');
+      // غلاف SVG حول نفس PNG المضمّن حتى تظهر الهوية الجديدة لأي مرجع قديم
+      res.writeHead(200, { 'Content-Type': 'image/svg+xml; charset=utf-8', 'Content-Security-Policy': "default-src 'none'; img-src data:; sandbox", 'Cache-Control': 'public, max-age=86400', ...res._secHeaders });
+      if (LOGO_BUFFERS['icon-512.png'])
+        return res.end('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><image width="512" height="512" href="data:image/png;base64,' + LOGO_BUFFERS['icon-512.png'].toString('base64') + '"/></svg>');
+      return res.end('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#17113f"/><text x="256" y="348" font-family="Arial,sans-serif" font-size="270" font-weight="900" fill="#ffffff" text-anchor="middle">غ</text></svg>');
     }
     if (method === 'GET' && p === '/sw.js') {
       res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Service-Worker-Allowed': '/', 'Cache-Control': 'no-cache', ...res._secHeaders });
-      return res.end("const C='ghali-v23';self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(['/','/app.js?v=23','/styles.css?v=23','/manifest.webmanifest','/icon.svg'])).then(()=>self.skipWaiting()))});"
+      return res.end("const C='ghali-v24';self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(['/','/app.js?v=24','/styles.css?v=24','/manifest.webmanifest','/icon-192.png','/icon-512.png','/favicon.png'])).then(()=>self.skipWaiting()))});"
         + "self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});"
         + "self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||e.request.url.includes('/api/'))return;e.respondWith(fetch(e.request).then(r=>{const cp=r.clone();caches.open(C).then(c=>c.put(e.request,cp));return r}).catch(()=>caches.match(e.request)))})");
     }
@@ -1188,7 +1199,7 @@ function createApp(options = {}) {
       const origin = (isHttps(req) ? 'https://' : 'http://') + (hostOk ? req.headers.host : 'localhost');
       const shareUrl = origin + '/ad/' + l.id;
       const firstImg = (l.images || []).find(x => /^\/uploads\/[a-f0-9]{32}\.(?:png|jpg|webp|gif)$/.test(String(x)));
-      const img = firstImg ? origin + firstImg : origin + '/icon.svg';
+      const img = firstImg ? origin + firstImg : origin + '/icon-512.png';
       const desc = (l.description || '') + ' — ' + l.price + ' ر.س في ' + l.city + '، والشراء بالضمان في غالي.';
       const specRows = (SPEC_FIELDS[l.category] || []).filter(f => l.specs && l.specs[f.key] != null)
         .map(f => '<tr><th>' + escHtml(f.label) + '</th><td>' + escHtml(l.specs[f.key]) + '</td></tr>').join('');
@@ -1204,9 +1215,9 @@ function createApp(options = {}) {
         + '<meta property="og:url" content="' + escHtml(shareUrl) + '">'
         + '<meta property="og:image" content="' + escHtml(img) + '">'
         + '<meta name="twitter:card" content="summary_large_image">'
-        + '<link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon.svg">'
-        + '<link rel="stylesheet" href="/styles.css?v=23"></head><body>'
-        + '<header><div class="header-inner"><div class="brand-row"><div class="brand-mark">غ</div><div><div class="logo">غالي<span class="logo-dot">.</span></div><div class="tagline">بيع واشترِ بضمان</div></div></div></div></header>'
+        + '<link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/favicon.png" type="image/png"><link rel="apple-touch-icon" href="/apple-touch-icon.png">'
+        + '<link rel="stylesheet" href="/styles.css?v=24"></head><body>'
+        + '<header><div class="header-inner"><div class="brand-row"><img class="brand-mark brand-logo" src="/icon-192.png" alt="شعار غالي" width="62" height="62"><div><div class="logo">غالي<span class="logo-dot">.</span></div><div class="tagline">بيع واشترِ بضمان</div></div></div></div></header>'
         + '<main><div class="panel"><div class="big-icon">' + escHtml(l.icon) + '</div>'
         + '<h2>' + escHtml(l.title) + '</h2><div class="price" style="font-size:26px">' + l.price + ' ر.س</div>'
         + '<div class="meta">📍 ' + escHtml(l.city) + ' • البائع: ' + escHtml(l.sellerName) + '</div>'
@@ -1254,8 +1265,8 @@ function createApp(options = {}) {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', ...res._secHeaders });
       return res.end('<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">'
         + '<meta name="viewport" content="width=device-width, initial-scale=1"><title>' + escHtml(title) + ' — غالي</title>'
-        + '<link rel="stylesheet" href="/styles.css?v=23"></head><body>'
-        + '<header><div class="header-inner"><div class="brand-row"><div class="brand-mark">غ</div><div><div class="logo">غالي<span class="logo-dot">.</span></div><div class="tagline">بيع واشترِ بضمان</div></div></div></div></header>'
+        + '<link rel="stylesheet" href="/styles.css?v=24"></head><body>'
+        + '<header><div class="header-inner"><div class="brand-row"><img class="brand-mark brand-logo" src="/icon-192.png" alt="شعار غالي" width="62" height="62"><div><div class="logo">غالي<span class="logo-dot">.</span></div><div class="tagline">بيع واشترِ بضمان</div></div></div></div></header>'
         + '<main><div class="panel"><h2>' + escHtml(title) + '</h2>'
         + '<div class="msg err">⚠️ مسودة للنسخة التجريبية — تحتاج مراجعة واعتمادًا قانونيًا قبل الإنتاج الحقيقي، والدفع حاليًا محاكاة بدون فلوس حقيقية.</div>'
         + paras.map(x => '<p style="line-height:2">' + escHtml(x) + '</p>').join('')

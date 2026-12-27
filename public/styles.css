@@ -13,6 +13,7 @@ header:after{content:"";position:absolute;left:42%;bottom:-118px;width:230px;hei
 .header-inner{max-width:1120px;margin:0 auto;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;position:relative;z-index:1}
 .brand-row{display:flex;align-items:center}
 .brand-mark{width:62px;height:62px;border-radius:20px;background:linear-gradient(145deg,#ffb03a,#ff5a3c 58%,#e11d78);color:#fff;font-size:37px;font-weight:900;line-height:62px;text-align:center;box-shadow:0 14px 30px rgba(255,90,60,.38),inset 0 1px 0 rgba(255,255,255,.55);margin-inline-end:14px;border:1px solid rgba(255,255,255,.5);transform:rotate(-3deg)}
+img.brand-logo{object-fit:cover;background:#000835;padding:0;transform:none}
 .logo{font-size:42px;font-weight:900;line-height:1;letter-spacing:0;text-shadow:0 4px 22px rgba(0,0,0,.25)}
 .logo-dot{color:#ff8a3d}
 .tagline{color:#ddd6fe;margin-top:5px;font-size:14.5px;font-weight:700}
