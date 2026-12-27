@@ -12,12 +12,22 @@
 <link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
 <meta property="og:image" content="/icon-512.png">
-<link rel="stylesheet" href="/styles.css?v=29">
+<link rel="stylesheet" href="/styles.css?v=30">
 <script>(function(){try{var ghaliTheme=localStorage.getItem('souqTheme'),ghaliLang=localStorage.getItem('souqLang');if(ghaliTheme)document.documentElement.dataset.theme=ghaliTheme;if(ghaliLang){document.documentElement.lang=ghaliLang;document.documentElement.dir=ghaliLang==='en'?'ltr':'rtl';}}catch(e){}})();</script>
 </head>
 <body>
 <a class="skip-link" href="#app" data-i18n="skip">تخطَّ إلى المحتوى</a>
-<header>
+<div class="mobile-topbar">
+  <button type="button" id="drawerToggle" class="drawer-toggle" aria-controls="siteHeader" aria-expanded="false" aria-label="فتح القائمة">☰</button>
+  <button type="button" class="mobile-brand" onclick="show('home')" aria-label="غالي — الرئيسية">
+    <img src="/icon-192.png" alt="" width="38" height="38">
+    <span data-i18n="brand">غالي</span><span class="logo-dot">.</span>
+  </button>
+  <span class="mobile-topbar-note">🛡️ بالضمان</span>
+</div>
+<div id="drawerBackdrop" class="drawer-backdrop" hidden></div>
+<header id="siteHeader">
+  <button type="button" id="drawerClose" class="drawer-close" aria-label="إغلاق القائمة">✕</button>
   <div class="header-inner">
     <div class="brand-row">
       <img class="brand-mark brand-logo" src="/icon-192.png" alt="شعار غالي" width="62" height="62">
@@ -86,6 +96,6 @@
     <a href="#" onclick="event.preventDefault();show('escrow')">كيف يعمل الضمان؟</a>
   </nav>
 </footer>
-<script src="/app.js?v=29"></script>
+<script src="/app.js?v=30"></script>
 </body>
 </html>

@@ -517,3 +517,31 @@ html[data-theme="dark"] .transport-request-form label,html[data-theme="dark"] .t
 #bottomNav button[hidden]{display:none!important}
 @media(max-width:767px){#bottomNav button.bn-admin{color:#92400e;background:#fef3c7}}
 @media(max-width:767px){html[data-theme="dark"] #bottomNav button.bn-admin{color:#fde68a;background:#451a03}}
+
+/* ===== v30: قائمة جانبية ☰ للجوال — الهيدر والهيرو الكبيران مخفيان ===== */
+.mobile-topbar,.drawer-backdrop,.drawer-close{display:none}
+@media(max-width:767px){
+  .mobile-topbar{display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:45;padding:8px 12px;color:#fff;background:radial-gradient(circle at 88% -40%,rgba(255,107,53,.65),rgba(255,107,53,0) 42%),linear-gradient(128deg,#100d35,#24105e 55%,#5b21b6);box-shadow:0 8px 24px rgba(36,16,94,.28)}
+  .drawer-toggle{flex:0 0 46px;width:46px;height:46px;border:1px solid rgba(255,255,255,.4);border-radius:14px;background:rgba(255,255,255,.13);color:#fff;font-size:24px;font-weight:900;cursor:pointer;line-height:1}
+  .mobile-brand{display:flex;align-items:center;gap:8px;background:none;border:0;color:#fff;font-size:27px;font-weight:900;cursor:pointer;padding:2px 0;line-height:1}
+  .mobile-brand img{width:38px;height:38px;border-radius:11px;object-fit:cover;background:#000835}
+  .mobile-topbar-note{margin-inline-start:auto;background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.3);border-radius:999px;padding:5px 12px;font-size:12.5px;font-weight:900;white-space:nowrap}
+  .drawer-backdrop{display:block;position:fixed;inset:0;z-index:60;background:rgba(10,7,34,.58)}
+  .drawer-backdrop[hidden]{display:none}
+  body.drawer-open{overflow:hidden}
+  header#siteHeader{position:fixed;top:0;bottom:0;inset-inline-start:0;z-index:70;width:min(86vw,340px);overflow-y:auto;-webkit-overflow-scrolling:touch;padding:52px 18px 22px;visibility:hidden;transition:transform .28s ease,visibility .28s;box-shadow:0 0 44px rgba(10,7,34,.45)}
+  html[dir="rtl"] header#siteHeader{transform:translateX(105%)}
+  html[dir="ltr"] header#siteHeader{transform:translateX(-105%)}
+  body.drawer-open header#siteHeader{transform:translateX(0);visibility:visible}
+  .drawer-close{display:flex;align-items:center;justify-content:center;position:absolute;top:12px;inset-inline-end:12px;width:42px;height:42px;border:1px solid rgba(255,255,255,.4);border-radius:50%;background:rgba(255,255,255,.14);color:#fff;font-size:18px;font-weight:900;cursor:pointer;z-index:2}
+  header#siteHeader .header-inner{flex-direction:column;align-items:stretch;justify-content:flex-start}
+  header#siteHeader .header-actions{align-items:stretch;margin-top:20px}
+  header#siteHeader .header-controls{margin-bottom:12px}
+  header#siteHeader .header-controls button{flex:1;margin-inline-start:0;min-height:46px}
+  header#siteHeader .header-controls button + button{margin-inline-start:8px;flex:0 0 56px}
+  header#siteHeader #authBar button{width:100%;min-height:50px;margin:4px 0}
+  header#siteHeader .trust-strip{flex-direction:column;align-items:stretch;margin-top:20px}
+  header#siteHeader .trust-strip span,header#siteHeader .trust-strip button.trust-link{margin:0 0 9px;text-align:center;padding:10px 12px}
+  .hero{display:none}
+  main{padding-top:12px}
+}

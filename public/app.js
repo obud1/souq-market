@@ -477,7 +477,7 @@ function yearOptionsHtml() {
   return html;
 }
 async function home() {
-  app.innerHTML = `<section class="hero"><div class="hero-copy"><div class="hero-kicker">🛡️ سوق سعودي بالضمان</div><h1>بيع واشترِ… وفلوسك <em>محفوظة</em> لحد ما تستلم</h1><p>المبلغ يُحجز عند المنصة، ولا يصل للبائع إلا بعد تأكيدك الاستلام. حق الشاري والبائع والمنصة مضمون من أول خطوة.</p><div class="hero-points"><span>💰 مبلغ محجوز</span><span>📦 استلام وتأكيد</span><span>⚖️ نزاع محفوظ</span></div><button type="button" class="hero-escrow-btn" onclick="show('escrow')">🛡️ كيف يعمل الضمان؟</button></div><div class="hero-visual" aria-hidden="true"><div class="hero-shield">🛡️</div><h2>صفقة آمنة في 3 خطوات</h2><div class="hero-step"><b>1</b> ادفع للمنصة</div><div class="hero-step"><b>2</b> استلم وتأكد</div><div class="hero-step"><b>3</b> يصل المبلغ للبائع</div></div></section><div class="filters">
+  app.innerHTML = `<section class="hero"><div class="hero-copy"><div class="hero-kicker">🛡️ سوق سعودي بالضمان</div><h1>بيع واشترِ… وفلوسك <em>محفوظة</em> لحد ما تستلم</h1><p>المبلغ يُحجز عند المنصة، ولا يصل للبائع إلا بعد تأكيدك الاستلام. حق الشاري والبائع والمنصة مضمون من أول خطوة.</p><div class="hero-points"><span>💰 مبلغ محجوز</span><span>📦 استلام وتأكيد</span><span>⚖️ نزاع محفوظ</span></div><button type="button" class="hero-escrow-btn" onclick="show('escrow')">🛡️ كيف يعمل الضمان؟</button></div><div class="hero-visual" aria-hidden="true"><div class="hero-shield">🛡️</div><h2>صفقة آمنة في 3 خطوات</h2><div class="hero-step"><b>1</b> ادفع للمنصة</div><div class="hero-step"><b>2</b> استلم وتأكد</div><div class="hero-step"><b>3</b> يصل المبلغ للبائع</div></div></section>${catTilesHtml()}<div class="filters">
     <input id="q" value="${esc(homeFilters.q)}" placeholder="${t('searchPh')}" aria-label="${t('search')}" onkeydown="if(event.key==='Enter')search()">
     <input id="min" type="number" value="${esc(homeFilters.min)}" placeholder="${t('priceFrom')}" aria-label="${t('priceFrom')}">
     <input id="max" type="number" value="${esc(homeFilters.max)}" placeholder="${t('priceTo')}" aria-label="${t('priceTo')}">
@@ -485,7 +485,6 @@ async function home() {
     <button class="btn" style="margin:0" onclick="search()">${t('search')}</button>
     <button class="btn blue" style="margin:0" onclick="saveSearch()">${t('saveSearch')}</button>
     <div id="advFilters" style="grid-column:1/-1">${advFiltersHtml()}</div></div>
-    ${catTilesHtml()}
     ${carChipsHtml()}
     <div class="quick-filters">
       <select id="city" aria-label="المنطقة / المدينة" onchange="setCityFilter(this.value)"><option value="">📍 كل المدن</option>${meta.cities.map(c => `<option${homeFilters.city === c ? ' selected' : ''}>${c}</option>`).join('')}</select>
@@ -1672,6 +1671,50 @@ window.show = (view) => {
   Promise.resolve().then(function () { return views[view](); }).catch(function (e) { app.innerHTML = '<div class="panel error-box"><h2>حدث خطأ</h2><p>' + esc(e && e.message ? e.message : 'تعذّر فتح هذه الصفحة') + '</p><button class="btn" onclick="show(\'home\')">العودة للرئيسية</button></div>'; });
 };
 document.querySelectorAll('#tabs button, #bottomNav button').forEach(b => { b.onclick = () => show(b.dataset.view); });
+
+// ---- v30: قائمة جانبية ☰ للجوال — الهيدر الكبير مخفي داخلها ----
+function closeDrawer(returnFocus) {
+  if (!document.body.classList.contains('drawer-open')) return;
+  document.body.classList.remove('drawer-open');
+  const toggle = document.getElementById('drawerToggle');
+  const backdrop = document.getElementById('drawerBackdrop');
+  if (toggle) toggle.setAttribute('aria-expanded', 'false');
+  if (backdrop) backdrop.hidden = true;
+  if (returnFocus && toggle) toggle.focus();
+}
+function openDrawer() {
+  document.body.classList.add('drawer-open');
+  const toggle = document.getElementById('drawerToggle');
+  const backdrop = document.getElementById('drawerBackdrop');
+  const closeBtn = document.getElementById('drawerClose');
+  if (toggle) toggle.setAttribute('aria-expanded', 'true');
+  if (backdrop) backdrop.hidden = false;
+  if (closeBtn) closeBtn.focus();
+}
+window.openDrawer = openDrawer;
+window.closeDrawer = closeDrawer;
+(function initDrawer() {
+  const toggle = document.getElementById('drawerToggle');
+  const closeBtn = document.getElementById('drawerClose');
+  const backdrop = document.getElementById('drawerBackdrop');
+  const header = document.getElementById('siteHeader');
+  if (toggle) toggle.addEventListener('click', function () {
+    if (document.body.classList.contains('drawer-open')) closeDrawer(true); else openDrawer();
+  });
+  if (closeBtn) closeBtn.addEventListener('click', function () { closeDrawer(true); });
+  if (backdrop) backdrop.addEventListener('click', function () { closeDrawer(true); });
+  if (header) header.addEventListener('click', function (e) {
+    // الدخول/الخروج وكيف يعمل الضمان تنقل المستخدم لصفحة — أغلق القائمة بعدها
+    const target = e.target && e.target.closest ? e.target.closest('.trust-link, #authBar button') : null;
+    if (target) closeDrawer(false);
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') closeDrawer(true);
+  });
+  window.addEventListener('resize', function () {
+    if (window.innerWidth > 767) closeDrawer(false);
+  });
+})();
 applyLangTheme();
 renderAuth();
 
