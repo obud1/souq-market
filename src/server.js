@@ -32,6 +32,12 @@ const LEGACY_CATEGORIES = [
 ];
 const VISIBLE_CATEGORY_IDS = CATEGORIES.map(c => c.id);
 const isVisibleCategory = (id) => VISIBLE_CATEGORY_IDS.includes(id);
+// أقسام لا يناسبها المزاد (v26): الخدمات بسعر خدمة ثابت، والوظائف راتب/مقابل وتواصل فقط
+const NO_AUCTION_CATEGORIES = ['services', 'jobs'];
+const NO_AUCTION_ERRORS = {
+  services: 'الخدمات بسعر خدمة ثابت — لا مزاد عليها، حدد سعر خدمتك وانشرها',
+  jobs: 'الوظائف للإعلانات والتواصل فقط — لا مزاد ولا شراء بالضمان عليها',
+};
 // كل مدن ومحافظات السعودية (المناطق الثلاث عشرة) — الأسماء الأولى كما كانت حتى لا تتأثر الإعلانات الحالية
 const CITIES = [
   // المدن الحالية
@@ -1185,7 +1191,7 @@ function createApp(options = {}) {
     }
     if (method === 'GET' && p === '/sw.js') {
       res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Service-Worker-Allowed': '/', 'Cache-Control': 'no-cache', ...res._secHeaders });
-      return res.end("const C='ghali-v25';self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(['/','/app.js?v=25','/styles.css?v=25','/manifest.webmanifest','/icon-192.png','/icon-512.png','/favicon.png'])).then(()=>self.skipWaiting()))});"
+      return res.end("const C='ghali-v26';self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(['/','/app.js?v=26','/styles.css?v=26','/manifest.webmanifest','/icon-192.png','/icon-512.png','/favicon.png'])).then(()=>self.skipWaiting()))});"
         + "self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});"
         + "self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||e.request.url.includes('/api/'))return;e.respondWith(fetch(e.request).then(r=>{const cp=r.clone();caches.open(C).then(c=>c.put(e.request,cp));return r}).catch(()=>caches.match(e.request)))})");
     }
@@ -1216,7 +1222,7 @@ function createApp(options = {}) {
         + '<meta property="og:image" content="' + escHtml(img) + '">'
         + '<meta name="twitter:card" content="summary_large_image">'
         + '<link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/favicon.png" type="image/png"><link rel="apple-touch-icon" href="/apple-touch-icon.png">'
-        + '<link rel="stylesheet" href="/styles.css?v=25"></head><body>'
+        + '<link rel="stylesheet" href="/styles.css?v=26"></head><body>'
         + '<header><div class="header-inner"><div class="brand-row"><img class="brand-mark brand-logo" src="/icon-192.png" alt="شعار غالي" width="62" height="62"><div><div class="logo">غالي<span class="logo-dot">.</span></div><div class="tagline">بيع واشترِ بضمان</div></div></div></div></header>'
         + '<main><div class="panel"><div class="big-icon">' + escHtml(l.icon) + '</div>'
         + '<h2>' + escHtml(l.title) + '</h2><div class="price" style="font-size:26px">' + l.price + ' ر.س</div>'
@@ -1265,7 +1271,7 @@ function createApp(options = {}) {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', ...res._secHeaders });
       return res.end('<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">'
         + '<meta name="viewport" content="width=device-width, initial-scale=1"><title>' + escHtml(title) + ' — غالي</title>'
-        + '<link rel="stylesheet" href="/styles.css?v=25"></head><body>'
+        + '<link rel="stylesheet" href="/styles.css?v=26"></head><body>'
         + '<header><div class="header-inner"><div class="brand-row"><img class="brand-mark brand-logo" src="/icon-192.png" alt="شعار غالي" width="62" height="62"><div><div class="logo">غالي<span class="logo-dot">.</span></div><div class="tagline">بيع واشترِ بضمان</div></div></div></div></header>'
         + '<main><div class="panel"><h2>' + escHtml(title) + '</h2>'
         + '<div class="msg err">⚠️ مسودة للنسخة التجريبية — تحتاج مراجعة واعتمادًا قانونيًا قبل الإنتاج الحقيقي، والدفع حاليًا محاكاة بدون فلوس حقيقية.</div>'
@@ -1276,7 +1282,7 @@ function createApp(options = {}) {
     }
     if (p === '/health') return send(res, 200, { ok: true, app: 'ghali-market', version: APP_VERSION,
       persistence: { mode: persistence.mode, ready: persistence.ready, degraded: !!persistence.lastError } });
-    if (p === '/api/meta') return send(res, 200, { categories: CATEGORIES, cities: CITIES, commissionRate, featuredPricePerDay, shippingFee, shippingMethodLabels: SHIPPING_METHOD_LABELS, transportTypes: TRANSPORT_TYPES, transportCommissionRate: TRANSPORT_COMMISSION_RATE, storePricePerMonth, freeListingLimit, storeListingLimit, maxImages: null, maxImageBytes: MAX_IMAGE_BYTES, googleEnabled, passwordResetEnabled: !!(brevoApiKey && isValidEmail(mailFrom) && fetchImpl), persistenceMode: persistence.mode,
+    if (p === '/api/meta') return send(res, 200, { categories: CATEGORIES, cities: CITIES, commissionRate, featuredPricePerDay, shippingFee, shippingMethodLabels: SHIPPING_METHOD_LABELS, transportTypes: TRANSPORT_TYPES, transportCommissionRate: TRANSPORT_COMMISSION_RATE, noAuctionCategories: NO_AUCTION_CATEGORIES, storePricePerMonth, freeListingLimit, storeListingLimit, maxImages: null, maxImageBytes: MAX_IMAGE_BYTES, googleEnabled, passwordResetEnabled: !!(brevoApiKey && isValidEmail(mailFrom) && fetchImpl), persistenceMode: persistence.mode,
       specFields: SPEC_FIELDS, carMakes: CAR_MAKES, preModeration: !!store.settings.preModeration, version: APP_VERSION, demo: true });
 
     // ---- الحسابات ----
@@ -2057,8 +2063,8 @@ function createApp(options = {}) {
           return send(res, 400, { error: 'وقت النشر المجدول يجب أن يكون في المستقبل وخلال 90 يومًا' });
         if (b.type === 'auction') return send(res, 400, { error: 'جدولة النشر للإعلانات الثابتة — المزاد يبدأ فور نشره' });
       }
-      if (category === 'jobs' && b.type === 'auction')
-        return send(res, 400, { error: 'الوظائف للإعلانات والتواصل فقط — لا مزاد ولا شراء بالضمان عليها' });
+      if (NO_AUCTION_CATEGORIES.includes(category) && b.type === 'auction')
+        return send(res, 400, { error: NO_AUCTION_ERRORS[category] });
       const isAuction = b.type === 'auction';
       let endsAt = null;
       if (isAuction) {
@@ -2244,7 +2250,8 @@ function createApp(options = {}) {
       const u = authUser(req); if (!u) return send(res, 401, { error: 'سجل الدخول أولًا للمزايدة' });
       const listing = store.listings.find(l => l.id === bidMatch[1]);
       if (!listing || listing.type !== 'auction') return send(res, 404, { error: 'المزاد غير موجود' });
-      if (listing.category === 'jobs') return send(res, 400, { error: 'الوظائف للإعلانات والتواصل فقط — لا مزايدة عليها' });
+      if (NO_AUCTION_CATEGORIES.includes(listing.category))
+        return send(res, 400, { error: listing.category === 'jobs' ? 'الوظائف للإعلانات والتواصل فقط — لا مزايدة عليها' : 'الخدمات بسعر خدمة ثابت — لا مزايدة عليها' });
       if (listing.status !== 'active' || listing.auctionStatus !== 'active' || nowFn() >= listing.endsAt)
         return send(res, 409, { error: 'انتهى هذا المزاد' });
       if (listing.sellerId === u.id) return send(res, 400, { error: 'لا يمكنك المزايدة على مزادك' });

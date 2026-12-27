@@ -722,7 +722,7 @@ test('v4: صفحة مشاركة وPWA وبيانات وصفية', async () => {
   }
   const sw = await fetch(base + '/sw.js');
   assert.equal(sw.status, 200);
-  assert.match(await sw.text(), /ghali-v25/);
+  assert.match(await sw.text(), /ghali-v26/);
   const home = await (await fetch(base + '/')).text();
   assert.match(home, /manifest\.webmanifest/);
   assert.match(home, /rel="apple-touch-icon" href="\/apple-touch-icon\.png"/);
@@ -977,7 +977,7 @@ test('v6: إخفاء التجريبية بعد الحقيقي ومنع التك�
   assert.equal(list.data.demoListingsHidden, true);
   assert.ok(list.data.listings.length >= 1);
   assert.ok(list.data.listings.every(l => !l.isSeed && !String(l.id).startsWith('seed-')));
-  const js = await (await fetch(base + '/app.js?v=25')).text();
+  const js = await (await fetch(base + '/app.js?v=26')).text();
   assert.doesNotMatch(js, /id="publishAt"|جدولة النشر|وقت النشر المجدول/);
   assert.match(js, /submitPostBtn/);
   assert.match(js, /btn\.disabled = true/);
@@ -1019,10 +1019,10 @@ test('v6: صور المحادثة وإعلانات مشابهة وواتساب �
   assert.ok(convList.data.conversations.some(c => c.id === conv.id && c.lastMessage === '📷 صورة'));
 
   const home = await (await fetch(base + '/')).text();
-  assert.match(home, /styles\.css\?v=25/);
-  assert.match(home, /app\.js\?v=25/);
+  assert.match(home, /styles\.css\?v=26/);
+  assert.match(home, /app\.js\?v=26/);
   assert.match(home, /كيف يعمل الضمان/);
-  const js = await (await fetch(base + '/app.js?v=25')).text();
+  const js = await (await fetch(base + '/app.js?v=26')).text();
   assert.match(js, /سلع مشابهة/);
   assert.match(js, /whatsapp-btn/);
   assert.match(js, /شارك الإعلان في واتساب/);
@@ -1082,7 +1082,7 @@ test('شركات السيارات وموديلاتها: بيانات وفلتر�
   assert.ok(byCustom.data.listings.some(l => l.id === custom.id));
 
   // الواجهة: اختيار متسلسل في النشر/التعديل والفلاتر، بلا جدولة، أصول v11
-  const js = await (await fetch(base + '/app.js?v=25')).text();
+  const js = await (await fetch(base + '/app.js?v=26')).text();
   assert.match(js, /carBrandSelectHtml/);
   assert.match(js, /carModelSelectHtml/);
   assert.match(js, /carSpecChanged/);
@@ -1093,9 +1093,9 @@ test('شركات السيارات وموديلاتها: بيانات وفلتر�
   assert.doesNotMatch(js, /id="publishAt"|وقت النشر المجدول/);
   assert.doesNotMatch(js, /\?\.|\?\?|catch \{/);
   const home = await (await fetch(base + '/')).text();
-  assert.match(home, /styles\.css\?v=25/);
-  assert.match(home, /app\.js\?v=25/);
-  assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v25/);
+  assert.match(home, /styles\.css\?v=26/);
+  assert.match(home, /app\.js\?v=26/);
+  assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v26/);
   assert.equal((await req('/health')).data.version, 8);
 });
 
@@ -1159,7 +1159,7 @@ test('الأقسام الثلاثة عشر ومواصفاتها وإخفاء أ�
   }
 
   // الواجهة: 13 قسمًا وتنبيهات الأقسام الجديدة وأصول v12، بلا قسم «أخرى»
-  const js = await (await fetch(base + '/app.js?v=25')).text();
+  const js = await (await fetch(base + '/app.js?v=26')).text();
   for (const name of ['سيارات', 'أجهزة', 'حيوانات', 'عقارات', 'أثاث', 'مستحضرات تجميل', 'معدات', 'أواني منزلية', 'ملابس وأزياء', 'ساعات ومجوهرات', 'ألعاب إلكترونية', 'خدمات', 'وظائف']) assert.match(js, new RegExp(name));
   assert.doesNotMatch(js, /id:'other'/);
   assert.match(js, /المنتجات المقلدة قد تضر البشرة/);
@@ -1169,9 +1169,9 @@ test('الأقسام الثلاثة عشر ومواصفاتها وإخفاء أ�
   assert.match(js, /الوظائف للإعلانات والتواصل فقط/);
   assert.doesNotMatch(js, /\?\.|\?\?|catch \{/);
   const home = await (await fetch(base + '/')).text();
-  assert.match(home, /styles\.css\?v=25/);
-  assert.match(home, /app\.js\?v=25/);
-  assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v25/);
+  assert.match(home, /styles\.css\?v=26/);
+  assert.match(home, /app\.js\?v=26/);
+  assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v26/);
 });
 
 test('بيانات قسم أخرى القديمة محفوظة لكن مخفية، والوظائف والسيارة الحقيقية ظاهرتان', async () => {
@@ -1221,13 +1221,30 @@ test('الوظائف: لا شراء بالضمان ولا عروض ولا مزا
   assert.equal(auction.status, 400); assert.match(auction.data.error, /لا مزاد/);
   const conv = await req('/api/conversations', { method: 'POST', token: seeker, body: { listingId: job.data.listing.id } });
   assert.equal(conv.status, 200);
-  // واجهة نشر الوظائف v25: لا خيار مزاد، الراتب/المقابل، وصف وظيفة، وإخفاء اقتراح السعر الذكي
-  const js = await (await fetch(base + '/app.js?v=25')).text();
-  for (const marker of ['id="ltypeWrap"', 'id="auctionOption"', "auctionOption.hidden = jobs",
-    "ltypeWrap.style.display = jobs ? 'none' : ''", "'الراتب/المقابل (ريال)'", "'الراتب والوصف'",
+  // واجهة الأقسام v26: لا مزاد للخدمات والوظائف، وتسمية مناسبة لكل قسم، وإخفاء اقتراح السعر عنهما
+  const js = await (await fetch(base + '/app.js?v=26')).text();
+  for (const marker of ['id="ltypeWrap"', 'id="auctionOption"', 'auctionOption.hidden = noAuction',
+    "ltypeWrap.style.display = noAuction ? 'none' : ''", "const NO_AUCTION_CATS = ['services', 'jobs']",
+    "'الراتب/المقابل (ريال)'", "'الراتب والوصف'", "'سعر الخدمة (ريال)'", "'سعر الخدمة والوصف'",
+    "'نشر الخدمة الآن'", "'السعر/الإيجار أو سعر بداية المزاد (ريال)'", "'بيع/إيجار بسعر ثابت'",
+    "'سعر السيارة / سعر بداية المزاد (ريال)'", "'سعر الحيوان / سعر بداية المزاد (ريال)'",
+    "'سعر الجهاز / سعر بداية المزاد (ريال)'", "'سعر الأثاث / سعر بداية المزاد (ريال)'",
+    "'سعر المنتج / سعر بداية المزاد (ريال)'", "'سعر المعدة / سعر بداية المزاد (ريال)'",
+    "'سعر الأداة / سعر بداية المزاد (ريال)'", "'سعر القطعة / سعر بداية المزاد (ريال)'",
+    "'سعر اللعبة/الجهاز / سعر بداية المزاد (ريال)'",
     'اكتب مهام الوظيفة والخبرة المطلوبة والمزايا وساعات العمل', "'نشر الوظيفة الآن'",
-    "if (category === 'jobs') { box.style.display = 'none'"]) assert.ok(js.includes(marker), marker);
+    'if (catUi(category).noSuggestion)']) assert.ok(js.includes(marker), marker);
   assert.ok(!js.includes('ولا مزاد عليها، والسعر هنا'), 'تنبيه الوظائف بلا كلمة مزاد');
+  const meta26 = (await req('/api/meta')).data;
+  assert.deepEqual(meta26.noAuctionCategories, ['services', 'jobs']);
+  // الخدمات: المزاد مرفوض من الخادم
+  const svcAuction = await req('/api/listings', { method: 'POST', token: employer, body: { title: 'خدمة مزاد', category: 'services', city: 'الرياض', price: 100, description: '', type: 'auction', endsInMinutes: 1440 } });
+  assert.equal(svcAuction.status, 400); assert.match(svcAuction.data.error, /الخدمات بسعر خدمة ثابت — لا مزاد عليها/);
+  // المزاد باقٍ للأقسام المناسبة: سيارات وعقارات وحيوانات
+  for (const [cat, title] of [['cars', 'مزاد سيارة اختبار'], ['realestate', 'مزاد عقار اختبار'], ['animals', 'مزاد حيوان اختبار']]) {
+    const a = await req('/api/listings', { method: 'POST', token: employer, body: { title, category: cat, city: 'الرياض', price: 1000, description: '', type: 'auction', endsInMinutes: 1440 } });
+    assert.equal(a.status, 201, cat); assert.equal(a.data.listing.type, 'auction', cat);
+  }
   // الخدمات تبقى بالضمان: شراء خدمة يبدأ حجزًا
   const provider = await makeUser('provider1', 'مقدم خدمة');
   const svc = await req('/api/listings', { method: 'POST', token: provider, body: { title: 'تنظيف منازل', category: 'services', city: 'جدة', price: 300, description: '', specs: { serviceType: 'تنظيف' } } });
@@ -1238,12 +1255,12 @@ test('الوظائف: لا شراء بالضمان ولا عروض ولا مزا
 });
 
 test('عارض الصور بملء الشاشة: معرض الإعلان وبطاقة ومحادثة وأدلة، وأصول v15', async () => {
-  const js = await (await fetch(base + '/app.js?v=25')).text();
-  const css = await (await fetch(base + '/styles.css?v=25')).text();
+  const js = await (await fetch(base + '/app.js?v=26')).text();
+  const css = await (await fetch(base + '/styles.css?v=26')).text();
   const home = await (await fetch(base + '/')).text();
-  assert.match(home, /styles\.css\?v=25/);
-  assert.match(home, /app\.js\?v=25/);
-  assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v25/);
+  assert.match(home, /styles\.css\?v=26/);
+  assert.match(home, /app\.js\?v=26/);
+  assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v26/);
   // العارض نفسه: إغلاق، أسهم، عداد عربي، سحب، لوحة مفاتيح، إغلاق بالضغط خارج الصورة، منع قائمة السياق
   for (const marker of ['lightbox-close', 'lightbox-prev', 'lightbox-next', 'lightbox-counter', 'arabicNum',
     'touchstart', 'touchend', "e.key === 'Escape'", "e.key === 'ArrowLeft'", "e.key === 'ArrowRight'",
@@ -1270,7 +1287,7 @@ test('أمان: رؤوس حماية وكوكي جلسة HttpOnly وخروج وت
   assert.equal(home.headers.get('x-frame-options'), 'DENY');
   assert.ok(home.headers.get('referrer-policy'));
   assert.ok(home.headers.get('permissions-policy'));
-  const js = await (await fetch(base + '/app.js?v=25')).text();
+  const js = await (await fetch(base + '/app.js?v=26')).text();
   assert.doesNotMatch(js, /storageSet\('souqToken'/);
   assert.doesNotMatch(js, /sessionStorage/);
 
