@@ -355,6 +355,15 @@ function createApp(options = {}) {
     catch (e) { return ''; }
   })();
   const commissionPctText = () => String(Math.round(commissionRate * 10000) / 100);
+  // اختيار الشحن في الصفقة: platform = شحن عن طريق التطبيق برسوم ثابتة،
+  // agree = اتفاق الشاري والبائع على من يتكفل بالشحن/الاستلام بدون رسوم في التطبيق.
+  // deliveryMethod القديم (shipping/pickup) يبقى للتوافق الخلفي ويُشتق منه الاختيار عند غيابه.
+  const SHIPPING_METHOD_LABELS = { platform: 'شحن عن طريق التطبيق', agree: 'اتفاق مع البائع على الشحن/الاستلام' };
+  const normalizeShippingMethod = (shippingMethod, deliveryMethod) =>
+    shippingMethod === 'platform' || shippingMethod === 'agree' ? shippingMethod
+      : (deliveryMethod === 'shipping' ? 'platform' : 'agree');
+  const shippingMethodLabel = (shippingMethod, deliveryMethod) =>
+    SHIPPING_METHOD_LABELS[normalizeShippingMethod(shippingMethod, deliveryMethod)];
 
   let store;
   try { store = JSON.parse(fs.readFileSync(dataFile, 'utf8')); }
@@ -403,7 +412,8 @@ function createApp(options = {}) {
   }
   for (const m of store.messages) { if (!Array.isArray(m.images)) m.images = []; if (typeof m.text !== 'string') m.text = ''; }
   for (const o of store.orders) {
-    if (!o.deliveryMethod) o.deliveryMethod = 'pickup';
+    o.shippingMethod = normalizeShippingMethod(o.shippingMethod, o.deliveryMethod);
+    o.deliveryMethod = o.shippingMethod === 'platform' ? 'shipping' : 'pickup';
     if (typeof o.shippingFee !== 'number') o.shippingFee = 0;
     if (typeof o.totalHeld !== 'number') o.totalHeld = o.amount + o.shippingFee;
     if (!o.paymentMethod) o.paymentMethod = 'direct';
@@ -414,6 +424,14 @@ function createApp(options = {}) {
     if (!Array.isArray(o.disputeComments)) o.disputeComments = [];
     if (typeof o.couponDiscount !== 'number') o.couponDiscount = 0;
     if (o.couponCode === undefined) o.couponCode = null;
+  }
+  for (const o of store.offers) {
+    o.shippingMethod = normalizeShippingMethod(o.shippingMethod, o.deliveryMethod);
+    o.deliveryMethod = o.shippingMethod === 'platform' ? 'shipping' : 'pickup';
+  }
+  for (const b of store.bids) {
+    b.shippingMethod = normalizeShippingMethod(b.shippingMethod, b.deliveryMethod);
+    b.deliveryMethod = b.shippingMethod === 'platform' ? 'shipping' : 'pickup';
   }
 
   }
@@ -576,11 +594,12 @@ function createApp(options = {}) {
     notify(order.sellerId, 'order', 'أُلغيت/استُردت صفقة «' + order.listingTitle + '».', order.id);
   }
   function createOrder(listing, buyer, amount, opts = {}) {
-    const deliveryMethod = opts.deliveryMethod === 'shipping' ? 'shipping' : 'pickup';
-    const shipFee = deliveryMethod === 'shipping' ? round2(shippingFee) : 0;
+    const shippingMethod = normalizeShippingMethod(opts.shippingMethod, opts.deliveryMethod);
+    const deliveryMethod = shippingMethod === 'platform' ? 'shipping' : 'pickup';
+    const shipFee = shippingMethod === 'platform' ? round2(shippingFee) : 0;
     let coupon = null, couponDiscount = 0;
     if (opts.couponCode) {
-      if (!shipFee) return { error: 'الكوبون يخصم من رسوم الشحن فقط — اختر الشحن لتطبيقه، ولا يخصم من سعر البائع.' };
+      if (!shipFee) return { error: 'الكوبون يخصم من رسوم الشحن فقط — اختر شحن عن طريق التطبيق لتطبيقه، ولا يخصم من سعر البائع.' };
       const found = findCoupon(opts.couponCode, buyer.id, 'shipping');
       if (found.error) return { error: found.error };
       coupon = found.coupon;
@@ -600,7 +619,7 @@ function createApp(options = {}) {
       images: listing.images || [], offerId: opts.offerId || null, auctionId: opts.auctionId || null,
       buyerId: buyer.id, buyerName: buyer.name, sellerId: listing.sellerId, sellerName: listing.sellerName,
       amount, commissionRate, commission, sellerAmount: round2(amount - commission),
-      deliveryMethod, shippingFee: shipFee, couponCode: coupon ? coupon.code : null, couponDiscount,
+      shippingMethod, deliveryMethod, shippingFee: shipFee, couponCode: coupon ? coupon.code : null, couponDiscount,
       disputeEvidence: [], disputeComments: [], totalHeld, paymentMethod, walletCharged,
       sellerPayout: round2(amount - commission + shipFee), shippingStatus: 'pending',
       status: 'held', createdAt: nowFn(), shippedAt: null, confirmDeadline: null, disputeReason: null,
@@ -610,7 +629,7 @@ function createApp(options = {}) {
     ledger({ orderId: order.id, listingId: listing.id, type: 'hold', amount: totalHeld, note: 'حجز مبلغ الشراء' + (shipFee ? ' + الشحن ' + shipFee + ' ر.س' : '') + (couponDiscount ? ' − خصم كوبون ' + coupon.code + ' على الشحن ' + couponDiscount + ' ر.س' : '') + ' عند المنصة' + (walletCharged ? ' من محفظة الشاري' : '') + ' (محاكاة تجريبية)' });
     if (coupon) { markCouponUsed(coupon, buyer.id);
       ledger({ orderId: order.id, listingId: listing.id, type: 'coupon_discount', amount: couponDiscount, note: 'خصم كوبون ' + coupon.code + ' على رسوم الشحن فقط (محاكاة) — لا يمس سعر البائع' }); }
-    notify(listing.sellerId, 'order', 'صفقة جديدة بالضمان على «' + listing.title + '» بمبلغ ' + totalHeld + ' ر.س محجوز عند المنصة. جهّز الطلب واشحن/سلّم من صفقاتي.', order.id);
+    notify(listing.sellerId, 'order', 'صفقة جديدة بالضمان على «' + listing.title + '» بمبلغ ' + totalHeld + ' ر.س محجوز عند المنصة. اختيار الشحن: ' + shippingMethodLabel(shippingMethod) + '. جهّز الطلب واشحن/سلّم من صفقاتي.', order.id);
     return { order };
   }
   function settleAuction(listing) {
@@ -625,7 +644,7 @@ function createApp(options = {}) {
     const winner = store.users.find(u => u.id === win.bidderId);
     if (!winner) { listing.status = 'ended'; return; }
     const { order, error } = createOrder(listing, winner, win.amount, {
-      auctionId: listing.id, deliveryMethod: win.deliveryMethod, paymentMethod: win.paymentMethod, couponCode: win.couponCode || null,
+      auctionId: listing.id, shippingMethod: win.shippingMethod, deliveryMethod: win.deliveryMethod, paymentMethod: win.paymentMethod, couponCode: win.couponCode || null,
       prepaidWallet: !!win.walletReserved,
     });
     if (error) { // دفع مباشر لا يفشل؛ محفظة بدون حجز مسبق قد لا تكفي
@@ -740,7 +759,9 @@ function createApp(options = {}) {
   }
   function publicOrder(o, userId) {
     const mine = store.ratings.find(r => r.orderId === o.id && r.raterId === userId);
-    return { ...o, role: o.buyerId === userId ? 'buyer' : 'seller', myRating: mine ? mine.stars : null };
+    const shippingMethod = normalizeShippingMethod(o.shippingMethod, o.deliveryMethod);
+    return { ...o, shippingMethod, shippingMethodLabel: SHIPPING_METHOD_LABELS[shippingMethod],
+      role: o.buyerId === userId ? 'buyer' : 'seller', myRating: mine ? mine.stars : null };
   }
   function parseCookies(req) {
     const out = {};
@@ -1077,7 +1098,7 @@ function createApp(options = {}) {
     }
     if (method === 'GET' && p === '/sw.js') {
       res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Service-Worker-Allowed': '/', 'Cache-Control': 'no-cache', ...res._secHeaders });
-      return res.end("const C='ghali-v21';self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(['/','/app.js?v=21','/styles.css?v=21','/manifest.webmanifest','/icon.svg'])).then(()=>self.skipWaiting()))});"
+      return res.end("const C='ghali-v22';self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(['/','/app.js?v=22','/styles.css?v=22','/manifest.webmanifest','/icon.svg'])).then(()=>self.skipWaiting()))});"
         + "self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});"
         + "self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||e.request.url.includes('/api/'))return;e.respondWith(fetch(e.request).then(r=>{const cp=r.clone();caches.open(C).then(c=>c.put(e.request,cp));return r}).catch(()=>caches.match(e.request)))})");
     }
@@ -1108,7 +1129,7 @@ function createApp(options = {}) {
         + '<meta property="og:image" content="' + escHtml(img) + '">'
         + '<meta name="twitter:card" content="summary_large_image">'
         + '<link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon.svg">'
-        + '<link rel="stylesheet" href="/styles.css?v=21"></head><body>'
+        + '<link rel="stylesheet" href="/styles.css?v=22"></head><body>'
         + '<header><div class="header-inner"><div class="brand-row"><div class="brand-mark">غ</div><div><div class="logo">غالي<span class="logo-dot">.</span></div><div class="tagline">بيع واشترِ بضمان</div></div></div></div></header>'
         + '<main><div class="panel"><div class="big-icon">' + escHtml(l.icon) + '</div>'
         + '<h2>' + escHtml(l.title) + '</h2><div class="price" style="font-size:26px">' + l.price + ' ر.س</div>'
@@ -1157,7 +1178,7 @@ function createApp(options = {}) {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', ...res._secHeaders });
       return res.end('<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">'
         + '<meta name="viewport" content="width=device-width, initial-scale=1"><title>' + escHtml(title) + ' — غالي</title>'
-        + '<link rel="stylesheet" href="/styles.css?v=21"></head><body>'
+        + '<link rel="stylesheet" href="/styles.css?v=22"></head><body>'
         + '<header><div class="header-inner"><div class="brand-row"><div class="brand-mark">غ</div><div><div class="logo">غالي<span class="logo-dot">.</span></div><div class="tagline">بيع واشترِ بضمان</div></div></div></div></header>'
         + '<main><div class="panel"><h2>' + escHtml(title) + '</h2>'
         + '<div class="msg err">⚠️ مسودة للنسخة التجريبية — تحتاج مراجعة واعتمادًا قانونيًا قبل الإنتاج الحقيقي، والدفع حاليًا محاكاة بدون فلوس حقيقية.</div>'
@@ -1168,7 +1189,7 @@ function createApp(options = {}) {
     }
     if (p === '/health') return send(res, 200, { ok: true, app: 'ghali-market', version: APP_VERSION,
       persistence: { mode: persistence.mode, ready: persistence.ready, degraded: !!persistence.lastError } });
-    if (p === '/api/meta') return send(res, 200, { categories: CATEGORIES, cities: CITIES, commissionRate, featuredPricePerDay, shippingFee, storePricePerMonth, freeListingLimit, storeListingLimit, maxImages: null, maxImageBytes: MAX_IMAGE_BYTES, googleEnabled, passwordResetEnabled: !!(brevoApiKey && isValidEmail(mailFrom) && fetchImpl), persistenceMode: persistence.mode,
+    if (p === '/api/meta') return send(res, 200, { categories: CATEGORIES, cities: CITIES, commissionRate, featuredPricePerDay, shippingFee, shippingMethodLabels: SHIPPING_METHOD_LABELS, storePricePerMonth, freeListingLimit, storeListingLimit, maxImages: null, maxImageBytes: MAX_IMAGE_BYTES, googleEnabled, passwordResetEnabled: !!(brevoApiKey && isValidEmail(mailFrom) && fetchImpl), persistenceMode: persistence.mode,
       specFields: SPEC_FIELDS, carMakes: CAR_MAKES, preModeration: !!store.settings.preModeration, version: APP_VERSION, demo: true });
 
     // ---- الحسابات ----
@@ -1672,9 +1693,9 @@ function createApp(options = {}) {
           store.listings.filter(l => l.sellerId === u.id).map(l => [l.id, l.title, l.category, l.city, l.price, l.status, l.type || 'fixed', l.views || 0, new Date(l.createdAt).toISOString()]));
       } else {
         filename = 'ghali-my-orders.csv';
-        csv = toCsv(['id', 'listingTitle', 'role', 'amount', 'shippingFee', 'couponDiscount', 'totalHeld', 'commission', 'sellerPayout', 'status', 'createdAt'],
+        csv = toCsv(['id', 'listingTitle', 'role', 'amount', 'shippingMethod', 'shippingFee', 'couponDiscount', 'totalHeld', 'commission', 'sellerPayout', 'status', 'createdAt'],
           store.orders.filter(o => o.buyerId === u.id || o.sellerId === u.id)
-            .map(o => [o.id, o.listingTitle, o.buyerId === u.id ? 'buyer' : 'seller', o.amount, o.shippingFee || 0, o.couponDiscount || 0, o.totalHeld, o.commission, o.sellerPayout, o.status, new Date(o.createdAt).toISOString()]));
+            .map(o => [o.id, o.listingTitle, o.buyerId === u.id ? 'buyer' : 'seller', o.amount, normalizeShippingMethod(o.shippingMethod, o.deliveryMethod), o.shippingFee || 0, o.couponDiscount || 0, o.totalHeld, o.commission, o.sellerPayout, o.status, new Date(o.createdAt).toISOString()]));
       }
       res.writeHead(200, { 'Content-Type': 'text/csv; charset=utf-8', 'Cache-Control': 'no-store', ...res._secHeaders, 'Content-Disposition': 'attachment; filename="' + filename + '"' });
       return res.end(csv);
@@ -2021,16 +2042,17 @@ function createApp(options = {}) {
       const amount = Math.round(Number(b.amount));
       const minBid = listing.currentBid ? listing.currentBid + 1 : listing.startPrice;
       if (!(amount >= minBid) || amount > 100000000) return send(res, 400, { error: 'مزايدتك يجب أن تكون ' + minBid + ' ر.س على الأقل وحتى 100 مليون ريال' });
-      const deliveryMethod = b.deliveryMethod === 'shipping' ? 'shipping' : 'pickup';
+      const shippingMethod = normalizeShippingMethod(b.shippingMethod, b.deliveryMethod);
+      const deliveryMethod = shippingMethod === 'platform' ? 'shipping' : 'pickup';
       const paymentMethod = b.paymentMethod === 'wallet' ? 'wallet' : 'direct';
       let bidCouponDiscount = 0;
       if (b.couponCode) {
-        if (deliveryMethod !== 'shipping') return send(res, 400, { error: 'الكوبون يخصم من رسوم الشحن فقط — اختر الشحن لتطبيقه.' });
+        if (shippingMethod !== 'platform') return send(res, 400, { error: 'الكوبون يخصم من رسوم الشحن فقط — اختر شحن عن طريق التطبيق لتطبيقه.' });
         const found = findCoupon(b.couponCode, u.id, 'shipping');
         if (found.error) return send(res, 400, { error: found.error });
         bidCouponDiscount = couponDiscountFor(found.coupon, round2(shippingFee));
       }
-      const reservedTotal = round2(amount + (deliveryMethod === 'shipping' ? shippingFee : 0) - bidCouponDiscount);
+      const reservedTotal = round2(amount + (shippingMethod === 'platform' ? shippingFee : 0) - bidCouponDiscount);
       // إن كان المزايد نفسه الأعلى حاليًا ويدفع بالمحفظة، يُحتسب حجزه السابق
       const prevBids = store.bids.filter(x => x.listingId === listing.id && x.status === 'leading');
       const prev = prevBids[0] || null;
@@ -2053,7 +2075,7 @@ function createApp(options = {}) {
         walletReserved = true;
       }
       const bid = { id: id('bid'), listingId: listing.id, listingTitle: listing.title,
-        bidderId: u.id, bidderName: u.name, amount, deliveryMethod, paymentMethod,
+        bidderId: u.id, bidderName: u.name, amount, shippingMethod, deliveryMethod, paymentMethod,
         couponCode: b.couponCode ? clean(b.couponCode, 40).toUpperCase() : null, couponDiscount: bidCouponDiscount,
         walletReserved, reservedTotal, status: 'leading', at: nowFn() };
       store.bids.push(bid);
@@ -2068,7 +2090,9 @@ function createApp(options = {}) {
       const u = authUser(req); if (!u) return send(res, 401, { error: 'سجل الدخول أولًا' });
       const rows = store.bids.filter(b => b.bidderId === u.id).sort((a, b) => b.at - a.at)
         .map(b => { const l = store.listings.find(x => x.id === b.listingId);
-          return { ...b, currentBid: l ? l.currentBid : null, endsAt: l ? l.endsAt : null,
+          const shippingMethod = normalizeShippingMethod(b.shippingMethod, b.deliveryMethod);
+          return { ...b, shippingMethod, shippingMethodLabel: SHIPPING_METHOD_LABELS[shippingMethod],
+            currentBid: l ? l.currentBid : null, endsAt: l ? l.endsAt : null,
             leading: !!(l && l.highestBidderId === u.id && l.status === 'active') }; });
       return send(res, 200, { bids: rows });
     }
@@ -2214,9 +2238,10 @@ function createApp(options = {}) {
       if (vacOffer) return send(res, 409, { error: '🏖️ البائع في إجازة مؤقتًا' + (vacOffer.message ? ': ' + vacOffer.message : '') + ' — تقديم العروض موقوف حتى يعود.' });
       const amount = Math.round(Number(b.amount));
       if (!(amount > 0) || amount > listing.price) return send(res, 400, { error: 'أدخل مبلغ عرض صحيحًا لا يتجاوز سعر الإعلان' });
+      const shippingMethod = normalizeShippingMethod(b.shippingMethod, b.deliveryMethod);
       const offer = { id: id('offer'), listingId: listing.id, listingTitle: listing.title, icon: listing.icon,
         listPrice: listing.price, amount, buyerId: u.id, buyerName: u.name,
-        deliveryMethod: b.deliveryMethod === 'shipping' ? 'shipping' : 'pickup',
+        shippingMethod, deliveryMethod: shippingMethod === 'platform' ? 'shipping' : 'pickup',
         paymentMethod: b.paymentMethod === 'wallet' ? 'wallet' : 'direct',
         couponCode: b.couponCode ? clean(b.couponCode, 40).toUpperCase() : null,
         sellerId: listing.sellerId, sellerName: listing.sellerName, status: 'pending', createdAt: nowFn() };
@@ -2229,7 +2254,9 @@ function createApp(options = {}) {
       const u = authUser(req); if (!u) return send(res, 401, { error: 'سجل الدخول أولًا' });
       const rows = store.offers.filter(o => o.buyerId === u.id || o.sellerId === u.id)
         .sort((a, b) => b.createdAt - a.createdAt)
-        .map(o => ({ ...o, role: o.buyerId === u.id ? 'buyer' : 'seller' }));
+        .map(o => { const shippingMethod = normalizeShippingMethod(o.shippingMethod, o.deliveryMethod);
+          return { ...o, shippingMethod, shippingMethodLabel: SHIPPING_METHOD_LABELS[shippingMethod],
+            role: o.buyerId === u.id ? 'buyer' : 'seller' }; });
       return send(res, 200, { offers: rows });
     }
     const offerAction = p.match(/^\/api\/offers\/([\w-]+)\/(accept|reject)$/);
@@ -2252,7 +2279,7 @@ function createApp(options = {}) {
       const buyer = store.users.find(x => x.id === offer.buyerId);
       if (!buyer) return send(res, 404, { error: 'حساب الشاري غير موجود' });
       const { order, error } = createOrder(listing, buyer, offer.amount, {
-        offerId: offer.id, deliveryMethod: offer.deliveryMethod, paymentMethod: offer.paymentMethod, couponCode: offer.couponCode || null });
+        offerId: offer.id, shippingMethod: offer.shippingMethod, deliveryMethod: offer.deliveryMethod, paymentMethod: offer.paymentMethod, couponCode: offer.couponCode || null });
       if (error) return send(res, 400, { error: 'لا يمكن إتمام الضمان: ' + error });
       offer.status = 'accepted'; offer.decidedAt = nowFn();
       for (const o of store.offers) if (o.listingId === listing.id && o.id !== offer.id && o.status === 'pending') {
@@ -2291,7 +2318,7 @@ function createApp(options = {}) {
       const vacBuy = sellerOnVacation(listing.sellerId);
       if (vacBuy) return send(res, 409, { error: '🏖️ البائع في إجازة مؤقتًا' + (vacBuy.message ? ': ' + vacBuy.message : '') + ' — الشراء موقوف حتى يعود.' });
       const { order, error } = createOrder(listing, u, listing.price, {
-        deliveryMethod: b.deliveryMethod, paymentMethod: b.paymentMethod, couponCode: b.couponCode || null });
+        shippingMethod: b.shippingMethod, deliveryMethod: b.deliveryMethod, paymentMethod: b.paymentMethod, couponCode: b.couponCode || null });
       if (error) return send(res, 400, { error });
       persist();
       return send(res, 201, { order: publicOrder(order, u.id), balance: u.walletBalance });

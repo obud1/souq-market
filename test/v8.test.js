@@ -123,16 +123,16 @@ test('v8: فلترة السيارات بالشركة والموديل والسن
     assert.equal(rows.data.listings[0].title, 'كامري الرياض 2020');
 
     const home = await (await fetch(base + '/')).text();
-    assert.match(home, /app\.js\?v=21/);
-    assert.match(home, /styles\.css\?v=21/);
+    assert.match(home, /app\.js\?v=22/);
+    assert.match(home, /styles\.css\?v=22/);
     assert.match(home, /id="bottomNav"/);
     assert.match(home, /كل الأقسام/);
     assert.match(home, /انشر إعلان/);
     assert.match(home, /الإشعارات/);
     assert.match(home, /الرسائل/);
-    assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v21/);
+    assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v22/);
 
-    const js = await (await fetch(base + '/app.js?v=21')).text();
+    const js = await (await fetch(base + '/app.js?v=22')).text();
     assert.match(js, /cat-tiles/);
     assert.match(js, /chips-row/);
     assert.match(js, /setBrand/);
@@ -147,7 +147,7 @@ test('v8: فلترة السيارات بالشركة والموديل والسن
     assert.doesNotMatch(js, /\?\./); // توافق ES2018
     assert.doesNotMatch(js, /catch \{/);
 
-    const css = await (await fetch(base + '/styles.css?v=21')).text();
+    const css = await (await fetch(base + '/styles.css?v=22')).text();
     assert.match(css, /#bottomNav/);
     assert.match(css, /\.gallery img\{[^}]*width:100%/);
     assert.match(css, /\.listing-list \.card \.thumb\{[^}]*width:160px[^}]*object-fit:cover/);
@@ -195,13 +195,13 @@ test('v8: لوجو البائع/المعرض — رفع، ظهور في الإع
     assert.equal((await fetch(base + up.data.logo)).status, 200);
 
     // واجهة الرفع موجودة والأصول ما زالت v18
-    const js = await (await fetch(base + '/app.js?v=21')).text();
+    const js = await (await fetch(base + '/app.js?v=22')).text();
     assert.match(js, /pickLogo/);
     assert.match(js, /removeLogo/);
     assert.match(js, /sellerLogo/);
     assert.match(js, /لوجو المعرض/);
     assert.doesNotMatch(js, /\?\./);
-    const css = await (await fetch(base + '/styles.css?v=21')).text();
+    const css = await (await fetch(base + '/styles.css?v=22')).text();
     assert.match(css, /\.seller-mini/);
     assert.match(css, /\.seller-logo-img\{[^}]*object-fit:cover/);
 
@@ -215,7 +215,7 @@ test('v8: لوجو البائع/المعرض — رفع، ظهور في الإع
   } finally { app.server.close(); }
 });
 
-test('كل مدن ومحافظات السعودية في القائمة وتقبل النشر بها، والأصول v21', async () => {
+test('كل مدن ومحافظات السعودية في القائمة وتقبل النشر بها، والأصول v22', async () => {
   const { app, base } = await start();
   try {
     const meta = (await req(base, '/api/meta')).data;
@@ -235,9 +235,9 @@ test('كل مدن ومحافظات السعودية في القائمة وتقب
     assert.equal(created.status, 201, JSON.stringify(created.data));
     assert.equal(created.data.listing.city, 'سكاكا');
     const home = await (await fetch(base + '/')).text();
-    assert.match(home, /app\.js\?v=21/);
-    assert.match(home, /styles\.css\?v=21/);
-    assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v21/);
+    assert.match(home, /app\.js\?v=22/);
+    assert.match(home, /styles\.css\?v=22/);
+    assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v22/);
   } finally { app.server.close(); }
 });
 
@@ -329,10 +329,10 @@ test('رقم تواصل البائع — حفظ وإظهار/إخفاء، وال
     assert.deepEqual({ phone: cleared.data.phone, showPhone: cleared.data.showPhone }, { phone: null, showPhone: false });
     assert.equal((await req(base, '/api/me', { token: seller.token })).data.phone, null);
 
-    // واجهة الرقم وأزرار الاتصال/واتساب موجودة والأصول ما زالت v21
+    // واجهة الرقم وأزرار الاتصال/واتساب موجودة والأصول ما زالت v22
     const home = await (await fetch(base + '/')).text();
-    assert.match(home, /app\.js\?v=21/);
-    const js = await (await fetch(base + '/app.js?v=21')).text();
+    assert.match(home, /app\.js\?v=22/);
+    const js = await (await fetch(base + '/app.js?v=22')).text();
     assert.match(js, /savePhone/);
     assert.match(js, /\/api\/me\/phone/);
     assert.match(js, /إظهار رقمي في إعلاناتي/);
@@ -343,9 +343,151 @@ test('رقم تواصل البائع — حفظ وإظهار/إخفاء، وال
     assert.match(js, /اتصال/);
     assert.doesNotMatch(js, /\?\./); // توافق ES2018
     assert.doesNotMatch(js, /catch \{/);
-    const css = await (await fetch(base + '/styles.css?v=21')).text();
+    const css = await (await fetch(base + '/styles.css?v=22')).text();
     assert.match(css, /\.phone-toggle/);
     assert.match(css, /\.call-btn/);
     assert.match(css, /\.whatsapp-call-btn/);
   } finally { app.server.close(); }
+});
+
+test('اختيار الشحن: عن طريق التطبيق برسوم أو اتفاق مع البائع بدون رسوم، والعمولة على سعر السلعة فقط', async () => {
+  const { app, base, dir } = await start({ commissionRate: 0.025 });
+  let app2 = null;
+  try {
+    const meta = (await req(base, '/api/meta')).data;
+    assert.equal(meta.shippingFee, 30);
+    assert.equal(meta.shippingMethodLabels.platform, 'شحن عن طريق التطبيق');
+    assert.equal(meta.shippingMethodLabels.agree, 'اتفاق مع البائع على الشحن/الاستلام');
+
+    const seller = await makeUser(base, 'ship-seller@example.com', 'بائع الشحن');
+    const buyer = await makeUser(base, 'ship-buyer@example.com', 'شاري الشحن');
+    const mk = async (title, price) => {
+      const r = await req(base, '/api/listings', { method: 'POST', token: seller.token, body: {
+        title, category: 'electronics', city: 'الرياض', price, description: 'اختبار شحن' } });
+      assert.equal(r.status, 201, JSON.stringify(r.data));
+      return r.data.listing;
+    };
+
+    // 1) شحن عن طريق التطبيق: +30 على الإجمالي، العمولة 2.5% من 1000 فقط
+    const adPlatform = await mk('سلعة شحن التطبيق', 1000);
+    const platform = await req(base, '/api/orders', { method: 'POST', token: buyer.token,
+      body: { listingId: adPlatform.id, shippingMethod: 'platform' } });
+    assert.equal(platform.status, 201, JSON.stringify(platform.data));
+    assert.equal(platform.data.order.shippingMethod, 'platform');
+    assert.equal(platform.data.order.shippingMethodLabel, 'شحن عن طريق التطبيق');
+    assert.equal(platform.data.order.deliveryMethod, 'shipping');
+    assert.equal(platform.data.order.shippingFee, 30);
+    assert.equal(platform.data.order.totalHeld, 1030);
+    assert.equal(platform.data.order.commission, 25);
+    assert.equal(platform.data.order.sellerPayout, 1005);
+
+    // 2) اتفاق مع البائع: بدون رسوم شحن في التطبيق، نفس العمولة
+    const adAgree = await mk('سلعة اتفاق الشحن', 1000);
+    const agree = await req(base, '/api/orders', { method: 'POST', token: buyer.token,
+      body: { listingId: adAgree.id, shippingMethod: 'agree' } });
+    assert.equal(agree.status, 201, JSON.stringify(agree.data));
+    assert.equal(agree.data.order.shippingMethod, 'agree');
+    assert.equal(agree.data.order.shippingMethodLabel, 'اتفاق مع البائع على الشحن/الاستلام');
+    assert.equal(agree.data.order.deliveryMethod, 'pickup');
+    assert.equal(agree.data.order.shippingFee, 0);
+    assert.equal(agree.data.order.totalHeld, 1000);
+    assert.equal(agree.data.order.commission, 25);
+    assert.equal(agree.data.order.sellerPayout, 975);
+
+    // الاختيار ظاهر للطرفين في صفقاتي
+    for (const who of [buyer, seller]) {
+      const orders = (await req(base, '/api/my/orders', { token: who.token })).data.orders;
+      const p = orders.find(o => o.id === platform.data.order.id);
+      const a = orders.find(o => o.id === agree.data.order.id);
+      assert.equal(p.shippingMethod, 'platform');
+      assert.match(p.shippingMethodLabel, /عن طريق التطبيق/);
+      assert.equal(a.shippingMethod, 'agree');
+      assert.match(a.shippingMethodLabel, /اتفاق مع البائع/);
+    }
+
+    // توافق خلفي للإدخال القديم وغياب الاختيار وقيمة غير صالحة
+    const adLegacy = await mk('سلعة إدخال قديم', 500);
+    const legacy = await req(base, '/api/orders', { method: 'POST', token: buyer.token,
+      body: { listingId: adLegacy.id, deliveryMethod: 'shipping' } });
+    assert.equal(legacy.data.order.shippingMethod, 'platform');
+    assert.equal(legacy.data.order.totalHeld, 530);
+    const adDefault = await mk('سلعة بدون اختيار', 500);
+    const dflt = await req(base, '/api/orders', { method: 'POST', token: buyer.token,
+      body: { listingId: adDefault.id, shippingMethod: 'fast' } });
+    assert.equal(dflt.data.order.shippingMethod, 'agree');
+    assert.equal(dflt.data.order.shippingFee, 0);
+    assert.equal(dflt.data.order.totalHeld, 500);
+
+    // العروض تحمل الاختيار ويُبنى عليه الضمان عند القبول
+    const adOffer = await mk('سلعة عرض شحن', 1000);
+    const offer = await req(base, '/api/offers', { method: 'POST', token: buyer.token,
+      body: { listingId: adOffer.id, amount: 800, shippingMethod: 'platform' } });
+    assert.equal(offer.status, 201, JSON.stringify(offer.data));
+    assert.equal(offer.data.offer.shippingMethod, 'platform');
+    const sellerOffers = (await req(base, '/api/my/offers', { token: seller.token })).data.offers;
+    assert.match(sellerOffers.find(o => o.id === offer.data.offer.id).shippingMethodLabel, /عن طريق التطبيق/);
+    const accepted = await req(base, '/api/offers/' + offer.data.offer.id + '/accept',
+      { method: 'POST', token: seller.token, body: {} });
+    assert.equal(accepted.status, 200, JSON.stringify(accepted.data));
+    assert.equal(accepted.data.order.shippingMethod, 'platform');
+    assert.equal(accepted.data.order.totalHeld, 830);
+    assert.equal(accepted.data.order.commission, 20);
+    assert.equal(accepted.data.order.sellerPayout, 810);
+
+    // المزايدات: اتفاق = الحجز بلا رسوم، وتظهر التسمية في مزايداتي
+    const auction = await req(base, '/api/listings', { method: 'POST', token: seller.token, body: {
+      title: 'مزاد اتفاق شحن', category: 'electronics', city: 'الرياض', price: 400,
+      description: '', type: 'auction', endsInMinutes: 60 } });
+    assert.equal(auction.status, 201, JSON.stringify(auction.data));
+    const bid = await req(base, '/api/listings/' + auction.data.listing.id + '/bid',
+      { method: 'POST', token: buyer.token, body: { amount: 450, shippingMethod: 'agree' } });
+    assert.equal(bid.status, 201, JSON.stringify(bid.data));
+    assert.equal(bid.data.bid.shippingMethod, 'agree');
+    assert.equal(bid.data.bid.reservedTotal, 450);
+    const myBids = (await req(base, '/api/my/bids', { token: buyer.token })).data.bids;
+    assert.match(myBids.find(b => b.id === bid.data.bid.id).shippingMethodLabel, /اتفاق مع البائع/);
+
+    // واجهة الاختيار والبطاقات والأصول v22 (ES2018)
+    const home = await (await fetch(base + '/')).text();
+    assert.match(home, /app\.js\?v=22/);
+    assert.match(home, /styles\.css\?v=22/);
+    assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v22/);
+    const js = await (await fetch(base + '/app.js?v=22')).text();
+    assert.match(js, /id="shippingMethod"/);
+    assert.match(js, /value="platform">🚚 شحن عن طريق التطبيق/);
+    assert.match(js, /value="agree">🤝 اتفاق مع البائع على الشحن\/الاستلام/);
+    assert.match(js, /shippingMethod: \$\('#shippingMethod'\)\.value/);
+    assert.match(js, /shippingMethodLabel\(o\)/);
+    assert.doesNotMatch(js, /\?\./);
+    assert.doesNotMatch(js, /catch \{/);
+
+    // صفقات قديمة بلا shippingMethod تُرقّى عند إعادة التشغيل دون تغيير مجاميعها
+    app.server.close();
+    const file = path.join(dir, 'store.json');
+    const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
+    for (const o of saved.orders) delete o.shippingMethod;
+    const oldDefault = saved.orders.find(o => o.id === dflt.data.order.id);
+    delete oldDefault.deliveryMethod;
+    fs.writeFileSync(file, JSON.stringify(saved));
+    app2 = createApp({ dataFile: file, adminToken: 'test-admin', commissionRate: 0.025 });
+    await app2.ready;
+    await new Promise(r => app2.server.listen(0, r));
+    const base2 = 'http://127.0.0.1:' + app2.server.address().port;
+    const login = await req(base2, '/api/login', { method: 'POST',
+      body: { email: 'ship-buyer@example.com', password: 'secret123' } });
+    assert.equal(login.status, 200);
+    const orders2 = (await req(base2, '/api/my/orders', { token: login.data.token })).data.orders;
+    const p2 = orders2.find(o => o.id === platform.data.order.id);
+    const a2 = orders2.find(o => o.id === agree.data.order.id);
+    const d2 = orders2.find(o => o.id === dflt.data.order.id);
+    assert.equal(p2.shippingMethod, 'platform');
+    assert.equal(p2.totalHeld, 1030);
+    assert.equal(a2.shippingMethod, 'agree');
+    assert.equal(a2.totalHeld, 1000);
+    assert.equal(d2.shippingMethod, 'agree');
+    assert.equal(d2.totalHeld, 500);
+  } finally {
+    if (app2) app2.server.close();
+    try { app.server.close(); } catch (e) {}
+  }
 });

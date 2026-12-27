@@ -63,6 +63,10 @@ window.followSeller = async (sellerId, btn) => {
 const STATUS = { held: '💰 المبلغ محجوز عند المنصة', shipped: '🚚 تم الشحن/التسليم — بانتظار تأكيد الاستلام', completed: '✅ مكتملة — تم خصم العمولة وتحويل البائع', disputed: '⚠️ نزاع مفتوح — المبلغ محجوز', refunded: '↩️ ملغية/مستردة للشاري' };
 const OFFER_STATUS = { pending: '⏳ بانتظار رد البائع', accepted: '✅ مقبول — بدأ الضمان', rejected: '❌ مرفوض' };
 const SHIP_STATUS = { pending: '⏳ بانتظار تجهيز الطلب', prepared: '📦 تم تجهيز الطلب', shipped: '🚚 تم الشحن/التسليم', in_transit: '🛣️ في الطريق', delivered: '📬 تم التسليم — افحص وأكّد' };
+const shippingMethodOf = (o) => o && (o.shippingMethod === 'platform' || o.shippingMethod === 'agree')
+  ? o.shippingMethod : (o && o.deliveryMethod === 'shipping' ? 'platform' : 'agree');
+const shippingMethodLabel = (o) => shippingMethodOf(o) === 'platform'
+  ? '🚚 شحن عن طريق التطبيق' : '🤝 اتفاق مع البائع على الشحن/الاستلام';
 const timeLeft = (endsAt) => { const ms = endsAt - Date.now(); if (ms <= 0) return 'انتهى'; const h = Math.floor(ms / 3600e3), m = Math.floor(ms % 3600e3 / 60e3); return h >= 24 ? Math.floor(h / 24) + ' يوم و' + (h % 24) + ' ساعة' : h + ' ساعة و' + m + ' دقيقة'; };
 const relativeTime = (at) => {
   if (!at) return '';
@@ -581,8 +585,8 @@ function escrowGuide() {
     <div class="msg err">⚠️ لا تحوّل أي مبلغ خارج «غالي». الدفع الآمن يكون داخل نظام الضمان فقط، والنسخة الحالية تجريبية بالمحاكاة.</div>
     <div class="row"><button class="btn" onclick="show('home')">تصفح الإعلانات</button><button class="btn blue" onclick="show('post')">انشر إعلانك</button></div></section>`;
 }
-const deliveryPaymentHtml = () => `<div class="row">
-  <select id="deliveryMethod"><option value="pickup">🤝 استلام شخصي (بدون شحن)</option><option value="shipping">🚚 شحن (+${money(meta.shippingFee)})</option></select>
+const deliveryPaymentHtml = () => `<label for="shippingMethod">اختيار الشحن</label><div class="row">
+  <select id="shippingMethod"><option value="agree">🤝 اتفاق مع البائع على الشحن/الاستلام (بدون رسوم شحن في التطبيق)</option><option value="platform">🚚 شحن عن طريق التطبيق (+${money(meta.shippingFee)})</option></select>
   <select id="paymentMethod"><option value="direct">💳 دفع مباشر بالمحاكاة</option><option value="wallet">👛 من محفظتي التجريبية</option></select></div>
   <input id="couponCode" placeholder="🎟️ كوبون خصم على رسوم الشحن فقط (اختياري — لا يخصم من سعر البائع)" style="margin-top:8px">`;
 
@@ -704,21 +708,21 @@ window.loadSuggestion = async (category, city, brand, excludeId, boxId) => {
 window.buy = async (id) => {
   if (!me) return needLogin();
   if (!confirm('سيُحجز المبلغ عند المنصة كمحاكاة تجريبية بدون فلوس حقيقية. متابعة؟')) return;
-  try { await api('/api/orders', { method: 'POST', body: JSON.stringify({ listingId: id, deliveryMethod: $('#deliveryMethod').value, paymentMethod: $('#paymentMethod').value, couponCode: ($('#couponCode') || {}).value || '' }) });
+  try { await api('/api/orders', { method: 'POST', body: JSON.stringify({ listingId: id, shippingMethod: $('#shippingMethod').value, paymentMethod: $('#paymentMethod').value, couponCode: ($('#couponCode') || {}).value || '' }) });
     alert('✅ تم حجز المبلغ عند المنصة. تابع صفقتك من «صفقاتي» وانتظر شحن البائع.');
     show('orders');
   } catch (e) { $('#m').innerHTML = msg(e.message, false); }
 };
 window.makeOffer = async (id) => {
   if (!me) return needLogin();
-  try { await api('/api/offers', { method: 'POST', body: JSON.stringify({ listingId: id, amount: $('#offerAmount').value, deliveryMethod: $('#deliveryMethod').value, paymentMethod: $('#paymentMethod').value, couponCode: ($('#couponCode') || {}).value || '' }) });
+  try { await api('/api/offers', { method: 'POST', body: JSON.stringify({ listingId: id, amount: $('#offerAmount').value, shippingMethod: $('#shippingMethod').value, paymentMethod: $('#paymentMethod').value, couponCode: ($('#couponCode') || {}).value || '' }) });
     alert('✅ تم إرسال عرضك للبائع. لو قبله يبدأ الضمان بسعر عرضك تلقائيًا.');
     show('offers');
   } catch (e) { $('#m').innerHTML = msg(e.message, false); }
 };
 window.placeBid = async (id) => {
   if (!me) return needLogin();
-  try { const d = await api(`/api/listings/${id}/bid`, { method: 'POST', body: JSON.stringify({ amount: $('#bidAmount').value, deliveryMethod: $('#deliveryMethod').value, paymentMethod: $('#paymentMethod').value, couponCode: ($('#couponCode') || {}).value || '' }) });
+  try { const d = await api(`/api/listings/${id}/bid`, { method: 'POST', body: JSON.stringify({ amount: $('#bidAmount').value, shippingMethod: $('#shippingMethod').value, paymentMethod: $('#paymentMethod').value, couponCode: ($('#couponCode') || {}).value || '' }) });
     alert('🔨 أنت الأعلى الآن بـ' + money(d.bid.amount) + '. إن فزت يبدأ الضمان تلقائيًا عند انتهاء المزاد.');
     detail(id);
   } catch (e) { $('#m').innerHTML = msg(e.message, false); }
@@ -880,7 +884,8 @@ async function offers() {
   app.innerHTML = d.offers.map(o => `<div class="order">
     <b>${esc(o.icon || '📦')} ${esc(o.listingTitle)}</b> <span class="badge b-held">${OFFER_STATUS[o.status]}</span><br>
     ${o.role === 'buyer' ? 'عرضك على البائع ' + esc(o.sellerName) : 'عرض من ' + esc(o.buyerName)} •
-    السعر المعلن: ${money(o.listPrice)} • مبلغ العرض: <b>${money(o.amount)}</b>
+    السعر المعلن: ${money(o.listPrice)} • مبلغ العرض: <b>${money(o.amount)}</b><br>
+    اختيار الشحن: <b>${shippingMethodLabel(o)}</b>${shippingMethodOf(o) === 'platform' ? ' (+' + money(meta.shippingFee) + ')' : ' — بدون رسوم شحن في التطبيق'}
     ${o.role === 'seller' && o.status === 'pending' ? `<div>
       <button class="btn small" onclick="offerAct('${o.id}','accept')">✅ قبول — يبدأ الضمان بسعر العرض</button>
       <button class="btn red small" onclick="offerAct('${o.id}','reject')">❌ رفض</button></div>` : ''}
@@ -990,7 +995,7 @@ async function orders() {
     <div style="font-size:30px">${esc(o.icon || '📦')}</div>
     <b>${esc(o.listingTitle)}</b> <span class="badge b-${o.status}">${STATUS[o.status]}</span><br>
     ${o.role === 'buyer' ? 'أنت الشاري' : 'أنت البائع'} • الطرف الآخر: ${esc(o.role === 'buyer' ? o.sellerName : o.buyerName)}<br>
-    ${o.auctionId ? '🔨 صفقة مزاد • ' : ''}${o.deliveryMethod === 'shipping' ? '🚚 شحن' : '🤝 استلام شخصي'} • الدفع: ${o.paymentMethod === 'wallet' ? '👛 من محفظة الشاري' : '💳 مباشر بالمحاكاة'}<br>
+    ${o.auctionId ? '🔨 صفقة مزاد • ' : ''}اختيار الشحن: <b>${shippingMethodLabel(o)}</b>${shippingMethodOf(o) === 'agree' ? ' — تتفقان على من يتكفل بالشحن أو الاستلام، بدون رسوم شحن في التطبيق' : ''} • الدفع: ${o.paymentMethod === 'wallet' ? '👛 من محفظة الشاري' : '💳 مباشر بالمحاكاة'}<br>
     حالة الشحن: <b>${SHIP_STATUS[o.shippingStatus] || o.shippingStatus}</b><br>
     سعر السلعة: <b>${money(o.amount)}</b>${o.shippingFee ? ' + شحن ' + money(o.shippingFee) : ''}${o.couponDiscount ? ' − خصم كوبون ' + esc(o.couponCode || '') + ' على الشحن ' + money(o.couponDiscount) : ''} = المحجوز <b>${money(o.totalHeld)}</b> • عمولة المنصة ${pctText(o.commissionRate)}%: <b>${money(o.commission)}</b> • صافي البائع لمحفظته: <b>${money(o.sellerPayout)}</b>
     ${o.confirmDeadline && o.status === 'shipped' ? `<br>⏰ مهلة تأكيد الاستلام حتى: ${new Date(o.confirmDeadline).toLocaleString('ar-SA')}` : ''}
@@ -1248,7 +1253,7 @@ async function saved() {
   <h2>🔨 مزايداتي</h2>
   ${bids.bids.length ? bids.bids.map(b => `<div class="order"><b>${esc(b.listingTitle)}</b> — مزايدتك ${money(b.amount)}
     ${b.leading ? '<span class="badge b-completed">أنت الأعلى الآن</span>' : ''} ${b.status === 'won' ? '<span class="badge b-completed">فزت وبدأ الضمان</span>' : ''}
-    <div class="meta">أعلى سعر الآن: ${b.currentBid ? money(b.currentBid) : '—'}${b.endsAt ? ' • ينتهي خلال ' + timeLeft(b.endsAt) : ''}</div></div>`).join('')
+    <div class="meta">اختيار الشحن: ${shippingMethodLabel(b)} • أعلى سعر الآن: ${b.currentBid ? money(b.currentBid) : '—'}${b.endsAt ? ' • ينتهي خلال ' + timeLeft(b.endsAt) : ''}</div></div>`).join('')
     : '<div class="empty">لا مزايدات بعد 🔨</div>'}`;
 }
 window.deleteSaved = async (id) => {
