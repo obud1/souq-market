@@ -18,8 +18,8 @@ after(() => server.close());
 
 test('v31: الهيدر الكبير داخل قائمة جانبية ☰ بالجوال والصفحة تبدأ خفيفة', async () => {
   const home = await (await fetch(base + '/')).text();
-  assert.match(home, /app\.js\?v=32/);
-  assert.match(home, /styles\.css\?v=32/);
+  assert.match(home, /app\.js\?v=33/);
+  assert.match(home, /styles\.css\?v=33/);
   // شريط علوي خفيف فيه زر الخطوط والشعار المصغر
   assert.match(home, /class="mobile-topbar"/);
   assert.match(home, /id="drawerToggle"[^>]*aria-controls="siteHeader"[^>]*aria-expanded="false"[^>]*>☰</);
@@ -40,7 +40,7 @@ test('v31: الهيدر الكبير داخل قائمة جانبية ☰ بال
   // زر الأدمن بالشريط السفلي كما هو: مخفي افتراضيًا
   assert.match(home, /id="adminBottomBtn"[^>]*hidden/);
 
-  const css = await (await fetch(base + '/styles.css?v=32')).text();
+  const css = await (await fetch(base + '/styles.css?v=33')).text();
   // الدرج والهيرو المخفي للجوال فقط
   assert.match(css, /@media\(max-width:767px\)\{[\s\S]*header#siteHeader\{position:fixed/);
   assert.match(css, /html\[dir="rtl"\] header#siteHeader\{transform:translateX\(105%\)\}/);
@@ -49,7 +49,7 @@ test('v31: الهيدر الكبير داخل قائمة جانبية ☰ بال
   assert.match(css, /\.mobile-topbar,\.drawer-backdrop,\.drawer-close\{display:none\}/);
   assert.match(css, /\.mobile-topbar-note\{[^}]*cursor:pointer/);
 
-  const js = await (await fetch(base + '/app.js?v=32')).text();
+  const js = await (await fetch(base + '/app.js?v=33')).text();
   assert.match(js, /function openDrawer\(\)/);
   assert.match(js, /function closeDrawer\(returnFocus\)/);
   assert.match(js, /aria-expanded/);
@@ -64,5 +64,30 @@ test('v31: الهيدر الكبير داخل قائمة جانبية ☰ بال
   assert.match(css, /@media\(max-width:767px\)\{\s*\.filters \.btn\.search-action-btn,\.filters \.btn\.notify-action-btn\{min-height:44px;padding:8px 10px;font-size:14px/);
   assert.match(css, /\.filters \.btn\.notify-action-btn\{font-size:13px/);
 
-  assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v32/);
+  assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v33/);
+});
+
+test('v33: العمولة الافتراضية 2% ومتغير COMMISSION_RATE ما زال يغيّرها', async () => {
+  const js = await (await fetch(base + '/app.js?v=33')).text();
+  assert.match(js, /commissionRate: 0\.02,/);
+  const saved = process.env.COMMISSION_RATE;
+  const metaRate = async () => {
+    const dataFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'souq-v33-')), 'store.json');
+    const app = createApp({ dataFile, adminToken: 'test-admin-token-v33' });
+    await app.ready;
+    await new Promise(r => app.server.listen(0, r));
+    try {
+      const meta = await (await fetch('http://127.0.0.1:' + app.server.address().port + '/api/meta')).json();
+      return meta.commissionRate;
+    } finally { app.server.close(); }
+  };
+  try {
+    delete process.env.COMMISSION_RATE;
+    assert.equal(await metaRate(), 0.02);
+    process.env.COMMISSION_RATE = '0.03';
+    assert.equal(await metaRate(), 0.03);
+  } finally {
+    if (saved == null) delete process.env.COMMISSION_RATE;
+    else process.env.COMMISSION_RATE = saved;
+  }
 });

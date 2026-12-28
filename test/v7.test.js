@@ -35,14 +35,14 @@ async function makeUser(base, email) {
   return login.data.token;
 }
 
-test('v7: صور إعلان مفتوحة العدد أكثر من 5، وسلع مشابهة، وعمولة 2.5% ديناميكية', async () => {
-  const { app, base } = await start({ commissionRate: 0.025 });
+test('v7: صور إعلان مفتوحة العدد أكثر من 5، وسلع مشابهة، وعمولة 2% ديناميكية', async () => {
+  const { app, base } = await start({ commissionRate: 0.02 });
   try {
     const health = await req(base, '/health');
     assert.equal(health.data.version, 8);
     assert.equal(health.data.persistence.mode, 'file');
     const meta = await req(base, '/api/meta');
-    assert.equal(meta.data.commissionRate, 0.025);
+    assert.equal(meta.data.commissionRate, 0.02);
     assert.equal(meta.data.maxImages, null); // عدد مفتوح
     assert.equal(meta.data.googleEnabled, false);
     assert.equal((await req(base, '/api/auth/google')).status, 404); // زر مخفي/غير مفعّل بدون إعداد
@@ -67,14 +67,14 @@ test('v7: صور إعلان مفتوحة العدد أكثر من 5، وسلع �
     const detail = await req(base, '/api/listings/' + created.data.listing.id);
     assert.ok(detail.data.similar.some(l => l.id === other.data.listing.id));
 
-    const js = await (await fetch(base + '/app.js?v=32')).text();
+    const js = await (await fetch(base + '/app.js?v=33')).text();
     assert.match(js, /سلع مشابهة/);
     assert.match(js, /عدد مفتوح/);
     assert.match(js, /pctText\(meta\.commissionRate\)/);
     assert.doesNotMatch(js, /عمولة المنصة 5%/);
     assert.doesNotMatch(js, /\?\./); // توافق متصفح أندرويد قديم
     const home = await (await fetch(base + '/')).text();
-    assert.match(home, /app\.js\?v=32/);
+    assert.match(home, /app\.js\?v=33/);
     assert.match(home, /المزيد/);
   } finally { app.server.close(); }
 });

@@ -11,4 +11,4 @@ services:
       - key: ADMIN_TOKEN
         sync: false
       - key: COMMISSION_RATE
-        value: "0.05"
+        value: "0.02"
