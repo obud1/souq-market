@@ -518,14 +518,15 @@ html[data-theme="dark"] .transport-request-form label,html[data-theme="dark"] .t
 @media(max-width:767px){#bottomNav button.bn-admin{color:#92400e;background:#fef3c7}}
 @media(max-width:767px){html[data-theme="dark"] #bottomNav button.bn-admin{color:#fde68a;background:#451a03}}
 
-/* ===== v30: قائمة جانبية ☰ للجوال — الهيدر والهيرو الكبيران مخفيان ===== */
+/* ===== v31: شارة بالضمان قابلة للضغط تفتح شرح الضمان؛ v30: قائمة جانبية ☰ للجوال — الهيدر والهيرو الكبيران مخفيان ===== */
 .mobile-topbar,.drawer-backdrop,.drawer-close{display:none}
 @media(max-width:767px){
   .mobile-topbar{display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:45;padding:8px 12px;color:#fff;background:radial-gradient(circle at 88% -40%,rgba(255,107,53,.65),rgba(255,107,53,0) 42%),linear-gradient(128deg,#100d35,#24105e 55%,#5b21b6);box-shadow:0 8px 24px rgba(36,16,94,.28)}
   .drawer-toggle{flex:0 0 46px;width:46px;height:46px;border:1px solid rgba(255,255,255,.4);border-radius:14px;background:rgba(255,255,255,.13);color:#fff;font-size:24px;font-weight:900;cursor:pointer;line-height:1}
   .mobile-brand{display:flex;align-items:center;gap:8px;background:none;border:0;color:#fff;font-size:27px;font-weight:900;cursor:pointer;padding:2px 0;line-height:1}
   .mobile-brand img{width:38px;height:38px;border-radius:11px;object-fit:cover;background:#000835}
-  .mobile-topbar-note{margin-inline-start:auto;background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.3);border-radius:999px;padding:5px 12px;font-size:12.5px;font-weight:900;white-space:nowrap}
+  .mobile-topbar-note{margin-inline-start:auto;background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.3);border-radius:999px;padding:5px 12px;font-size:12.5px;font-weight:900;white-space:nowrap;color:#fff;font-family:inherit;cursor:pointer;min-height:36px}
+  .mobile-topbar-note:active{background:rgba(255,255,255,.28)}
   .drawer-backdrop{display:block;position:fixed;inset:0;z-index:60;background:rgba(10,7,34,.58)}
   .drawer-backdrop[hidden]{display:none}
   body.drawer-open{overflow:hidden}
