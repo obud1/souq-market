@@ -546,3 +546,9 @@ html[data-theme="dark"] .transport-request-form label,html[data-theme="dark"] .t
   .hero{display:none}
   main{padding-top:12px}
 }
+
+/* ===== v32: تصغير زري «بحث» و«نبهني» بالجوال فقط — كتلة معزولة قابلة للتراجع بحذفها ===== */
+@media(max-width:767px){
+  .filters .btn.search-action-btn,.filters .btn.notify-action-btn{min-height:44px;padding:8px 10px;font-size:14px;line-height:1.35;border-radius:13px;box-shadow:0 6px 16px rgba(255,77,109,.2)}
+  .filters .btn.notify-action-btn{font-size:13px;box-shadow:0 6px 16px rgba(109,40,217,.2)}
+}

@@ -9,8 +9,8 @@ const { createApp } = require('../src/server');
 let server, base;
 
 before(async () => {
-  const dataFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'souq-v31-')), 'store.json');
-  ({ server } = createApp({ dataFile, adminToken: 'test-admin-token-v31' }));
+  const dataFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'souq-v32-')), 'store.json');
+  ({ server } = createApp({ dataFile, adminToken: 'test-admin-token-v32' }));
   await new Promise(r => server.listen(0, r));
   base = 'http://127.0.0.1:' + server.address().port;
 });
@@ -18,8 +18,8 @@ after(() => server.close());
 
 test('v31: الهيدر الكبير داخل قائمة جانبية ☰ بالجوال والصفحة تبدأ خفيفة', async () => {
   const home = await (await fetch(base + '/')).text();
-  assert.match(home, /app\.js\?v=31/);
-  assert.match(home, /styles\.css\?v=31/);
+  assert.match(home, /app\.js\?v=32/);
+  assert.match(home, /styles\.css\?v=32/);
   // شريط علوي خفيف فيه زر الخطوط والشعار المصغر
   assert.match(home, /class="mobile-topbar"/);
   assert.match(home, /id="drawerToggle"[^>]*aria-controls="siteHeader"[^>]*aria-expanded="false"[^>]*>☰</);
@@ -40,7 +40,7 @@ test('v31: الهيدر الكبير داخل قائمة جانبية ☰ بال
   // زر الأدمن بالشريط السفلي كما هو: مخفي افتراضيًا
   assert.match(home, /id="adminBottomBtn"[^>]*hidden/);
 
-  const css = await (await fetch(base + '/styles.css?v=31')).text();
+  const css = await (await fetch(base + '/styles.css?v=32')).text();
   // الدرج والهيرو المخفي للجوال فقط
   assert.match(css, /@media\(max-width:767px\)\{[\s\S]*header#siteHeader\{position:fixed/);
   assert.match(css, /html\[dir="rtl"\] header#siteHeader\{transform:translateX\(105%\)\}/);
@@ -49,7 +49,7 @@ test('v31: الهيدر الكبير داخل قائمة جانبية ☰ بال
   assert.match(css, /\.mobile-topbar,\.drawer-backdrop,\.drawer-close\{display:none\}/);
   assert.match(css, /\.mobile-topbar-note\{[^}]*cursor:pointer/);
 
-  const js = await (await fetch(base + '/app.js?v=31')).text();
+  const js = await (await fetch(base + '/app.js?v=32')).text();
   assert.match(js, /function openDrawer\(\)/);
   assert.match(js, /function closeDrawer\(returnFocus\)/);
   assert.match(js, /aria-expanded/);
@@ -58,6 +58,11 @@ test('v31: الهيدر الكبير داخل قائمة جانبية ☰ بال
   const homeFn = js.slice(js.indexOf('async function home()'), js.indexOf('function categoriesView()'));
   assert.ok(homeFn.indexOf('${catTilesHtml()}') < homeFn.indexOf('<div class="filters">'), 'الأقسام قبل الفلاتر');
   assert.ok(homeFn.indexOf('<div class="filters">') < homeFn.indexOf('أحدث الإعلانات'), 'الفلاتر قبل الإعلانات');
+  // v32: زرا «بحث» و«نبهني» بكلاسات خاصة لتصغيرهما بالجوال فقط
+  assert.match(homeFn, /class="btn search-action-btn"[^>]*onclick="search\(\)"/);
+  assert.match(homeFn, /class="btn blue notify-action-btn"[^>]*onclick="saveSearch\(\)"/);
+  assert.match(css, /@media\(max-width:767px\)\{\s*\.filters \.btn\.search-action-btn,\.filters \.btn\.notify-action-btn\{min-height:44px;padding:8px 10px;font-size:14px/);
+  assert.match(css, /\.filters \.btn\.notify-action-btn\{font-size:13px/);
 
-  assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v31/);
+  assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v32/);
 });

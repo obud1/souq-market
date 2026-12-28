@@ -482,8 +482,8 @@ async function home() {
     <input id="min" type="number" value="${esc(homeFilters.min)}" placeholder="${t('priceFrom')}" aria-label="${t('priceFrom')}">
     <input id="max" type="number" value="${esc(homeFilters.max)}" placeholder="${t('priceTo')}" aria-label="${t('priceTo')}">
     <select id="type" aria-label="${t('allTypes')}"><option value="">${t('allTypes')}</option><option value="fixed"${homeFilters.type === 'fixed' ? ' selected' : ''}>${t('fixed')}</option></select>
-    <button class="btn" style="margin:0" onclick="search()">${t('search')}</button>
-    <button class="btn blue" style="margin:0" onclick="saveSearch()">${t('saveSearch')}</button>
+    <button class="btn search-action-btn" style="margin:0" onclick="search()">${t('search')}</button>
+    <button class="btn blue notify-action-btn" style="margin:0" onclick="saveSearch()">${t('saveSearch')}</button>
     <div id="advFilters" style="grid-column:1/-1">${advFiltersHtml()}</div></div>
     ${carChipsHtml()}
     <div class="quick-filters">
