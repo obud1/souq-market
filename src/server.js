@@ -36,6 +36,46 @@ const isVisibleCategory = (id) => VISIBLE_CATEGORY_IDS.includes(id);
 // والناس تزايد/تسوم في التعليقات، والشراء أو قبول العرض يتم بالضمان.
 const NO_AUCTION_CATEGORIES = CATEGORIES.map(c => c.id);
 const NO_AUCTION_ERROR = 'لا يوجد مزاد رسمي في غالي — انشر إعلانك بسعر ثابت، والناس تزايد/تسوم في التعليقات، والشراء أو قبول العرض يتم بالضمان';
+// v35: كلمات محظورة افتراضية — دفع خارج المنصة + شتائم شائعة (منها شتائم الأم والأب).
+// تُدمج مرة واحدة في الإعدادات المخزنة (علامة الإصدار أدناه) دون مسح قائمة الأدمن،
+// وبعد الدمج يستطيع الأدمن حذف أي عبارة فلا تعود عند إعادة التشغيل.
+const BANNED_WORDS_DEFAULTS_VERSION = 35;
+const DEFAULT_BANNED_WORDS = [
+  // دفع/تحويل خارج المنصة (يبقى كما كان)
+  'حوّل خارج التطبيق', 'تحويل خارج التطبيق', 'ادفع خارج المنصة',
+  // شتائم الأم والأب والعائلة وصيغها الشائعة
+  'ابن الكلب', 'يابن الكلب', 'يا ابن الكلب', 'ولد الكلب', 'ابن الوسخة', 'ابن الشرموطة',
+  'ابن القحبة', 'ابن العاهرة', 'ابن الزنا', 'ابن الحرام', 'بنت الحرام', 'بنت الكلب',
+  'كس أمك', 'كس أختك', 'نيك أمك', 'يلعن أمك', 'يلعن أبوك', 'يلعن أختك',
+  'أمك شرموطة', 'أمك قحبة', 'أبوك كلب', 'أخو الشرموطة', 'أخو القحبة',
+  // ألفاظ بذيئة/جنسية شائعة وصيغها
+  'شرموط', 'شرموطة', 'شراميط', 'قحبة', 'قحاب', 'عاهرة', 'عاهرات', 'مومس',
+  'منيك', 'منيكة', 'نيك', 'كس', 'زب', 'طيز', 'خول', 'ديوث', 'قواد', 'فاجرة', 'زانية',
+  // إهانات عامة شائعة (بصيغ لا تصطدم بإعلانات الحيوانات/الوصف العادي)
+  'يا كلب', 'يا حمار', 'يا خنزير', 'يا وسخ', 'يا قذر', 'يا واطي', 'يا سافل',
+  'حقير', 'سافل', 'منحط', 'نذل', 'خسيس', 'جبان', 'كذاب', 'نصاب', 'حرامي',
+  'زبالة', 'تافه', 'غبي', 'أحمق', 'معتوه', 'مخنث', 'لعين', 'ملعون',
+];
+// تطبيع للمطابقة فقط: تشكيل وتطويل وأشكال الألف/التاء/الياء وتكرار الحروف والترقيم،
+// فيُمسك «أمّك» و«امك» و«شرموطه» و«شرموووطة» بصيغة واحدة.
+function normalizeBannedText(text) {
+  return String(text == null ? '' : text).toLowerCase()
+    .replace(/[\u064B-\u065F\u0670\u0640]/g, '')
+    .replace(/[إأآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي')
+    .replace(/ؤ/g, 'و').replace(/ئ/g, 'ي')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .replace(/(.)\1+/g, '$1')
+    .trim();
+}
+function bannedWordPattern(word) {
+  const norm = normalizeBannedText(word);
+  if (!norm) return null;
+  const body = norm.split(' ').map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s*');
+  // حدود كلمة مع سماح بحروف العطف/الجر الملتصقة قبلها ولواحق جمع/ضمير بعدها،
+  // حتى لا تُحجب كلمات بريئة تحوي العبارة مصادفة (مثل «عكس إمكانية»).
+  return new RegExp('(?:^|[^\\p{L}\\p{N}]|[وفبل])' + body +
+    '(?:ات|ين|ون|ها|هم|كم|نا|ه|ي|ك)?(?=$|[^\\p{L}\\p{N}])', 'u');
+}
 const NO_AUCTION_ERRORS = {
   services: 'الخدمات بسعر خدمة ثابت — لا مزاد رسمي عليها، حدد سعر خدمتك وانشرها',
   jobs: 'الوظائف للإعلانات والتواصل فقط — لا مزاد رسمي ولا شراء بالضمان عليها',
@@ -328,7 +368,7 @@ function emptyStore() {
     conversations: [], messages: [], offers: [], ratings: [], notifications: [], reports: [],
     bids: [], walletTransactions: [], savedSearches: [], verificationRequests: [], coupons: [], fraudFlags: [], auditLog: [], comments: [], follows: [], resetTokens: [],
     transportProviders: [], transportRequests: [],
-    settings: { preModeration: false, bannedWords: ['حوّل خارج التطبيق', 'تحويل خارج التطبيق', 'ادفع خارج المنصة'], bannedWordAction: 'block' } };
+    settings: { preModeration: false, bannedWords: [...DEFAULT_BANNED_WORDS], bannedWordsDefaultsVersion: BANNED_WORDS_DEFAULTS_VERSION, bannedWordAction: 'block' } };
 }
 
 function createApp(options = {}) {
@@ -403,7 +443,19 @@ function createApp(options = {}) {
   // ترقية v3 إلى v4
   if (!store.settings || typeof store.settings !== 'object') store.settings = {};
   if (store.settings.preModeration === undefined) store.settings.preModeration = false;
-  if (!Array.isArray(store.settings.bannedWords)) store.settings.bannedWords = ['حوّل خارج التطبيق', 'تحويل خارج التطبيق', 'ادفع خارج المنصة'];
+  if (!Array.isArray(store.settings.bannedWords)) {
+    store.settings.bannedWords = [...DEFAULT_BANNED_WORDS];
+    store.settings.bannedWordsDefaultsVersion = BANNED_WORDS_DEFAULTS_VERSION;
+  } else if (!(Number(store.settings.bannedWordsDefaultsVersion) >= BANNED_WORDS_DEFAULTS_VERSION)) {
+    // v35: دمج الافتراضيات الجديدة مرة واحدة مع قائمة الأدمن الحالية دون حذف أي عبارة مخصصة،
+    // وإزالة التكرار بعد التطبيع. علامة الإصدار تمنع إعادة إضافة ما يحذفه الأدمن لاحقًا.
+    const seenBanned = new Set();
+    store.settings.bannedWords = [...DEFAULT_BANNED_WORDS, ...store.settings.bannedWords]
+      .map(w => (typeof w === 'string' ? w.trim().slice(0, 80) : ''))
+      .filter(w => { const k = normalizeBannedText(w); if (!k || seenBanned.has(k)) return false; seenBanned.add(k); return true; })
+      .slice(0, 250);
+    store.settings.bannedWordsDefaultsVersion = BANNED_WORDS_DEFAULTS_VERSION;
+  }
   if (!['block', 'flag'].includes(store.settings.bannedWordAction)) store.settings.bannedWordAction = 'block';
   for (const c of store.coupons) { if (!Array.isArray(c.usedBy)) c.usedBy = []; if (typeof c.usedCount !== 'number') c.usedCount = c.usedBy.length; if (c.active === undefined) c.active = true; }
   for (const u of store.users) {
@@ -953,8 +1005,12 @@ function createApp(options = {}) {
     return null;
   }
   function bannedWordIn(text) {
-    const t = String(text || '');
-    return (store.settings.bannedWords || []).find(w => w && t.includes(w)) || null;
+    const t = normalizeBannedText(text);
+    if (!t) return null;
+    return (store.settings.bannedWords || []).find(w => {
+      const re = bannedWordPattern(w);
+      return re && re.test(t);
+    }) || null;
   }
   // يرجع {error} عند الحجب، أو {word} عند التنبيه فقط
   function checkBanned(text) {
@@ -1188,7 +1244,7 @@ function createApp(options = {}) {
     }
     if (method === 'GET' && p === '/sw.js') {
       res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Service-Worker-Allowed': '/', 'Cache-Control': 'no-cache', ...res._secHeaders });
-      return res.end("const C='ghali-v34';self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(['/','/app.js?v=34','/styles.css?v=34','/manifest.webmanifest','/icon-192.png','/icon-512.png','/favicon.png'])).then(()=>self.skipWaiting()))});"
+      return res.end("const C='ghali-v35';self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(['/','/app.js?v=35','/styles.css?v=35','/manifest.webmanifest','/icon-192.png','/icon-512.png','/favicon.png'])).then(()=>self.skipWaiting()))});"
         + "self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});"
         + "self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||e.request.url.includes('/api/'))return;e.respondWith(fetch(e.request).then(r=>{const cp=r.clone();caches.open(C).then(c=>c.put(e.request,cp));return r}).catch(()=>caches.match(e.request)))})");
     }
@@ -1219,7 +1275,7 @@ function createApp(options = {}) {
         + '<meta property="og:image" content="' + escHtml(img) + '">'
         + '<meta name="twitter:card" content="summary_large_image">'
         + '<link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/favicon.png" type="image/png"><link rel="apple-touch-icon" href="/apple-touch-icon.png">'
-        + '<link rel="stylesheet" href="/styles.css?v=34"></head><body>'
+        + '<link rel="stylesheet" href="/styles.css?v=35"></head><body>'
         + '<header><div class="header-inner"><div class="brand-row"><img class="brand-mark brand-logo" src="/icon-192.png" alt="شعار غالي" width="62" height="62"><div><div class="logo">غالي<span class="logo-dot">.</span></div><div class="tagline">بيع واشترِ بضمان</div></div></div></div></header>'
         + '<main><div class="panel"><div class="big-icon">' + escHtml(l.icon) + '</div>'
         + '<h2>' + escHtml(l.title) + '</h2><div class="price" style="font-size:26px">' + l.price + ' ر.س</div>'
@@ -1280,7 +1336,7 @@ function createApp(options = {}) {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', ...res._secHeaders });
       return res.end('<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">'
         + '<meta name="viewport" content="width=device-width, initial-scale=1"><title>' + escHtml(title) + ' — غالي</title>'
-        + '<link rel="stylesheet" href="/styles.css?v=34"></head><body>'
+        + '<link rel="stylesheet" href="/styles.css?v=35"></head><body>'
         + '<header><div class="header-inner"><div class="brand-row"><img class="brand-mark brand-logo" src="/icon-192.png" alt="شعار غالي" width="62" height="62"><div><div class="logo">غالي<span class="logo-dot">.</span></div><div class="tagline">بيع واشترِ بضمان</div></div></div></div></header>'
         + '<main><div class="panel"><h2>' + escHtml(title) + '</h2>'
         + '<div class="msg err">⚠️ مسودة للنسخة التجريبية — تحتاج مراجعة واعتمادًا قانونيًا قبل الإنتاج الحقيقي، والدفع حاليًا محاكاة بدون فلوس حقيقية.</div>'
@@ -2659,7 +2715,8 @@ function createApp(options = {}) {
         if (b.preModeration != null) { store.settings.preModeration = !!b.preModeration; audit('settings', 'المراجعة المسبقة: ' + (store.settings.preModeration ? 'مفعّلة' : 'موقوفة')); }
         if (b.bannedWords != null) {
           const words = Array.isArray(b.bannedWords) ? b.bannedWords : String(b.bannedWords).split(/[\n,،]/);
-          store.settings.bannedWords = [...new Set(words.map(w => clean(w, 80)).filter(Boolean))].slice(0, 100);
+          store.settings.bannedWords = [...new Set(words.map(w => clean(w, 80)).filter(Boolean))].slice(0, 250);
+          store.settings.bannedWordsDefaultsVersion = BANNED_WORDS_DEFAULTS_VERSION;
           audit('banned_words', 'حدّث الأدمن الكلمات المحظورة (' + store.settings.bannedWords.length + ' عبارة)');
         }
         if (b.bannedWordAction != null) {

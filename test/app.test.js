@@ -715,7 +715,7 @@ test('v4: صفحة مشاركة وPWA وبيانات وصفية', async () => {
   }
   const sw = await fetch(base + '/sw.js');
   assert.equal(sw.status, 200);
-  assert.match(await sw.text(), /ghali-v34/);
+  assert.match(await sw.text(), /ghali-v35/);
   const home = await (await fetch(base + '/')).text();
   assert.match(home, /manifest\.webmanifest/);
   assert.match(home, /rel="apple-touch-icon" href="\/apple-touch-icon\.png"/);
@@ -855,6 +855,59 @@ test('v5: إشارات احتيال سعر منخفض ومكرر وكلمات م
   await req('/api/admin/settings', { method: 'POST', admin: ADMIN, body: { bannedWordAction: 'block' } });
 });
 
+test('v35: دمج شتائم افتراضية مع قائمة الأدمن مرة واحدة دون إعادة ما يحذفه', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'souq-banned-'));
+  const file = path.join(dir, 'store.json');
+  // إعدادات مخزنة قديمة: قائمة مخصصة بلا علامة إصدار الافتراضيات
+  fs.writeFileSync(file, JSON.stringify({ settings: {
+    bannedWords: ['عبارة مخصصة للأدمن', 'حوّل خارج التطبيق'], bannedWordAction: 'block' } }));
+  let app2 = createApp({ dataFile: file, adminToken: ADMIN, now: () => now });
+  await new Promise(r => app2.server.listen(0, r));
+  let b2 = 'http://127.0.0.1:' + app2.server.address().port;
+  const req2 = async (p2, { method = 'GET', body, token, admin } = {}) => {
+    const r = await fetch(b2 + p2, { method,
+      headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}), ...(admin ? { 'x-admin-token': admin } : {}) },
+      body: body ? JSON.stringify(body) : undefined });
+    return { status: r.status, data: await r.json().catch(() => ({})) };
+  };
+  try {
+    const settings = (await req2('/api/admin/stats', { admin: ADMIN })).data.settings;
+    assert.equal(settings.bannedWordsDefaultsVersion, 35);
+    assert.ok(settings.bannedWords.length >= 65);
+    assert.equal(new Set(settings.bannedWords).size, settings.bannedWords.length);
+    assert.ok(settings.bannedWords.includes('عبارة مخصصة للأدمن')); // المخصصة لم تُمسح
+    assert.ok(settings.bannedWords.includes('حوّل خارج التطبيق')); // دفع خارج المنصة باقٍ
+    assert.ok(settings.bannedWords.some(w => w.includes('أمك'))); // شتائم الأم
+    assert.ok(settings.bannedWords.some(w => w.includes('أبوك'))); // شتائم الأب
+    await req2('/api/register', { method: 'POST', body: { username: 'banned.seller', name: 'بائع حجب', password: 'secret123' } });
+    const seller = (await req2('/api/login', { method: 'POST', body: { username: 'banned.seller', password: 'secret123' } })).data.token;
+    // صيغ مختلفة: ملتصقة، تشكيل، تاء مربوطة/هاء، تكرار حروف
+    for (const [i, text] of ['يابن الكلب', 'يلعن أبوك', 'شرموووطه', 'كس أمّك', 'عبارة مخصصة للأدمن'].entries()) {
+      const r = await req2('/api/listings', { method: 'POST', token: seller, body: {
+        title: 'إعلان حجب ' + i, category: 'electronics', city: 'الرياض', price: 100 + i, description: text } });
+      assert.equal(r.status, 400, text);
+    }
+    // عبارات بريئة مشابهة لا تُحجب، وأسماء الحيوانات وحدها مسموحة في قسمها
+    const ok = await req2('/api/listings', { method: 'POST', token: seller, body: {
+      title: 'كلب للتبني', category: 'animals', city: 'الرياض', price: 500,
+      description: 'عكس إمكانية الاستبدال، كلب أليف وحمار صغير بصحة جيدة' } });
+    assert.equal(ok.status, 201, JSON.stringify(ok.data));
+    // الأدمن يحذف الافتراضيات ويبقي المخصصة فقط
+    const saved = await req2('/api/admin/settings', { method: 'POST', admin: ADMIN,
+      body: { bannedWords: 'عبارة مخصصة للأدمن' } });
+    assert.deepEqual(saved.data.settings.bannedWords, ['عبارة مخصصة للأدمن']);
+  } finally { app2.server.close(); }
+  // إعادة التشغيل لا تعيد الافتراضيات المحذوفة
+  app2 = createApp({ dataFile: file, adminToken: ADMIN, now: () => now });
+  await new Promise(r => app2.server.listen(0, r));
+  b2 = 'http://127.0.0.1:' + app2.server.address().port;
+  try {
+    const settings = (await req2('/api/admin/stats', { admin: ADMIN })).data.settings;
+    assert.deepEqual(settings.bannedWords, ['عبارة مخصصة للأدمن']);
+    assert.equal(settings.bannedWordsDefaultsVersion, 35);
+  } finally { app2.server.close(); }
+});
+
 test('v5: حدود معدل النشر والرسائل قابلة للضبط، والمزايدة مرفوضة', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'souq-rate-'));
   const app2 = createApp({ dataFile: path.join(dir, 'store.json'), adminToken: ADMIN, now: () => now,
@@ -972,7 +1025,7 @@ test('v6: إخفاء التجريبية بعد الحقيقي ومنع التك�
   assert.equal(list.data.demoListingsHidden, true);
   assert.ok(list.data.listings.length >= 1);
   assert.ok(list.data.listings.every(l => !l.isSeed && !String(l.id).startsWith('seed-')));
-  const js = await (await fetch(base + '/app.js?v=34')).text();
+  const js = await (await fetch(base + '/app.js?v=35')).text();
   assert.doesNotMatch(js, /id="publishAt"|جدولة النشر|وقت النشر المجدول/);
   assert.match(js, /submitPostBtn/);
   assert.match(js, /btn\.disabled = true/);
@@ -1014,10 +1067,10 @@ test('v6: صور المحادثة وإعلانات مشابهة وواتساب �
   assert.ok(convList.data.conversations.some(c => c.id === conv.id && c.lastMessage === '📷 صورة'));
 
   const home = await (await fetch(base + '/')).text();
-  assert.match(home, /styles\.css\?v=34/);
-  assert.match(home, /app\.js\?v=34/);
+  assert.match(home, /styles\.css\?v=35/);
+  assert.match(home, /app\.js\?v=35/);
   assert.match(home, /كيف يعمل الضمان/);
-  const js = await (await fetch(base + '/app.js?v=34')).text();
+  const js = await (await fetch(base + '/app.js?v=35')).text();
   assert.match(js, /سلع مشابهة/);
   assert.match(js, /whatsapp-btn/);
   assert.match(js, /شارك الإعلان في واتساب/);
@@ -1077,7 +1130,7 @@ test('شركات السيارات وموديلاتها: بيانات وفلتر�
   assert.ok(byCustom.data.listings.some(l => l.id === custom.id));
 
   // الواجهة: اختيار متسلسل في النشر/التعديل والفلاتر، بلا جدولة، أصول v11
-  const js = await (await fetch(base + '/app.js?v=34')).text();
+  const js = await (await fetch(base + '/app.js?v=35')).text();
   assert.match(js, /carBrandSelectHtml/);
   assert.match(js, /carModelSelectHtml/);
   assert.match(js, /carSpecChanged/);
@@ -1088,9 +1141,9 @@ test('شركات السيارات وموديلاتها: بيانات وفلتر�
   assert.doesNotMatch(js, /id="publishAt"|وقت النشر المجدول/);
   assert.doesNotMatch(js, /\?\.|\?\?|catch \{/);
   const home = await (await fetch(base + '/')).text();
-  assert.match(home, /styles\.css\?v=34/);
-  assert.match(home, /app\.js\?v=34/);
-  assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v34/);
+  assert.match(home, /styles\.css\?v=35/);
+  assert.match(home, /app\.js\?v=35/);
+  assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v35/);
   assert.equal((await req('/health')).data.version, 8);
 });
 
@@ -1154,7 +1207,7 @@ test('الأقسام الثلاثة عشر ومواصفاتها وإخفاء أ�
   }
 
   // الواجهة: 13 قسمًا وتنبيهات الأقسام الجديدة وأصول v12، بلا قسم «أخرى»
-  const js = await (await fetch(base + '/app.js?v=34')).text();
+  const js = await (await fetch(base + '/app.js?v=35')).text();
   for (const name of ['سيارات', 'أجهزة', 'حيوانات', 'عقارات', 'أثاث', 'مستحضرات تجميل', 'معدات', 'أواني منزلية', 'ملابس وأزياء', 'ساعات ومجوهرات', 'ألعاب إلكترونية', 'خدمات', 'وظائف']) assert.match(js, new RegExp(name));
   assert.doesNotMatch(js, /id:'other'/);
   assert.match(js, /المنتجات المقلدة قد تضر البشرة/);
@@ -1164,9 +1217,9 @@ test('الأقسام الثلاثة عشر ومواصفاتها وإخفاء أ�
   assert.match(js, /الوظائف للإعلانات والتواصل فقط/);
   assert.doesNotMatch(js, /\?\.|\?\?|catch \{/);
   const home = await (await fetch(base + '/')).text();
-  assert.match(home, /styles\.css\?v=34/);
-  assert.match(home, /app\.js\?v=34/);
-  assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v34/);
+  assert.match(home, /styles\.css\?v=35/);
+  assert.match(home, /app\.js\?v=35/);
+  assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v35/);
 });
 
 test('بيانات قسم أخرى القديمة محفوظة لكن مخفية، والوظائف والسيارة الحقيقية ظاهرتان', async () => {
@@ -1217,7 +1270,7 @@ test('الوظائف: لا شراء بالضمان ولا عروض، ولا مز
   const conv = await req('/api/conversations', { method: 'POST', token: seeker, body: { listingId: job.data.listing.id } });
   assert.equal(conv.status, 200);
   // واجهة الأقسام v28: لا مزاد رسمي في أي قسم، تسمية سعر مناسبة لكل قسم، والسوم في التعليقات
-  const js = await (await fetch(base + '/app.js?v=34')).text();
+  const js = await (await fetch(base + '/app.js?v=35')).text();
   for (const marker of ["'الراتب/المقابل (ريال)'", "'الراتب والوصف'", "'سعر الخدمة (ريال)'", "'سعر الخدمة والوصف'",
     "'نشر الخدمة الآن'", "'السعر/الإيجار (ريال)'",
     "'سعر السيارة (ريال)'", "'سعر الحيوان (ريال)'",
@@ -1252,12 +1305,12 @@ test('الوظائف: لا شراء بالضمان ولا عروض، ولا مز
 });
 
 test('عارض الصور بملء الشاشة: معرض الإعلان وبطاقة ومحادثة وأدلة، وأصول v15', async () => {
-  const js = await (await fetch(base + '/app.js?v=34')).text();
-  const css = await (await fetch(base + '/styles.css?v=34')).text();
+  const js = await (await fetch(base + '/app.js?v=35')).text();
+  const css = await (await fetch(base + '/styles.css?v=35')).text();
   const home = await (await fetch(base + '/')).text();
-  assert.match(home, /styles\.css\?v=34/);
-  assert.match(home, /app\.js\?v=34/);
-  assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v34/);
+  assert.match(home, /styles\.css\?v=35/);
+  assert.match(home, /app\.js\?v=35/);
+  assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v35/);
   // العارض نفسه: إغلاق، أسهم، عداد عربي، سحب، لوحة مفاتيح، إغلاق بالضغط خارج الصورة، منع قائمة السياق
   for (const marker of ['lightbox-close', 'lightbox-prev', 'lightbox-next', 'lightbox-counter', 'arabicNum',
     'touchstart', 'touchend', "e.key === 'Escape'", "e.key === 'ArrowLeft'", "e.key === 'ArrowRight'",
@@ -1284,7 +1337,7 @@ test('أمان: رؤوس حماية وكوكي جلسة HttpOnly وخروج وت
   assert.equal(home.headers.get('x-frame-options'), 'DENY');
   assert.ok(home.headers.get('referrer-policy'));
   assert.ok(home.headers.get('permissions-policy'));
-  const js = await (await fetch(base + '/app.js?v=34')).text();
+  const js = await (await fetch(base + '/app.js?v=35')).text();
   assert.doesNotMatch(js, /storageSet\('souqToken'/);
   assert.doesNotMatch(js, /sessionStorage/);
 
