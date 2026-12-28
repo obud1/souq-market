@@ -1,7 +1,7 @@
 'use strict';
 const $ = (s) => document.querySelector(s);
 const app = $('#app');
-let meta = { categories: [{id:'cars',name:'سيارات',icon:'🚗'},{id:'electronics',name:'أجهزة',icon:'📱'},{id:'animals',name:'حيوانات',icon:'🐾'},{id:'realestate',name:'عقارات',icon:'🏠'},{id:'furniture',name:'أثاث',icon:'🛋️'},{id:'cosmetics',name:'مستحضرات تجميل',icon:'💄'},{id:'equipment',name:'معدات',icon:'🏗️'},{id:'kitchenware',name:'أواني منزلية',icon:'🍳'},{id:'fashion',name:'ملابس وأزياء',icon:'👗'},{id:'watches',name:'ساعات ومجوهرات',icon:'⌚'},{id:'gaming',name:'ألعاب إلكترونية',icon:'🎮'},{id:'services',name:'خدمات',icon:'🛠️'},{id:'jobs',name:'وظائف',icon:'💼'}], cities: ['الرياض','جدة','مكة المكرمة','المدينة المنورة','الدمام','الخبر','الطائف','تبوك','أبها','حائل','القصيم','جازان','الدرعية','الخرج','الدوادمي','المجمعة','القويعية','وادي الدواسر','الأفلاج','الزلفي','شقراء','حوطة بني تميم','عفيف','السليل','ضرما','المزاحمية','رماح','ثادق','حريملاء','الحريق','الغاط','مرات','رابغ','القنفذة','الليث','الجموم','خليص','الكامل','الخرمة','رنية','تربة','المويه','ميسان','أضم','العرضيات','بحرة','ينبع','العلا','المهد','الحناكية','بدر','خيبر','العيص','وادي الفرع','بريدة','عنيزة','الرس','المذنب','البكيرية','البدائع','الأسياح','النبهانية','الشماسية','عيون الجواء','رياض الخبراء','عقلة الصقور','ضرية','الظهران','الأحساء','الهفوف','المبرز','القطيف','الجبيل','حفر الباطن','الخفجي','رأس تنورة','بقيق','النعيرية','قرية العليا','العديد','خميس مشيط','بيشة','النماص','محايل عسير','ظهران الجنوب','سراة عبيدة','رجال ألمع','بلقرن','أحد رفيدة','تثليث','البرك','بارق','المجاردة','تنومة','طريب','الحرجة','الفرشة','ضباء','الوجه','أملج','حقل','تيماء','البدع','بقعاء','الغزالة','الشنان','الحائط','السليمي','الشملي','موقق','سميراء','عرعر','رفحاء','طريف','العويقيلة','صبيا','أبو عريش','صامطة','بيش','الدرب','الحرث','ضمد','الريث','الدائر','العيدابي','العارضة','أحد المسارحة','فرسان','فيفا','هروب','الطوال','نجران','شرورة','حبونا','بدر الجنوب','يدمة','ثار','خباش','الخرخير','الباحة','بلجرشي','المندق','المخواة','قلوة','العقيق','القرى','غامد الزناد','الحجرة','بني حسن','سكاكا','القريات','دومة الجندل','طبرجل'], commissionRate: 0.02, featuredPackages: [{id:'day',days:1,price:9,label:'يوم واحد'},{id:'week',days:7,price:29,label:'أسبوع (7 أيام)'},{id:'month',days:30,price:49,label:'شهر (30 يومًا)'},{id:'year',days:365,price:299,label:'سنة (365 يومًا)'}], shippingFee: 30, transportTypes: [{id:'car_carrier',name:'سطحة نقل سيارات',icon:'🚛'},{id:'furniture',name:'سيارة نقل عفش',icon:'🚚'},{id:'animals',name:'نقل حيوانات',icon:'🐾'},{id:'general',name:'نقل عام',icon:'📦'}], transportCommissionRate: 0.05, noAuctionCategories: ['cars','electronics','animals','realestate','furniture','cosmetics','equipment','kitchenware','fashion','watches','gaming','services','jobs'], storePricePerMonth: 99, freeListingLimit: 5, storeListingLimit: 50, maxImages: null, maxImageBytes: 2097152, googleEnabled: false, passwordResetEnabled: false, specFields: {}, carMakes: {}, preModeration: false };
+let meta = { categories: [{id:'cars',name:'سيارات',icon:'🚗'},{id:'electronics',name:'أجهزة',icon:'📱'},{id:'animals',name:'حيوانات',icon:'🐾'},{id:'realestate',name:'عقارات',icon:'🏠'},{id:'furniture',name:'أثاث',icon:'🛋️'},{id:'cosmetics',name:'مستحضرات تجميل',icon:'💄'},{id:'equipment',name:'معدات',icon:'🏗️'},{id:'kitchenware',name:'أواني منزلية',icon:'🍳'},{id:'fashion',name:'ملابس وأزياء',icon:'👗'},{id:'watches',name:'ساعات ومجوهرات',icon:'⌚'},{id:'gaming',name:'ألعاب إلكترونية',icon:'🎮'},{id:'services',name:'خدمات',icon:'🛠️'},{id:'jobs',name:'وظائف',icon:'💼'}], cities: ['الرياض','جدة','مكة المكرمة','المدينة المنورة','الدمام','الخبر','الطائف','تبوك','أبها','حائل','القصيم','جازان','الدرعية','الخرج','الدوادمي','المجمعة','القويعية','وادي الدواسر','الأفلاج','الزلفي','شقراء','حوطة بني تميم','عفيف','السليل','ضرما','المزاحمية','رماح','ثادق','حريملاء','الحريق','الغاط','مرات','رابغ','القنفذة','الليث','الجموم','خليص','الكامل','الخرمة','رنية','تربة','المويه','ميسان','أضم','العرضيات','بحرة','ينبع','العلا','المهد','الحناكية','بدر','خيبر','العيص','وادي الفرع','بريدة','عنيزة','الرس','المذنب','البكيرية','البدائع','الأسياح','النبهانية','الشماسية','عيون الجواء','رياض الخبراء','عقلة الصقور','ضرية','الظهران','الأحساء','الهفوف','المبرز','القطيف','الجبيل','حفر الباطن','الخفجي','رأس تنورة','بقيق','النعيرية','قرية العليا','العديد','خميس مشيط','بيشة','النماص','محايل عسير','ظهران الجنوب','سراة عبيدة','رجال ألمع','بلقرن','أحد رفيدة','تثليث','البرك','بارق','المجاردة','تنومة','طريب','الحرجة','الفرشة','ضباء','الوجه','أملج','حقل','تيماء','البدع','بقعاء','الغزالة','الشنان','الحائط','السليمي','الشملي','موقق','سميراء','عرعر','رفحاء','طريف','العويقيلة','صبيا','أبو عريش','صامطة','بيش','الدرب','الحرث','ضمد','الريث','الدائر','العيدابي','العارضة','أحد المسارحة','فرسان','فيفا','هروب','الطوال','نجران','شرورة','حبونا','بدر الجنوب','يدمة','ثار','خباش','الخرخير','الباحة','بلجرشي','المندق','المخواة','قلوة','العقيق','القرى','غامد الزناد','الحجرة','بني حسن','سكاكا','القريات','دومة الجندل','طبرجل'], commissionRate: 0.02, featuredPackages: [{id:'day',days:1,price:9,label:'يوم واحد'},{id:'week',days:7,price:29,label:'أسبوع (7 أيام)'},{id:'month',days:30,price:49,label:'شهر (30 يومًا)'},{id:'year',days:365,price:299,label:'سنة (365 يومًا)'}], shippingFee: 30, transportTypes: [{id:'car_carrier',name:'سطحة نقل سيارات',icon:'🚛'},{id:'furniture',name:'سيارة نقل عفش',icon:'🚚'},{id:'animals',name:'نقل حيوانات',icon:'🐾'},{id:'general',name:'نقل عام',icon:'📦'}], transportCommissionRate: 0, noAuctionCategories: ['cars','electronics','animals','realestate','furniture','cosmetics','equipment','kitchenware','fashion','watches','gaming','services','jobs'], storePricePerMonth: 99, freeListingLimit: 5, storeListingLimit: 50, maxImages: null, maxImageBytes: 2097152, googleEnabled: false, passwordResetEnabled: false, specFields: {}, carMakes: {}, preModeration: false };
 function storageGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
 function storageSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
 function storageRemove(k) { try { localStorage.removeItem(k); } catch (e) {} }
@@ -1278,7 +1278,11 @@ const TRANSPORT_STATUS = { pending: '⏳ بانتظار رد مقدم النقل
 const transportTypes = () => meta.transportTypes && meta.transportTypes.length ? meta.transportTypes
   : [{ id: 'car_carrier', name: 'سطحة نقل سيارات', icon: '🚛' }, { id: 'furniture', name: 'سيارة نقل عفش', icon: '🚚' },
      { id: 'animals', name: 'نقل حيوانات', icon: '🐾' }, { id: 'general', name: 'نقل عام', icon: '📦' }];
-const transportCommissionPct = () => pctText(meta.transportCommissionRate == null ? 0.05 : meta.transportCommissionRate);
+const transportCommissionRate = () => meta.transportCommissionRate == null ? 0 : meta.transportCommissionRate;
+const transportCommissionPct = () => pctText(transportCommissionRate());
+const transportCommissionLabel = () => transportCommissionRate() > 0
+  ? 'عمولة المنصة ' + transportCommissionPct() + '%'
+  : 'خدمات النقل مجانًا في البداية — عمولة المنصة 0%';
 const transportCityOptions = (selected, allLabel) =>
   (allLabel ? '<option value="">' + esc(allLabel) + '</option>' : '')
   + meta.cities.map(c => '<option' + (selected === c ? ' selected' : '') + '>' + esc(c) + '</option>').join('');
@@ -1311,7 +1315,7 @@ const transportRequestCard = (r, received) => {
     + (r.notes ? '<div class="meta">ملاحظات: ' + esc(r.notes) + '</div>' : '');
   if (r.status === 'accepted') {
     html += '<div class="transport-price">السعر المتفق عليه: <b>' + money(r.agreedPrice) + '</b>'
-      + ' • عمولة المنصة ' + transportCommissionPct() + '%: <b>' + money(r.commissionAmount) + '</b>'
+      + ' • ' + transportCommissionLabel() + ': <b>' + money(r.commissionAmount) + '</b>'
       + ' • صافي مقدم النقل: <b>' + money(r.providerNet) + '</b>'
       + '<div class="meta">محاكاة — لا دفع حقيقي الآن، والعمولة تُحسب وتُعرض فقط.</div></div>'
       + (!received ? '<div class="transport-actions">' + phoneButtonsHtml(r.providerPhone) + '</div>' : '');
@@ -1319,7 +1323,9 @@ const transportRequestCard = (r, received) => {
   if (received && r.status === 'pending') {
     html += '<label>السعر المتفق عليه للنقلة (ريال)</label>'
       + '<input id="tpPrice-' + r.id + '" type="number" min="1" inputmode="decimal" placeholder="مثال: 400">'
-      + '<div class="meta">عمولة المنصة ' + transportCommissionPct() + '% من السعر (محاكاة) — مثال: سعر 400 ر.س عمولته 20 ر.س وصافيك 380 ر.س.</div>'
+      + '<div class="meta">' + transportCommissionLabel() + ' من السعر (محاكاة) — مثال: سعر 400 ر.س عمولته '
+      + money(Math.round(400 * transportCommissionRate() * 100) / 100) + ' وصافيك '
+      + money(Math.round((400 - 400 * transportCommissionRate()) * 100) / 100) + '.</div>'
       + '<div><button type="button" class="btn small" onclick="transportRequestAct(\'' + r.id + '\',\'accept\')">✅ قبول بالسعر</button> '
       + '<button type="button" class="btn red small" onclick="transportRequestAct(\'' + r.id + '\',\'decline\')">❌ رفض</button></div>';
   }
@@ -1338,7 +1344,7 @@ async function transport() {
   const form = mine || { type: 'car_carrier', city: meta.cities[0], phone: '', showPhone: true, description: '', active: true };
   app.innerHTML = '<div class="section-head"><h2>🚛 خدمات النقل</h2><span>سطحات سيارات • نقل عفش • نقل حيوانات • نقل عام</span></div>'
     + '<div class="msg ok">عندك سطحة أو سيارة نقل؟ سجّل رقمك هنا والناس تتواصل معك وتطلب النقل من التطبيق. '
-    + 'عمولة المنصة ' + transportCommissionPct() + '% من السعر المتفق عليه عند قبول الطلب (محاكاة — لا دفع حقيقي الآن).</div>'
+    + transportCommissionLabel() + ' من السعر المتفق عليه عند قبول الطلب (محاكاة — لا دفع حقيقي الآن).</div>'
     + '<div class="transport-filters"><select id="transportTypeFilter" aria-label="نوع النقل" onchange="setTransportFilter()">'
     + '<option value="">كل أنواع النقل</option>'
     + transportTypes().map(t => '<option value="' + t.id + '"' + (transportFilters.type === t.id ? ' selected' : '') + '>' + esc(t.icon) + ' ' + esc(t.name) + '</option>').join('')
@@ -1420,7 +1426,7 @@ window.transportRequestAct = async (requestId, action) => {
     const d = await api('/api/transport/requests/' + requestId + '/' + action,
       { method: 'POST', body: JSON.stringify(body) });
     alert(action === 'accept'
-      ? '✅ قبلت طلب النقل بسعر ' + money(d.request.agreedPrice) + ' — عمولة المنصة ' + transportCommissionPct() + '% = '
+      ? '✅ قبلت طلب النقل بسعر ' + money(d.request.agreedPrice) + ' — ' + transportCommissionLabel() + ' = '
         + money(d.request.commissionAmount) + ' وصافيك ' + money(d.request.providerNet) + ' (محاكاة).'
       : 'تم رفض طلب النقل وإشعار العميل.');
     transport(); refreshBadges();

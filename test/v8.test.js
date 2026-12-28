@@ -123,16 +123,16 @@ test('v8: فلترة السيارات بالشركة والموديل والسن
     assert.equal(rows.data.listings[0].title, 'كامري الرياض 2020');
 
     const home = await (await fetch(base + '/')).text();
-    assert.match(home, /app\.js\?v=37/);
-    assert.match(home, /styles\.css\?v=37/);
+    assert.match(home, /app\.js\?v=38/);
+    assert.match(home, /styles\.css\?v=38/);
     assert.match(home, /id="bottomNav"/);
     assert.match(home, /كل الأقسام/);
     assert.match(home, /انشر إعلان/);
     assert.match(home, /الإشعارات/);
     assert.match(home, /الرسائل/);
-    assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v37/);
+    assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v38/);
 
-    const js = await (await fetch(base + '/app.js?v=37')).text();
+    const js = await (await fetch(base + '/app.js?v=38')).text();
     assert.match(js, /cat-tiles/);
     assert.match(js, /chips-row/);
     assert.match(js, /setBrand/);
@@ -147,7 +147,7 @@ test('v8: فلترة السيارات بالشركة والموديل والسن
     assert.doesNotMatch(js, /\?\./); // توافق ES2018
     assert.doesNotMatch(js, /catch \{/);
 
-    const css = await (await fetch(base + '/styles.css?v=37')).text();
+    const css = await (await fetch(base + '/styles.css?v=38')).text();
     assert.match(css, /#bottomNav/);
     assert.match(css, /\.gallery img\{[^}]*width:100%/);
     assert.match(css, /\.listing-list \.card \.thumb\{[^}]*width:160px[^}]*object-fit:cover/);
@@ -195,13 +195,13 @@ test('v8: لوجو البائع/المعرض — رفع، ظهور في الإع
     assert.equal((await fetch(base + up.data.logo)).status, 200);
 
     // واجهة الرفع موجودة والأصول ما زالت v18
-    const js = await (await fetch(base + '/app.js?v=37')).text();
+    const js = await (await fetch(base + '/app.js?v=38')).text();
     assert.match(js, /pickLogo/);
     assert.match(js, /removeLogo/);
     assert.match(js, /sellerLogo/);
     assert.match(js, /لوجو المعرض/);
     assert.doesNotMatch(js, /\?\./);
-    const css = await (await fetch(base + '/styles.css?v=37')).text();
+    const css = await (await fetch(base + '/styles.css?v=38')).text();
     assert.match(css, /\.seller-mini/);
     assert.match(css, /\.seller-logo-img\{[^}]*object-fit:cover/);
 
@@ -235,9 +235,9 @@ test('كل مدن ومحافظات السعودية في القائمة وتقب
     assert.equal(created.status, 201, JSON.stringify(created.data));
     assert.equal(created.data.listing.city, 'سكاكا');
     const home = await (await fetch(base + '/')).text();
-    assert.match(home, /app\.js\?v=37/);
-    assert.match(home, /styles\.css\?v=37/);
-    assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v37/);
+    assert.match(home, /app\.js\?v=38/);
+    assert.match(home, /styles\.css\?v=38/);
+    assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v38/);
   } finally { app.server.close(); }
 });
 
@@ -331,8 +331,8 @@ test('رقم تواصل البائع — حفظ وإظهار/إخفاء، وال
 
     // واجهة الرقم وأزرار الاتصال/واتساب موجودة والأصول أصبحت v25
     const home = await (await fetch(base + '/')).text();
-    assert.match(home, /app\.js\?v=37/);
-    const js = await (await fetch(base + '/app.js?v=37')).text();
+    assert.match(home, /app\.js\?v=38/);
+    const js = await (await fetch(base + '/app.js?v=38')).text();
     assert.match(js, /savePhone/);
     assert.match(js, /\/api\/me\/phone/);
     assert.match(js, /إظهار رقمي في إعلاناتي/);
@@ -343,7 +343,7 @@ test('رقم تواصل البائع — حفظ وإظهار/إخفاء، وال
     assert.match(js, /اتصال/);
     assert.doesNotMatch(js, /\?\./); // توافق ES2018
     assert.doesNotMatch(js, /catch \{/);
-    const css = await (await fetch(base + '/styles.css?v=37')).text();
+    const css = await (await fetch(base + '/styles.css?v=38')).text();
     assert.match(css, /\.phone-toggle/);
     assert.match(css, /\.call-btn/);
     assert.match(css, /\.whatsapp-call-btn/);
@@ -446,10 +446,10 @@ test('اختيار الشحن: عن طريق التطبيق برسوم أو ات
 
     // واجهة الاختيار والبطاقات والأصول v25 (ES2018)
     const home = await (await fetch(base + '/')).text();
-    assert.match(home, /app\.js\?v=37/);
-    assert.match(home, /styles\.css\?v=37/);
-    assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v37/);
-    const js = await (await fetch(base + '/app.js?v=37')).text();
+    assert.match(home, /app\.js\?v=38/);
+    assert.match(home, /styles\.css\?v=38/);
+    assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v38/);
+    const js = await (await fetch(base + '/app.js?v=38')).text();
     assert.match(js, /id="shippingMethod"/);
     assert.match(js, /value="platform">🚚 شحن عن طريق التطبيق/);
     assert.match(js, /value="agree">🤝 اتفاق مع البائع على الشحن\/الاستلام/);
@@ -489,7 +489,7 @@ test('اختيار الشحن: عن طريق التطبيق برسوم أو ات
   }
 });
 
-test('خدمات النقل: تسجيل مقدمين وفلترة وإخفاء الرقم وطلب وقبول بعمولة 5% ورفض وإشعارات، والأصول v25', async () => {
+test('خدمات النقل: تسجيل مقدمين وفلترة وإخفاء الرقم وطلب وقبول مجانًا في البداية (عمولة 0%) ورفض وإشعارات، والأصول v38', async () => {
   const { app, base } = await start();
   try {
     const carrier = await makeUser(base, 'carrier@example.com', 'أبو سطحه');
@@ -497,10 +497,10 @@ test('خدمات النقل: تسجيل مقدمين وفلترة وإخفاء �
     const customer = await makeUser(base, 'transport-customer@example.com', 'عميل النقل');
     const other = await makeUser(base, 'transport-other@example.com', 'شخص آخر');
 
-    // meta يعرض الأنواع الأربعة وعمولة النقل 5%
+    // meta يعرض الأنواع الأربعة وعمولة النقل 0% (مجانًا في البداية)
     const meta = (await req(base, '/api/meta')).data;
     assert.deepEqual(meta.transportTypes.map(t => t.id), ['car_carrier', 'furniture', 'animals', 'general']);
-    assert.equal(meta.transportCommissionRate, 0.05);
+    assert.equal(meta.transportCommissionRate, 0);
 
     // بدون دخول لا تسجيل ولا طلبات
     assert.equal((await req(base, '/api/my/transport-provider', { method: 'POST', body: {
@@ -543,7 +543,7 @@ test('خدمات النقل: تسجيل مقدمين وفلترة وإخفاء �
     const all = await req(base, '/api/transport/providers');
     assert.equal(all.status, 200);
     assert.equal(all.data.providers.length, 2);
-    assert.equal(all.data.commissionRate, 0.05);
+    assert.equal(all.data.commissionRate, 0);
     const shown = all.data.providers.find(p => p.id === carrierId);
     assert.equal(shown.phone, '0551234567');
     const hidden = all.data.providers.find(p => p.id === reg2.data.provider.id);
@@ -603,7 +603,7 @@ test('خدمات النقل: تسجيل مقدمين وفلترة وإخفاء �
     assert.equal(sent.status, 201, JSON.stringify(sent.data));
     assert.equal(sent.data.request.status, 'pending');
     assert.equal(sent.data.request.agreedPrice, null);
-    assert.equal(sent.data.request.commissionRate, 0.05);
+    assert.equal(sent.data.request.commissionRate, 0);
     assert.equal(sent.data.request.simulated, true);
     const requestId = sent.data.request.id;
     assert.equal((await req(base, '/api/transport/providers/' + carrierId + '/requests',
@@ -629,14 +629,14 @@ test('خدمات النقل: تسجيل مقدمين وفلترة وإخفاء �
         { method: 'POST', token: carrier.token, body: { agreedPrice } })).status, 400);
     }
 
-    // القبول بسعر 400: عمولة 5% = 20 وصافي المقدم 380 (محاكاة)
+    // القبول بسعر 400: مجانًا في البداية، عمولة 0% = 0 وصافي المقدم 400 كاملًا (محاكاة)
     const accepted = await req(base, '/api/transport/requests/' + requestId + '/accept',
       { method: 'POST', token: carrier.token, body: { agreedPrice: 400 } });
     assert.equal(accepted.status, 200, JSON.stringify(accepted.data));
     assert.equal(accepted.data.request.status, 'accepted');
     assert.equal(accepted.data.request.agreedPrice, 400);
-    assert.equal(accepted.data.request.commissionAmount, 20);
-    assert.equal(accepted.data.request.providerNet, 380);
+    assert.equal(accepted.data.request.commissionAmount, 0);
+    assert.equal(accepted.data.request.providerNet, 400);
     assert.equal(accepted.data.request.simulated, true);
     // لا رد ثانٍ على نفس الطلب
     assert.equal((await req(base, '/api/transport/requests/' + requestId + '/decline',
@@ -644,9 +644,9 @@ test('خدمات النقل: تسجيل مقدمين وفلترة وإخفاء �
     // إشعار القبول للعميل فيه السعر والعمولة
     const customerNotifs = await req(base, '/api/my/notifications', { token: customer.token });
     assert.ok(customerNotifs.data.notifications.some(n => n.type === 'transport' && n.refId === requestId
-      && n.text.includes('400') && n.text.includes('20')));
+      && n.text.includes('400') && n.text.includes('مجانًا في البداية') && n.text.includes('0%')));
 
-    // حساب العمولة مع كسور: 333.33 × 5% = 16.67 وصافي 316.66
+    // السعر بكسور مع العمولة الصفرية: 333.33 × 0% = 0 وصافي المقدم 333.33 كاملًا
     const sent2 = await req(base, '/api/transport/providers/' + reg2.data.provider.id + '/requests',
       { method: 'POST', token: customer.token, body: { fromCity: 'جدة', toCity: 'مكة المكرمة', what: 'عفش شقة غرفتين' } });
     assert.equal(sent2.status, 201);
@@ -654,8 +654,8 @@ test('خدمات النقل: تسجيل مقدمين وفلترة وإخفاء �
     assert.ok(!sent2.text.includes('559876543'));
     const accepted2 = await req(base, '/api/transport/requests/' + sent2.data.request.id + '/accept',
       { method: 'POST', token: mover.token, body: { agreedPrice: 333.33 } });
-    assert.equal(accepted2.data.request.commissionAmount, 16.67);
-    assert.equal(accepted2.data.request.providerNet, 316.66);
+    assert.equal(accepted2.data.request.commissionAmount, 0);
+    assert.equal(accepted2.data.request.providerNet, 333.33);
 
     // الرفض: طلب ثالث يُرفض ويصل إشعار للعميل
     const sent3 = await req(base, '/api/transport/providers/' + carrierId + '/requests',
@@ -672,23 +672,24 @@ test('خدمات النقل: تسجيل مقدمين وفلترة وإخفاء �
     assert.equal((await req(base, '/api/transport/requests/nope-123/accept',
       { method: 'POST', token: carrier.token, body: { agreedPrice: 100 } })).status, 404);
 
-    // الواجهة: صفحة خدمات النقل والتسجيل والطلب والقبول، والأصول v25 (ES2018)
+    // الواجهة: صفحة خدمات النقل والتسجيل والطلب والقبول، والأصول v38 (ES2018)
     const home = await (await fetch(base + '/')).text();
-    assert.match(home, /app\.js\?v=37/);
-    assert.match(home, /styles\.css\?v=37/);
+    assert.match(home, /app\.js\?v=38/);
+    assert.match(home, /styles\.css\?v=38/);
     assert.match(home, /data-view="transport"/);
     assert.match(home, /خدمات النقل/);
-    assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v37/);
-    const js = await (await fetch(base + '/app.js?v=37')).text();
+    assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v38/);
+    const js = await (await fetch(base + '/app.js?v=38')).text();
     for (const hook of ['async function transport()', 'saveTransportProvider', 'submitTransportRequest',
       'transportRequestAct', 'toggleTransportRequest', 'setTransportFilter', 'سطحة نقل سيارات',
-      'إظهار رقمي للعملاء', 'طلبات نقل وصلتني', 'السعر المتفق عليه', 'transportCommissionRate']) {
+      'إظهار رقمي للعملاء', 'طلبات نقل وصلتني', 'السعر المتفق عليه', 'transportCommissionRate',
+      'خدمات النقل مجانًا في البداية — عمولة المنصة 0%']) {
       assert.ok(js.includes(hook), hook);
     }
     assert.match(js, /phoneButtonsHtml\(p\.phone\)/);
     assert.doesNotMatch(js, /\?\./);
     assert.doesNotMatch(js, /catch \{/);
-    const css = await (await fetch(base + '/styles.css?v=37')).text();
+    const css = await (await fetch(base + '/styles.css?v=38')).text();
     assert.match(css, /\.transport-grid/);
     assert.match(css, /\.transport-card/);
     assert.match(css, /\.transport-filters/);

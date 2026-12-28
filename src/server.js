@@ -118,14 +118,15 @@ const CITIES = [
   // منطقة الجوف
   'سكاكا', 'القريات', 'دومة الجندل', 'طبرجل',
 ];
-// خدمات النقل: سطحات سيارات ونقل عفش وحيوانات ونقل عام — عمولة المنصة 5% بالمحاكاة حتى الإطلاق الحقيقي
+// خدمات النقل: سطحات سيارات ونقل عفش وحيوانات ونقل عام — مجانًا في البداية (عمولة 0%)؛
+// لإعادة تفعيل العمولة لاحقًا غيّر TRANSPORT_COMMISSION_RATE فقط (مثلًا 0.05) وستتحدث الحسابات والإشعارات.
 const TRANSPORT_TYPES = [
   { id: 'car_carrier', name: 'سطحة نقل سيارات', icon: '🚛' },
   { id: 'furniture', name: 'سيارة نقل عفش', icon: '🚚' },
   { id: 'animals', name: 'نقل حيوانات', icon: '🐾' },
   { id: 'general', name: 'نقل عام', icon: '📦' },
 ];
-const TRANSPORT_COMMISSION_RATE = 0.05;
+const TRANSPORT_COMMISSION_RATE = 0;
 const transportTypeOf = (type) => TRANSPORT_TYPES.find(t => t.id === type) || null;
 // مواصفات حسب القسم (v4): تُحفظ في الإعلان وتُعرض ويُصفّى بها
 const SPEC_FIELDS = {
@@ -1249,7 +1250,7 @@ function createApp(options = {}) {
     }
     if (method === 'GET' && p === '/sw.js') {
       res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Service-Worker-Allowed': '/', 'Cache-Control': 'no-cache', ...res._secHeaders });
-      return res.end("const C='ghali-v37';self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(['/','/app.js?v=37','/styles.css?v=37','/manifest.webmanifest','/icon-192.png','/icon-512.png','/favicon.png'])).then(()=>self.skipWaiting()))});"
+      return res.end("const C='ghali-v38';self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(['/','/app.js?v=38','/styles.css?v=38','/manifest.webmanifest','/icon-192.png','/icon-512.png','/favicon.png'])).then(()=>self.skipWaiting()))});"
         + "self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});"
         + "self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||e.request.url.includes('/api/'))return;e.respondWith(fetch(e.request).then(r=>{const cp=r.clone();caches.open(C).then(c=>c.put(e.request,cp));return r}).catch(()=>caches.match(e.request)))})");
     }
@@ -1280,7 +1281,7 @@ function createApp(options = {}) {
         + '<meta property="og:image" content="' + escHtml(img) + '">'
         + '<meta name="twitter:card" content="summary_large_image">'
         + '<link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/favicon.png" type="image/png"><link rel="apple-touch-icon" href="/apple-touch-icon.png">'
-        + '<link rel="stylesheet" href="/styles.css?v=37"></head><body>'
+        + '<link rel="stylesheet" href="/styles.css?v=38"></head><body>'
         + '<header><div class="header-inner"><div class="brand-row"><img class="brand-mark brand-logo" src="/icon-192.png" alt="شعار غالي" width="62" height="62"><div><div class="logo">غالي<span class="logo-dot">.</span></div><div class="tagline">بيع واشترِ بضمان</div></div></div></div></header>'
         + '<main><div class="panel"><div class="big-icon">' + escHtml(l.icon) + '</div>'
         + '<h2>' + escHtml(l.title) + '</h2><div class="price" style="font-size:26px">' + l.price + ' ر.س</div>'
@@ -1328,7 +1329,7 @@ function createApp(options = {}) {
         'متى يصل المبلغ للبائع؟ بعد تأكيد المشتري الاستلام من صفحة «صفقاتي»، ومهلة التأكيد 3 أيام بعد الشحن؛ فإن انتهت دون تأكيد أو نزاع اكتملت الصفقة تلقائيًا.',
         'ماذا لو لم تصلني السلعة أو وصلت مختلفة عن الوصف؟ افتح نزاعًا من صفحة «صفقاتي» وارفع الأدلة، ويبقى المبلغ محجوزًا حتى تحسمه الإدارة: استرداد للمشتري أو إفراج للبائع.',
         'ما خيارات الشحن عند الشراء؟ تختار بين الشحن عن طريق التطبيق برسوم تظهر قبل التأكيد، أو الاتفاق مع البائع على الشحن/الاستلام دون رسوم شحن في التطبيق.',
-        'ما «خدمات النقل»؟ قسم لسطحات نقل السيارات وسيارات نقل العفش ونقل الحيوانات والنقل العام؛ تطلب الخدمة ويقبلها المزود بسعر متفق عليه، وعمولة المنصة عليها 5%.',
+        'ما «خدمات النقل»؟ قسم لسطحات نقل السيارات وسيارات نقل العفش ونقل الحيوانات والنقل العام؛ تطلب الخدمة ويقبلها المزود بسعر متفق عليه، وهي مجانًا في البداية بدون عمولة من المنصة.',
         'هل يظهر رقم جوالي للآخرين؟ لا، الرقم مخفي افتراضيًا؛ ومن «متجري» تقدر تفعّل إظهاره فيظهر زرّا الاتصال وواتساب في إعلاناتك، وتقدر تخفيه في أي وقت.',
         'كيف تعمل إعلانات الوظائف؟ للتواصل فقط داخل التطبيق، بلا دفع ضمان ولا عروض سعر، ولا تدفع أي مبلغ مقابل التوظيف.',
         'متى أقيّم الطرف الآخر؟ بعد إتمام الصفقة فقط، فكل تقييم مرتبط بصفقة مكتملة فعلًا.',
@@ -1341,7 +1342,7 @@ function createApp(options = {}) {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', ...res._secHeaders });
       return res.end('<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">'
         + '<meta name="viewport" content="width=device-width, initial-scale=1"><title>' + escHtml(title) + ' — غالي</title>'
-        + '<link rel="stylesheet" href="/styles.css?v=37"></head><body>'
+        + '<link rel="stylesheet" href="/styles.css?v=38"></head><body>'
         + '<header><div class="header-inner"><div class="brand-row"><img class="brand-mark brand-logo" src="/icon-192.png" alt="شعار غالي" width="62" height="62"><div><div class="logo">غالي<span class="logo-dot">.</span></div><div class="tagline">بيع واشترِ بضمان</div></div></div></div></header>'
         + '<main><div class="panel"><h2>' + escHtml(title) + '</h2>'
         + '<div class="msg err">⚠️ مسودة للنسخة التجريبية — تحتاج مراجعة واعتمادًا قانونيًا قبل الإنتاج الحقيقي، والدفع حاليًا محاكاة بدون فلوس حقيقية.</div>'
@@ -1796,7 +1797,10 @@ function createApp(options = {}) {
       request.commissionAmount = round2(agreedPrice * TRANSPORT_COMMISSION_RATE);
       request.providerNet = round2(agreedPrice - request.commissionAmount);
       notify(request.customerId, 'transport', '✅ قبل ' + u.name + ' طلب النقل «' + request.what + '» من ' + request.fromCity
-        + ' إلى ' + request.toCity + ' بسعر متفق عليه ' + agreedPrice + ' ر.س. عمولة المنصة 5% = ' + request.commissionAmount
+        + ' إلى ' + request.toCity + ' بسعر متفق عليه ' + agreedPrice + ' ر.س. '
+        + (TRANSPORT_COMMISSION_RATE > 0
+          ? 'عمولة المنصة ' + Math.round(TRANSPORT_COMMISSION_RATE * 10000) / 100 + '% = ' + request.commissionAmount
+          : 'خدمات النقل مجانًا في البداية، عمولة المنصة 0% = ' + request.commissionAmount)
         + ' ر.س، وصافي مقدم النقل ' + request.providerNet + ' ر.س (محاكاة — لا دفع حقيقي الآن).', request.id);
       persist();
       return send(res, 200, { ok: true, request: publicTransportRequest(request), simulated: true });
