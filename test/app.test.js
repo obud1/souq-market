@@ -299,13 +299,13 @@ test('v2: إعلان مميز يظهر أولًا وإيراده منفصل في
   const beforeStats = await req('/api/admin/stats', { admin: ADMIN });
   const feat = await req(`/api/listings/${a.id}/feature`, { method: 'POST', token: seller, body: { days: 7 } });
   assert.equal(feat.status, 200);
-  assert.equal(feat.data.fee, 140); // 7 أيام × 20 ر.س
+  assert.equal(feat.data.fee, 29); // باقة أسبوع (7 أيام) = 29 ر.س
   assert.equal(feat.data.listing.featured, true);
   const list = await req('/api/listings?q=' + encodeURIComponent('تمييز فريد'));
   assert.equal(list.data.listings[0].id, a.id); // المميز الأقدم قبل الأحدث
   assert.equal(list.data.listings[0].featured, true);
   const afterStats = await req('/api/admin/stats', { admin: ADMIN });
-  assert.equal(afterStats.data.featuredRevenue - beforeStats.data.featuredRevenue, 140);
+  assert.equal(afterStats.data.featuredRevenue - beforeStats.data.featuredRevenue, 29);
   assert.ok(afterStats.data.transactions.some(t => t.type === 'featured_fee' && t.listingId === a.id));
   // غير المالك لا يميّز
   const other = await makeUser('other.feat', 'غير مالك');
@@ -654,10 +654,10 @@ test('v4: كوبون على الشحن فقط ومنع التكرار والان
   assert.equal((await req('/api/orders', { method: 'POST', token: buyer2, body: { listingId: ad2.id, deliveryMethod: 'shipping', couponCode: 'OLD10' } })).status, 400);
   // كوبون تمييز بمبلغ ثابت
   await req('/api/admin/coupons', { method: 'POST', admin: ADMIN, body: { code: 'FEAT40', type: 'fixed', value: 40, appliesTo: 'featured', maxUses: 5, expiresInDays: 30 } });
-  const feat = await req(`/api/listings/${ad2.id}/feature`, { method: 'POST', token: seller, body: { days: 7, couponCode: 'FEAT40' } });
-  assert.equal(feat.data.grossFee, 140);
+  const feat = await req(`/api/listings/${ad2.id}/feature`, { method: 'POST', token: seller, body: { packageId: 'month', couponCode: 'FEAT40' } });
+  assert.equal(feat.data.grossFee, 49); // باقة شهر
   assert.equal(feat.data.couponDiscount, 40);
-  assert.equal(feat.data.fee, 100);
+  assert.equal(feat.data.fee, 9);
   const stats = await req('/api/admin/stats', { admin: ADMIN });
   assert.ok(stats.data.couponDiscounts >= 55);
   assert.ok(stats.data.coupons.some(c => c.code === 'SHIP50' && c.usedCount === 1));
@@ -715,7 +715,7 @@ test('v4: صفحة مشاركة وPWA وبيانات وصفية', async () => {
   }
   const sw = await fetch(base + '/sw.js');
   assert.equal(sw.status, 200);
-  assert.match(await sw.text(), /ghali-v36/);
+  assert.match(await sw.text(), /ghali-v37/);
   const home = await (await fetch(base + '/')).text();
   assert.match(home, /manifest\.webmanifest/);
   assert.match(home, /rel="apple-touch-icon" href="\/apple-touch-icon\.png"/);
@@ -1029,7 +1029,7 @@ test('v6: إخفاء التجريبية بعد الحقيقي ومنع التك�
   assert.equal(list.data.demoListingsHidden, true);
   assert.ok(list.data.listings.length >= 1);
   assert.ok(list.data.listings.every(l => !l.isSeed && !String(l.id).startsWith('seed-')));
-  const js = await (await fetch(base + '/app.js?v=36')).text();
+  const js = await (await fetch(base + '/app.js?v=37')).text();
   assert.doesNotMatch(js, /id="publishAt"|جدولة النشر|وقت النشر المجدول/);
   assert.match(js, /submitPostBtn/);
   assert.match(js, /btn\.disabled = true/);
@@ -1071,10 +1071,10 @@ test('v6: صور المحادثة وإعلانات مشابهة وواتساب �
   assert.ok(convList.data.conversations.some(c => c.id === conv.id && c.lastMessage === '📷 صورة'));
 
   const home = await (await fetch(base + '/')).text();
-  assert.match(home, /styles\.css\?v=36/);
-  assert.match(home, /app\.js\?v=36/);
+  assert.match(home, /styles\.css\?v=37/);
+  assert.match(home, /app\.js\?v=37/);
   assert.match(home, /كيف يعمل الضمان/);
-  const js = await (await fetch(base + '/app.js?v=36')).text();
+  const js = await (await fetch(base + '/app.js?v=37')).text();
   assert.match(js, /سلع مشابهة/);
   assert.match(js, /whatsapp-btn/);
   assert.match(js, /شارك الإعلان في واتساب/);
@@ -1134,7 +1134,7 @@ test('شركات السيارات وموديلاتها: بيانات وفلتر�
   assert.ok(byCustom.data.listings.some(l => l.id === custom.id));
 
   // الواجهة: اختيار متسلسل في النشر/التعديل والفلاتر، بلا جدولة، أصول v11
-  const js = await (await fetch(base + '/app.js?v=36')).text();
+  const js = await (await fetch(base + '/app.js?v=37')).text();
   assert.match(js, /carBrandSelectHtml/);
   assert.match(js, /carModelSelectHtml/);
   assert.match(js, /carSpecChanged/);
@@ -1145,9 +1145,9 @@ test('شركات السيارات وموديلاتها: بيانات وفلتر�
   assert.doesNotMatch(js, /id="publishAt"|وقت النشر المجدول/);
   assert.doesNotMatch(js, /\?\.|\?\?|catch \{/);
   const home = await (await fetch(base + '/')).text();
-  assert.match(home, /styles\.css\?v=36/);
-  assert.match(home, /app\.js\?v=36/);
-  assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v36/);
+  assert.match(home, /styles\.css\?v=37/);
+  assert.match(home, /app\.js\?v=37/);
+  assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v37/);
   assert.equal((await req('/health')).data.version, 8);
 });
 
@@ -1211,7 +1211,7 @@ test('الأقسام الثلاثة عشر ومواصفاتها وإخفاء أ�
   }
 
   // الواجهة: 13 قسمًا وتنبيهات الأقسام الجديدة وأصول v12، بلا قسم «أخرى»
-  const js = await (await fetch(base + '/app.js?v=36')).text();
+  const js = await (await fetch(base + '/app.js?v=37')).text();
   for (const name of ['سيارات', 'أجهزة', 'حيوانات', 'عقارات', 'أثاث', 'مستحضرات تجميل', 'معدات', 'أواني منزلية', 'ملابس وأزياء', 'ساعات ومجوهرات', 'ألعاب إلكترونية', 'خدمات', 'وظائف']) assert.match(js, new RegExp(name));
   assert.doesNotMatch(js, /id:'other'/);
   assert.match(js, /المنتجات المقلدة قد تضر البشرة/);
@@ -1221,9 +1221,9 @@ test('الأقسام الثلاثة عشر ومواصفاتها وإخفاء أ�
   assert.match(js, /الوظائف للإعلانات والتواصل فقط/);
   assert.doesNotMatch(js, /\?\.|\?\?|catch \{/);
   const home = await (await fetch(base + '/')).text();
-  assert.match(home, /styles\.css\?v=36/);
-  assert.match(home, /app\.js\?v=36/);
-  assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v36/);
+  assert.match(home, /styles\.css\?v=37/);
+  assert.match(home, /app\.js\?v=37/);
+  assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v37/);
 });
 
 test('بيانات قسم أخرى القديمة محفوظة لكن مخفية، والوظائف والسيارة الحقيقية ظاهرتان', async () => {
@@ -1274,7 +1274,7 @@ test('الوظائف: لا شراء بالضمان ولا عروض، ولا مز
   const conv = await req('/api/conversations', { method: 'POST', token: seeker, body: { listingId: job.data.listing.id } });
   assert.equal(conv.status, 200);
   // واجهة الأقسام v28: لا مزاد رسمي في أي قسم، تسمية سعر مناسبة لكل قسم، والسوم في التعليقات
-  const js = await (await fetch(base + '/app.js?v=36')).text();
+  const js = await (await fetch(base + '/app.js?v=37')).text();
   for (const marker of ["'الراتب/المقابل (ريال)'", "'الراتب والوصف'", "'سعر الخدمة (ريال)'", "'سعر الخدمة والوصف'",
     "'نشر الخدمة الآن'", "'السعر/الإيجار (ريال)'",
     "'سعر السيارة (ريال)'", "'سعر الحيوان (ريال)'",
@@ -1309,12 +1309,12 @@ test('الوظائف: لا شراء بالضمان ولا عروض، ولا مز
 });
 
 test('عارض الصور بملء الشاشة: معرض الإعلان وبطاقة ومحادثة وأدلة، وأصول v15', async () => {
-  const js = await (await fetch(base + '/app.js?v=36')).text();
-  const css = await (await fetch(base + '/styles.css?v=36')).text();
+  const js = await (await fetch(base + '/app.js?v=37')).text();
+  const css = await (await fetch(base + '/styles.css?v=37')).text();
   const home = await (await fetch(base + '/')).text();
-  assert.match(home, /styles\.css\?v=36/);
-  assert.match(home, /app\.js\?v=36/);
-  assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v36/);
+  assert.match(home, /styles\.css\?v=37/);
+  assert.match(home, /app\.js\?v=37/);
+  assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v37/);
   // العارض نفسه: إغلاق، أسهم، عداد عربي، سحب، لوحة مفاتيح، إغلاق بالضغط خارج الصورة، منع قائمة السياق
   for (const marker of ['lightbox-close', 'lightbox-prev', 'lightbox-next', 'lightbox-counter', 'arabicNum',
     'touchstart', 'touchend', "e.key === 'Escape'", "e.key === 'ArrowLeft'", "e.key === 'ArrowRight'",
@@ -1341,7 +1341,7 @@ test('أمان: رؤوس حماية وكوكي جلسة HttpOnly وخروج وت
   assert.equal(home.headers.get('x-frame-options'), 'DENY');
   assert.ok(home.headers.get('referrer-policy'));
   assert.ok(home.headers.get('permissions-policy'));
-  const js = await (await fetch(base + '/app.js?v=36')).text();
+  const js = await (await fetch(base + '/app.js?v=37')).text();
   assert.doesNotMatch(js, /storageSet\('souqToken'/);
   assert.doesNotMatch(js, /sessionStorage/);
 
@@ -1405,4 +1405,64 @@ test('أمان: لا تسريب جلسات في النسخة الاحتياطي�
     body: { title: 'سعر ضخم', category: 'cars', city: 'الرياض', price: 999999999, description: '' } })).status, 400);
   const pub = JSON.stringify((await req('/api/listings')).data);
   assert.doesNotMatch(pub, /pwHash|tokenHash|submissionKey/);
+});
+
+
+test('v37: باقات التمييز يوم/أسبوع/شهر/سنة بسعر السيرفر وكوبونات محدودة بالرسوم', async () => {
+  const meta = await req('/api/meta');
+  assert.deepEqual(meta.data.featuredPackages, [
+    { id: 'day', days: 1, price: 9, label: 'يوم واحد' },
+    { id: 'week', days: 7, price: 29, label: 'أسبوع (7 أيام)' },
+    { id: 'month', days: 30, price: 49, label: 'شهر (30 يومًا)' },
+    { id: 'year', days: 365, price: 299, label: 'سنة (365 يومًا)' },
+  ]);
+  assert.equal(meta.data.featuredPricePerDay, undefined);
+  const seller = await makeUser('seller.packages', 'بائع باقات');
+  const mk = async (title) => (await req('/api/listings', { method: 'POST', token: seller,
+    body: { title, category: 'electronics', city: 'الرياض', price: 100, description: '' } })).data.listing;
+  for (const pkg of meta.data.featuredPackages) {
+    const ad = await mk('باقة تمييز ' + pkg.id);
+    const before = now;
+    // سعر مرسل من العميل يجب تجاهله تمامًا
+    const feat = await req(`/api/listings/${ad.id}/feature`, { method: 'POST', token: seller,
+      body: { packageId: pkg.id, price: 1, fee: 1 } });
+    assert.equal(feat.status, 200, pkg.id);
+    assert.equal(feat.data.grossFee, pkg.price, pkg.id);
+    assert.equal(feat.data.fee, pkg.price, pkg.id);
+    assert.equal(feat.data.days, pkg.days, pkg.id);
+    assert.equal(feat.data.package.id, pkg.id);
+    assert.equal(feat.data.demo, true);
+    assert.equal(feat.data.listing.featuredUntil, before + pkg.days * 24 * 3600e3, pkg.id);
+  }
+  const ad = await mk('باقة تمييز مرفوضة');
+  assert.equal((await req(`/api/listings/${ad.id}/feature`, { method: 'POST', token: seller, body: { days: 3 } })).status, 400);
+  assert.equal((await req(`/api/listings/${ad.id}/feature`, { method: 'POST', token: seller, body: { packageId: 'bogus' } })).status, 400);
+  assert.equal((await req(`/api/listings/${ad.id}/feature`, { method: 'POST', token: seller, body: { packageId: 'week', days: 30 } })).status, 400);
+  // كوبون ثابت أكبر من رسوم باقة اليوم: الخصم يُحدّ بالرسوم فلا يصير السعر سالبًا
+  await req('/api/admin/coupons', { method: 'POST', admin: ADMIN, body: { code: 'FEATCAP', type: 'fixed', value: 40, appliesTo: 'featured', maxUses: 5, expiresInDays: 30 } });
+  const capped = await req(`/api/listings/${ad.id}/feature`, { method: 'POST', token: seller, body: { packageId: 'day', couponCode: 'FEATCAP' } });
+  assert.equal(capped.data.grossFee, 9);
+  assert.equal(capped.data.couponDiscount, 9);
+  assert.equal(capped.data.fee, 0);
+  // كوبون نسبة على باقة الشهر
+  await req('/api/admin/coupons', { method: 'POST', admin: ADMIN, body: { code: 'FEAT50', type: 'percent', value: 50, appliesTo: 'featured', maxUses: 5, expiresInDays: 30 } });
+  const seller2 = await makeUser('seller.packages2', 'بائع باقات ثانٍ');
+  const ad2 = (await req('/api/listings', { method: 'POST', token: seller2,
+    body: { title: 'باقة تمييز نسبة', category: 'electronics', city: 'الرياض', price: 100, description: '' } })).data.listing;
+  const pct = await req(`/api/listings/${ad2.id}/feature`, { method: 'POST', token: seller2, body: { packageId: 'month', couponCode: 'FEAT50' } });
+  assert.equal(pct.data.grossFee, 49);
+  assert.equal(pct.data.couponDiscount, 24.5);
+  assert.equal(pct.data.fee, 24.5);
+  // الواجهة: اختيار باقة من صفحة الإعلان، ولا سعر يومي قديم
+  const js = await (await fetch(base + '/app.js?v=37')).text();
+  assert.match(js, /id="featuredPackage"/);
+  assert.match(js, /featuredPackageOptions/);
+  assert.match(js, /سنة \(365 يومًا\)/);
+  assert.match(js, /packageId: pkg\.id/);
+  assert.doesNotMatch(js, /featuredPricePerDay/);
+  const home = await (await fetch(base + '/')).text();
+  assert.match(home, /app\.js\?v=37/);
+  assert.match(home, /styles\.css\?v=37/);
+  assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v37/);
+  assert.match(await (await fetch(base + '/faq')).text(), /سنة \(365 يومًا\) 299 ريالًا/);
 });

@@ -36,6 +36,13 @@ const isVisibleCategory = (id) => VISIBLE_CATEGORY_IDS.includes(id);
 // والناس تزايد/تسوم في التعليقات، والشراء أو قبول العرض يتم بالضمان.
 const NO_AUCTION_CATEGORIES = CATEGORIES.map(c => c.id);
 const NO_AUCTION_ERROR = 'لا يوجد مزاد رسمي في غالي — انشر إعلانك بسعر ثابت، والناس تزايد/تسوم في التعليقات، والشراء أو قبول العرض يتم بالضمان';
+// v37: باقات تمييز الإعلان (دفع محاكاة) — السعر والمدة من السيرفر فقط، لا من العميل.
+const FEATURED_PACKAGES = [
+  { id: 'day', days: 1, price: 9, label: 'يوم واحد' },
+  { id: 'week', days: 7, price: 29, label: 'أسبوع (7 أيام)' },
+  { id: 'month', days: 30, price: 49, label: 'شهر (30 يومًا)' },
+  { id: 'year', days: 365, price: 299, label: 'سنة (365 يومًا)' },
+];
 // v35: كلمات محظورة افتراضية — دفع خارج المنصة + شتائم شائعة (منها شتائم الأم والأب).
 // تُدمج مرة واحدة في الإعدادات المخزنة (علامة الإصدار أدناه) دون مسح قائمة الأدمن،
 // وبعد الدمج يستطيع الأدمن حذف أي عبارة فلا تعود عند إعادة التشغيل.
@@ -377,8 +384,6 @@ function createApp(options = {}) {
   const clampNum = (v, lo, hi, dflt) => { const n = Number(v); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : dflt; };
   const commissionRate = clampNum(options.commissionRate != null ? options.commissionRate
     : (process.env.COMMISSION_RATE != null ? process.env.COMMISSION_RATE : 0.02), 0, 0.5, 0.02);
-  const featuredPricePerDay = options.featuredPricePerDay != null ? options.featuredPricePerDay
-    : (process.env.FEATURED_PRICE_PER_DAY != null ? clampNum(process.env.FEATURED_PRICE_PER_DAY, 0, 10000, 20) : 20);
   const adminToken = options.adminToken != null ? options.adminToken : (process.env.ADMIN_TOKEN || '');
   const shippingFee = options.shippingFee != null ? options.shippingFee
     : (process.env.SHIPPING_FEE != null ? clampNum(process.env.SHIPPING_FEE, 0, 10000, 30) : 30);
@@ -1244,7 +1249,7 @@ function createApp(options = {}) {
     }
     if (method === 'GET' && p === '/sw.js') {
       res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Service-Worker-Allowed': '/', 'Cache-Control': 'no-cache', ...res._secHeaders });
-      return res.end("const C='ghali-v36';self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(['/','/app.js?v=36','/styles.css?v=36','/manifest.webmanifest','/icon-192.png','/icon-512.png','/favicon.png'])).then(()=>self.skipWaiting()))});"
+      return res.end("const C='ghali-v37';self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(['/','/app.js?v=37','/styles.css?v=37','/manifest.webmanifest','/icon-192.png','/icon-512.png','/favicon.png'])).then(()=>self.skipWaiting()))});"
         + "self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});"
         + "self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||e.request.url.includes('/api/'))return;e.respondWith(fetch(e.request).then(r=>{const cp=r.clone();caches.open(C).then(c=>c.put(e.request,cp));return r}).catch(()=>caches.match(e.request)))})");
     }
@@ -1275,7 +1280,7 @@ function createApp(options = {}) {
         + '<meta property="og:image" content="' + escHtml(img) + '">'
         + '<meta name="twitter:card" content="summary_large_image">'
         + '<link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/favicon.png" type="image/png"><link rel="apple-touch-icon" href="/apple-touch-icon.png">'
-        + '<link rel="stylesheet" href="/styles.css?v=36"></head><body>'
+        + '<link rel="stylesheet" href="/styles.css?v=37"></head><body>'
         + '<header><div class="header-inner"><div class="brand-row"><img class="brand-mark brand-logo" src="/icon-192.png" alt="شعار غالي" width="62" height="62"><div><div class="logo">غالي<span class="logo-dot">.</span></div><div class="tagline">بيع واشترِ بضمان</div></div></div></div></header>'
         + '<main><div class="panel"><div class="big-icon">' + escHtml(l.icon) + '</div>'
         + '<h2>' + escHtml(l.title) + '</h2><div class="price" style="font-size:26px">' + l.price + ' ر.س</div>'
@@ -1317,7 +1322,7 @@ function createApp(options = {}) {
       '/escrow-policy': ['سياسة الضمان والاسترداد والنزاعات', ['يُحجز مبلغ الشاري عند المنصة ولا يُحوَّل للبائع إلا بعد تأكيد الاستلام أو انتهاء مهلة التأكيد (3 أيام بعد الشحن) دون نزاع، وعند الإفراج تُخصم عمولة المنصة البالغة 2% من سعر السلعة قبل تحويل صافي البائع.', 'قبل الشحن يستطيع الشاري الإلغاء واسترداد كامل المبلغ. بعد الشحن يكون الطريق هو فتح نزاع مع رفع الأدلة والتعليقات.', 'في النزاع يبقى المبلغ محجوزًا حتى تحسمه الإدارة: إفراج للبائع بعد خصم عمولة المنصة البالغة 2% من سعر السلعة، أو استرداد كامل للشاري. قرار الإدارة مبني على الأدلة المقدمة من الطرفين.', 'الكوبونات تخصم من رسوم الشحن/التمييز فقط ولا تمس سعر البائع، والكوبون المستهلك في صفقة مستردة يبقى مستهلكًا.']],
       '/privacy': ['سياسة الخصوصية', ['نجمع الحد الأدنى لتشغيل الخدمة: بيانات الحساب والإعلانات والمحادثات والصفقات وسجل المعاملات.', 'لا نبيع بيانات المستخدمين، ولا تظهر بيانات التواصل الخاصة للطرف الآخر؛ التواصل داخل التطبيق.', 'أدلة النزاع والصور تُستخدم لمراجعة الإدارة وحسم النزاعات فقط، ويجب تحديد مدة احتفاظ بها قبل الإنتاج.']],
       '/faq': ['الأسئلة الشائعة', [
-        'هل نشر الإعلان مجاني؟ نعم، النشر مجاني ضمن الحد المجاني، وتمييز الإعلان واشتراك المتجر اختياريان.',
+        'هل نشر الإعلان مجاني؟ نعم، النشر مجاني ضمن الحد المجاني. تمييز الإعلان اختياري بباقات: يوم واحد 9 ريالات، أسبوع (7 أيام) 29 ريالًا، شهر (30 يومًا) 49 ريالًا، سنة (365 يومًا) 299 ريالًا (دفع محاكاة حاليًا)، واشتراك المتجر اختياري.',
         'كيف يحميني الضمان؟ فلوسك محجوزة عند المنصة ولا تصل للبائع حتى تؤكد الاستلام أو تنتهي المهلة دون نزاع.',
         'كم عمولة المنصة؟ 2% من سعر السلعة، تُخصم من المبلغ المحجوز قبل تحويل صافي البائع؛ فبيع بـ1000 ريال عمولته 20 ريالًا.',
         'متى يصل المبلغ للبائع؟ بعد تأكيد المشتري الاستلام من صفحة «صفقاتي»، ومهلة التأكيد 3 أيام بعد الشحن؛ فإن انتهت دون تأكيد أو نزاع اكتملت الصفقة تلقائيًا.',
@@ -1336,7 +1341,7 @@ function createApp(options = {}) {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', ...res._secHeaders });
       return res.end('<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">'
         + '<meta name="viewport" content="width=device-width, initial-scale=1"><title>' + escHtml(title) + ' — غالي</title>'
-        + '<link rel="stylesheet" href="/styles.css?v=36"></head><body>'
+        + '<link rel="stylesheet" href="/styles.css?v=37"></head><body>'
         + '<header><div class="header-inner"><div class="brand-row"><img class="brand-mark brand-logo" src="/icon-192.png" alt="شعار غالي" width="62" height="62"><div><div class="logo">غالي<span class="logo-dot">.</span></div><div class="tagline">بيع واشترِ بضمان</div></div></div></div></header>'
         + '<main><div class="panel"><h2>' + escHtml(title) + '</h2>'
         + '<div class="msg err">⚠️ مسودة للنسخة التجريبية — تحتاج مراجعة واعتمادًا قانونيًا قبل الإنتاج الحقيقي، والدفع حاليًا محاكاة بدون فلوس حقيقية.</div>'
@@ -1347,7 +1352,7 @@ function createApp(options = {}) {
     }
     if (p === '/health') return send(res, 200, { ok: true, app: 'ghali-market', version: APP_VERSION,
       persistence: { mode: persistence.mode, ready: persistence.ready, degraded: !!persistence.lastError } });
-    if (p === '/api/meta') return send(res, 200, { categories: CATEGORIES, cities: CITIES, commissionRate, featuredPricePerDay, shippingFee, shippingMethodLabels: SHIPPING_METHOD_LABELS, transportTypes: TRANSPORT_TYPES, transportCommissionRate: TRANSPORT_COMMISSION_RATE, noAuctionCategories: NO_AUCTION_CATEGORIES, auctionEnabled: false, storePricePerMonth, freeListingLimit, storeListingLimit, maxImages: null, maxImageBytes: MAX_IMAGE_BYTES, googleEnabled, passwordResetEnabled: !!(brevoApiKey && isValidEmail(mailFrom) && fetchImpl), persistenceMode: persistence.mode,
+    if (p === '/api/meta') return send(res, 200, { categories: CATEGORIES, cities: CITIES, commissionRate, featuredPackages: FEATURED_PACKAGES, shippingFee, shippingMethodLabels: SHIPPING_METHOD_LABELS, transportTypes: TRANSPORT_TYPES, transportCommissionRate: TRANSPORT_COMMISSION_RATE, noAuctionCategories: NO_AUCTION_CATEGORIES, auctionEnabled: false, storePricePerMonth, freeListingLimit, storeListingLimit, maxImages: null, maxImageBytes: MAX_IMAGE_BYTES, googleEnabled, passwordResetEnabled: !!(brevoApiKey && isValidEmail(mailFrom) && fetchImpl), persistenceMode: persistence.mode,
       specFields: SPEC_FIELDS, carMakes: CAR_MAKES, preModeration: !!store.settings.preModeration, version: APP_VERSION, demo: true });
 
     // ---- الحسابات ----
@@ -2230,8 +2235,16 @@ function createApp(options = {}) {
       if (listing.sellerId !== u.id) return send(res, 403, { error: 'صاحب الإعلان فقط يميّزه' });
       if (listing.status !== 'active') return send(res, 409, { error: 'الإعلان غير نشط' });
       const b = await readBody(req) || {};
-      const days = Math.min(30, Math.max(1, Math.round(Number(b.days) || 7)));
-      const grossFee = round2(days * featuredPricePerDay);
+      // الباقة من قائمة السيرفر فقط: أي سعر/مدة يرسلها العميل لا تُعتمد،
+      // والمدة المقبولة هي مدد الباقات فقط (1/7/30/365) توافقًا مع العملاء القدامى.
+      let pkg = null;
+      if (b.packageId != null && b.packageId !== '') pkg = FEATURED_PACKAGES.find(x => x.id === String(b.packageId)) || null;
+      else if (b.days != null && b.days !== '') pkg = FEATURED_PACKAGES.find(x => x.days === Number(b.days)) || null;
+      else pkg = FEATURED_PACKAGES.find(x => x.id === 'week');
+      if (!pkg || (b.packageId && b.days != null && b.days !== '' && Number(b.days) !== pkg.days))
+        return send(res, 400, { error: 'اختر باقة تمييز صحيحة: يوم واحد 9 ريالات، أسبوع (7 أيام) 29 ريالًا، شهر (30 يومًا) 49 ريالًا، أو سنة (365 يومًا) 299 ريالًا' });
+      const days = pkg.days;
+      const grossFee = round2(pkg.price);
       let fee = grossFee, featCoupon = null, featDiscount = 0;
       if (b.couponCode) {
         const found = findCoupon(b.couponCode, u.id, 'featured');
@@ -2242,11 +2255,11 @@ function createApp(options = {}) {
       }
       const from = Math.max(nowFn(), listing.featuredUntil || 0);
       listing.featuredUntil = from + days * 24 * 3600e3;
-      ledger({ listingId: listing.id, type: 'featured_fee', amount: fee, note: 'تمييز إعلان «' + listing.title + '» ' + days + ' أيام' + (featDiscount ? ' بعد خصم كوبون ' + featCoupon.code + ' بمبلغ ' + featDiscount + ' ر.س من ' + grossFee : '') + ' (دفع محاكاة)' });
+      ledger({ listingId: listing.id, type: 'featured_fee', amount: fee, note: 'تمييز إعلان «' + listing.title + '» باقة ' + pkg.label + (featDiscount ? ' بعد خصم كوبون ' + featCoupon.code + ' بمبلغ ' + featDiscount + ' ر.س من ' + grossFee : '') + ' (دفع محاكاة)' });
       if (featCoupon) { markCouponUsed(featCoupon, u.id);
         ledger({ listingId: listing.id, type: 'coupon_discount', amount: featDiscount, note: 'خصم كوبون ' + featCoupon.code + ' على رسوم التمييز فقط (محاكاة)' }); }
       persist();
-      return send(res, 200, { listing: publicListing(listing), fee, grossFee, couponDiscount: featDiscount, days, demo: true });
+      return send(res, 200, { listing: publicListing(listing), fee, grossFee, couponDiscount: featDiscount, days, package: pkg, demo: true });
     }
     // تعليقات الإعلان (v8)
     const commentMatch = p.match(/^\/api\/listings\/([\w-]+)\/comments$/);
@@ -2679,7 +2692,7 @@ function createApp(options = {}) {
         const disputeRate = store.orders.length ? Math.round(disputedEver / store.orders.length * 1000) / 10 : null;
         const completionRate = decidedOrders ? Math.round(completed.length / decidedOrders * 1000) / 10 : null;
         return send(res, 200, {
-          commissionRate, featuredPricePerDay, shippingFee, storePricePerMonth,
+          commissionRate, featuredPackages: FEATURED_PACKAGES, shippingFee, storePricePerMonth,
           totalSales: completed.reduce((s, o) => s + o.amount, 0),
           totalCommission, featuredRevenue, storeRevenue,
           totalRevenue: round2(totalCommission + featuredRevenue + storeRevenue),
