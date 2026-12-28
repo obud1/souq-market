@@ -1031,6 +1031,7 @@ async function orders() {
     اختيار الشحن: <b>${shippingMethodLabel(o)}</b>${shippingMethodOf(o) === 'agree' ? ' — تتفقان على من يتكفل بالشحن أو الاستلام، بدون رسوم شحن في التطبيق' : ''} • الدفع: ${o.paymentMethod === 'wallet' ? '👛 من محفظة الشاري' : '💳 مباشر بالمحاكاة'}<br>
     حالة الشحن: <b>${SHIP_STATUS[o.shippingStatus] || o.shippingStatus}</b><br>
     سعر السلعة: <b>${money(o.amount)}</b>${o.shippingFee ? ' + شحن ' + money(o.shippingFee) : ''}${o.couponDiscount ? ' − خصم كوبون ' + esc(o.couponCode || '') + ' على الشحن ' + money(o.couponDiscount) : ''} = المحجوز <b>${money(o.totalHeld)}</b> • عمولة المنصة ${pctText(o.commissionRate)}%: <b>${money(o.commission)}</b> • صافي البائع لمحفظته: <b>${money(o.sellerPayout)}</b>
+    ${o.role === 'seller' ? '<br>🏦 بعد تأكيد المشتري الاستلام يصل صافي مبلغك إلى حسابك البنكي خلال 1 إلى 3 أيام عمل (بعد تفعيل الدفع الحقيقي؛ حاليًا الدفع محاكاة).' : ''}
     ${o.confirmDeadline && o.status === 'shipped' ? `<br>⏰ مهلة تأكيد الاستلام حتى: ${new Date(o.confirmDeadline).toLocaleString('ar-SA')}` : ''}
     ${o.disputeReason ? `<br>سبب النزاع: ${esc(o.disputeReason)}` : ''}
     ${o.status === 'disputed' ? `<div class="steps"><b>📎 أدلة النزاع وتعليقات الطرفين</b> — تراها الإدارة قبل الحسم.
