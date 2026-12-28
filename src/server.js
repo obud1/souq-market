@@ -1188,7 +1188,7 @@ function createApp(options = {}) {
     }
     if (method === 'GET' && p === '/sw.js') {
       res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Service-Worker-Allowed': '/', 'Cache-Control': 'no-cache', ...res._secHeaders });
-      return res.end("const C='ghali-v33';self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(['/','/app.js?v=33','/styles.css?v=33','/manifest.webmanifest','/icon-192.png','/icon-512.png','/favicon.png'])).then(()=>self.skipWaiting()))});"
+      return res.end("const C='ghali-v34';self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(['/','/app.js?v=34','/styles.css?v=34','/manifest.webmanifest','/icon-192.png','/icon-512.png','/favicon.png'])).then(()=>self.skipWaiting()))});"
         + "self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});"
         + "self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||e.request.url.includes('/api/'))return;e.respondWith(fetch(e.request).then(r=>{const cp=r.clone();caches.open(C).then(c=>c.put(e.request,cp));return r}).catch(()=>caches.match(e.request)))})");
     }
@@ -1219,7 +1219,7 @@ function createApp(options = {}) {
         + '<meta property="og:image" content="' + escHtml(img) + '">'
         + '<meta name="twitter:card" content="summary_large_image">'
         + '<link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/favicon.png" type="image/png"><link rel="apple-touch-icon" href="/apple-touch-icon.png">'
-        + '<link rel="stylesheet" href="/styles.css?v=33"></head><body>'
+        + '<link rel="stylesheet" href="/styles.css?v=34"></head><body>'
         + '<header><div class="header-inner"><div class="brand-row"><img class="brand-mark brand-logo" src="/icon-192.png" alt="شعار غالي" width="62" height="62"><div><div class="logo">غالي<span class="logo-dot">.</span></div><div class="tagline">بيع واشترِ بضمان</div></div></div></div></header>'
         + '<main><div class="panel"><div class="big-icon">' + escHtml(l.icon) + '</div>'
         + '<h2>' + escHtml(l.title) + '</h2><div class="price" style="font-size:26px">' + l.price + ' ر.س</div>'
@@ -1260,7 +1260,19 @@ function createApp(options = {}) {
       '/terms': ['شروط الاستخدام', ['باستخدامك «غالي» توافق على أن المنصة وسيط إعلانات وضمان بين الشاري والبائع، وأن البائع مسؤول عن صدق إعلانه وسلامة سلعته.', 'يُمنع نشر سلع ممنوعة أو مسروقة أو مضللة، ويحق للإدارة إخفاء أي إعلان مخالف وإيقاف الحسابات المسيئة.', 'عمولة المنصة تُخصم من المبلغ المحجوز قبل تحويل صافي البائع، ورسوم التمييز والمتجر والشحن تظهر قبل تأكيد أي عملية.']],
       '/escrow-policy': ['سياسة الضمان والاسترداد والنزاعات', ['يُحجز مبلغ الشاري عند المنصة ولا يُحوَّل للبائع إلا بعد تأكيد الاستلام أو انتهاء مهلة التأكيد (3 أيام بعد الشحن) دون نزاع.', 'قبل الشحن يستطيع الشاري الإلغاء واسترداد كامل المبلغ. بعد الشحن يكون الطريق هو فتح نزاع مع رفع الأدلة والتعليقات.', 'في النزاع يبقى المبلغ محجوزًا حتى تحسمه الإدارة: إفراج للبائع بعد خصم العمولة، أو استرداد كامل للشاري. قرار الإدارة مبني على الأدلة المقدمة من الطرفين.', 'الكوبونات تخصم من رسوم الشحن/التمييز فقط ولا تمس سعر البائع، والكوبون المستهلك في صفقة مستردة يبقى مستهلكًا.']],
       '/privacy': ['سياسة الخصوصية', ['نجمع الحد الأدنى لتشغيل الخدمة: بيانات الحساب والإعلانات والمحادثات والصفقات وسجل المعاملات.', 'لا نبيع بيانات المستخدمين، ولا تظهر بيانات التواصل الخاصة للطرف الآخر؛ التواصل داخل التطبيق.', 'أدلة النزاع والصور تُستخدم لمراجعة الإدارة وحسم النزاعات فقط، ويجب تحديد مدة احتفاظ بها قبل الإنتاج.']],
-      '/faq': ['الأسئلة الشائعة', ['كيف يحميني الضمان؟ فلوسك محجوزة عند المنصة ولا تصل للبائع حتى تؤكد الاستلام أو تنتهي المهلة دون نزاع.', 'كيف تضمن المنصة عمولتها؟ لأن المبلغ عندها أصلًا، فتخصم عمولتها قبل تحويل صافي البائع.', 'ماذا لو لم تصلني السلعة؟ افتح نزاعًا من صفحة صفقاتي وارفع الأدلة، ويبقى المبلغ محجوزًا حتى الحسم.', 'هل الدفع حقيقي الآن؟ لا، هذه نسخة تجريبية بالمحاكاة حتى التعاقد مع شركة دفع/ضمان مرخصة.']],
+      '/faq': ['الأسئلة الشائعة', [
+        'هل نشر الإعلان مجاني؟ نعم، النشر مجاني ضمن الحد المجاني، وتمييز الإعلان واشتراك المتجر اختياريان.',
+        'كيف يحميني الضمان؟ فلوسك محجوزة عند المنصة ولا تصل للبائع حتى تؤكد الاستلام أو تنتهي المهلة دون نزاع.',
+        'كم عمولة المنصة؟ 2% من سعر السلعة، تُخصم من المبلغ المحجوز قبل تحويل صافي البائع؛ فبيع بـ1000 ريال عمولته 20 ريالًا.',
+        'متى يصل المبلغ للبائع؟ بعد تأكيد المشتري الاستلام من صفحة «صفقاتي»، ومهلة التأكيد 3 أيام بعد الشحن؛ فإن انتهت دون تأكيد أو نزاع اكتملت الصفقة تلقائيًا.',
+        'ماذا لو لم تصلني السلعة أو وصلت مختلفة عن الوصف؟ افتح نزاعًا من صفحة «صفقاتي» وارفع الأدلة، ويبقى المبلغ محجوزًا حتى تحسمه الإدارة: استرداد للمشتري أو إفراج للبائع.',
+        'ما خيارات الشحن عند الشراء؟ تختار بين الشحن عن طريق التطبيق برسوم تظهر قبل التأكيد، أو الاتفاق مع البائع على الشحن/الاستلام دون رسوم شحن في التطبيق.',
+        'ما «خدمات النقل»؟ قسم لسطحات نقل السيارات وسيارات نقل العفش ونقل الحيوانات والنقل العام؛ تطلب الخدمة ويقبلها المزود بسعر متفق عليه، وعمولة المنصة عليها 5%.',
+        'هل يظهر رقم جوالي للآخرين؟ لا، الرقم مخفي افتراضيًا؛ ومن «متجري» تقدر تفعّل إظهاره فيظهر زرّا الاتصال وواتساب في إعلاناتك، وتقدر تخفيه في أي وقت.',
+        'كيف تعمل إعلانات الوظائف؟ للتواصل فقط داخل التطبيق، بلا دفع ضمان ولا عروض سعر، ولا تدفع أي مبلغ مقابل التوظيف.',
+        'متى أقيّم الطرف الآخر؟ بعد إتمام الصفقة فقط، فكل تقييم مرتبط بصفقة مكتملة فعلًا.',
+        'هل الدفع حقيقي الآن؟ لا، هذه نسخة تجريبية بالمحاكاة حتى التعاقد مع شركة دفع/ضمان مرخصة.',
+      ]],
     };
     if (method === 'GET' && legalPages[p]) {
       const [title, paras] = legalPages[p];
@@ -1268,7 +1280,7 @@ function createApp(options = {}) {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', ...res._secHeaders });
       return res.end('<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">'
         + '<meta name="viewport" content="width=device-width, initial-scale=1"><title>' + escHtml(title) + ' — غالي</title>'
-        + '<link rel="stylesheet" href="/styles.css?v=33"></head><body>'
+        + '<link rel="stylesheet" href="/styles.css?v=34"></head><body>'
         + '<header><div class="header-inner"><div class="brand-row"><img class="brand-mark brand-logo" src="/icon-192.png" alt="شعار غالي" width="62" height="62"><div><div class="logo">غالي<span class="logo-dot">.</span></div><div class="tagline">بيع واشترِ بضمان</div></div></div></div></header>'
         + '<main><div class="panel"><h2>' + escHtml(title) + '</h2>'
         + '<div class="msg err">⚠️ مسودة للنسخة التجريبية — تحتاج مراجعة واعتمادًا قانونيًا قبل الإنتاج الحقيقي، والدفع حاليًا محاكاة بدون فلوس حقيقية.</div>'
