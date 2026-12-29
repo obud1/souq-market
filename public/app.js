@@ -712,7 +712,7 @@ window.detail = async (id) => {
   </div>
   <section class="panel comments-section" aria-label="التعليقات">
     <div class="section-head"><h2>💬 التعليقات (${comments.length})</h2><span>زايد/سوم في التعليقات أو اسأل البائع هنا</span></div>
-    <div id="commentsList">${comments.length ? comments.map(c => commentHtml(c)).join('') : '<div class="empty">لا تعليقات بعد — اكتب أول سوم/سؤال للبائع هنا.</div>'}</div>
+    <div id="commentsList">${comments.length ? comments.map(c => commentHtml(c)).join('') : ''}</div>
     ${me ? `<label for="commentText">اكتب تعليقك</label><textarea id="commentText" rows="3" maxlength="500" placeholder="${catUi(l.category).commentPh}"></textarea>
     <button type="button" class="btn blue" onclick="postComment('${l.id}')">نشر التعليق</button>`
       : '<button type="button" class="btn blue" onclick="needLogin()">سجل الدخول للتعليق</button>'}
