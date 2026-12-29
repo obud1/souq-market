@@ -1632,18 +1632,24 @@ window.toggleAllListings = (btn) => {
   const label = btn.querySelector('.listings-toggle-label');
   if (label) label.textContent = open ? 'إخفاء ▴' : 'إظهار ▾';
 };
-// v54: سجل تدقيق إجراءات الأدمن — إخفاء صريح لحاوية الجدول كلها (hidden + display) حتى لا يبقى الجدول ظاهرًا
+// v55: سجل تدقيق إجراءات الأدمن — العنوان يبقى ظاهرًا والجدول المحدد تحته يختفي/يظهر
+// الحالة من aria-expanded + class صريحة، مع تفويض نقر احتياطي حتى يعمل الزر على الجوال دائمًا
 window.toggleAuditLog = (btn) => {
   const box = document.getElementById('auditLogList');
   if (!box || !btn) return;
-  const open = box.hidden;
+  const open = btn.getAttribute('aria-expanded') !== 'true';
   box.hidden = !open;
+  box.classList.toggle('open', open);
   box.style.display = open ? 'block' : 'none';
   btn.setAttribute('aria-expanded', open ? 'true' : 'false');
   btn.classList.toggle('open', open);
   const label = btn.querySelector('.audit-toggle-label');
   if (label) label.textContent = open ? 'إخفاء ▴' : 'إظهار ▾';
 };
+document.addEventListener('click', (e) => {
+  const btn = e.target && e.target.closest ? e.target.closest('[data-audit-toggle]') : null;
+  if (btn) window.toggleAuditLog(btn);
+});
 function admin() {
   app.innerHTML = `<div class="panel"><h2>👑 لوحة الأدمن</h2>
     <label>رمز الأدمن (ADMIN_TOKEN)</label><input id="at" type="password" value="" autocomplete="off">
@@ -1790,7 +1796,7 @@ window.loadAdmin = async () => {
       <div id="restoreOut"></div>
     </div>
     <div class="panel audit-list" style="margin-bottom:14px">
-      <button type="button" class="users-toggle-btn audit-toggle-btn" aria-expanded="false" aria-controls="auditLogList" onclick="toggleAuditLog(this)"><span>📜 سجل تدقيق إجراءات الأدمن (${(d.auditLog || []).length})</span><span class="users-toggle-label audit-toggle-label">إظهار ▾</span></button>
+      <button type="button" class="users-toggle-btn audit-toggle-btn" data-audit-toggle aria-expanded="false" aria-controls="auditLogList"><span>📜 سجل تدقيق إجراءات الأدمن (${(d.auditLog || []).length})</span><span class="users-toggle-label audit-toggle-label">إظهار ▾</span></button>
       <div id="auditLogList" hidden style="display:none">
       ${(d.auditLog || []).length ? `<table><tr><th>الإجراء</th><th>التفاصيل</th><th>الوقت</th></tr>
         ${d.auditLog.map(a => `<tr><td>${esc(a.action)}</td><td>${esc(a.detail)}</td><td>${new Date(a.at).toLocaleString('ar-SA')}</td></tr>`).join('')}</table>`
