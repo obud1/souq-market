@@ -1632,6 +1632,17 @@ window.toggleAllListings = (btn) => {
   const label = btn.querySelector('.listings-toggle-label');
   if (label) label.textContent = open ? 'إخفاء ▴' : 'إظهار ▾';
 };
+// v53: سجل تدقيق إجراءات الأدمن مخفي افتراضيًا خلف زر إظهار/إخفاء عشان ما ياخذش مساحة
+window.toggleAuditLog = (btn) => {
+  const box = document.getElementById('auditLogList');
+  if (!box || !btn) return;
+  const open = box.hidden;
+  box.hidden = !open;
+  btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  btn.classList.toggle('open', open);
+  const label = btn.querySelector('.audit-toggle-label');
+  if (label) label.textContent = open ? 'إخفاء ▴' : 'إظهار ▾';
+};
 function admin() {
   app.innerHTML = `<div class="panel"><h2>👑 لوحة الأدمن</h2>
     <label>رمز الأدمن (ADMIN_TOKEN)</label><input id="at" type="password" value="" autocomplete="off">
@@ -1777,10 +1788,14 @@ window.loadAdmin = async () => {
       <button class="btn red small" onclick="restoreBackup()">♻️ استعادة من ملف</button>
       <div id="restoreOut"></div>
     </div>
-    <h3>📜 سجل تدقيق إجراءات الأدمن</h3>
-    ${(d.auditLog || []).length ? `<table><tr><th>الإجراء</th><th>التفاصيل</th><th>الوقت</th></tr>
-      ${d.auditLog.map(a => `<tr><td>${esc(a.action)}</td><td>${esc(a.detail)}</td><td>${new Date(a.at).toLocaleString('ar-SA')}</td></tr>`).join('')}</table>`
-      : '<div class="empty">لا إجراءات أدمن مسجلة بعد</div>'}
+    <div class="panel audit-list" style="margin-bottom:14px">
+      <button type="button" class="users-toggle-btn audit-toggle-btn" aria-expanded="false" aria-controls="auditLogList" onclick="toggleAuditLog(this)"><span>📜 سجل تدقيق إجراءات الأدمن (${(d.auditLog || []).length})</span><span class="users-toggle-label audit-toggle-label">إظهار ▾</span></button>
+      <div id="auditLogList" hidden>
+      ${(d.auditLog || []).length ? `<table><tr><th>الإجراء</th><th>التفاصيل</th><th>الوقت</th></tr>
+        ${d.auditLog.map(a => `<tr><td>${esc(a.action)}</td><td>${esc(a.detail)}</td><td>${new Date(a.at).toLocaleString('ar-SA')}</td></tr>`).join('')}</table>`
+        : '<div class="empty">لا إجراءات أدمن مسجلة بعد</div>'}
+      </div>
+    </div>
     <h3>🧾 سجل المعاملات</h3>
     <table><tr><th>النوع</th><th>المبلغ</th><th>ملاحظة</th><th>الوقت</th></tr>
     ${d.transactions.map(tx => `<tr><td>${{ hold: 'حجز', commission: 'عمولة', payout: 'تحويل بائع', refund: 'استرداد', featured_fee: 'تمييز إعلان', store_fee: 'اشتراك متجر', coupon_discount: 'خصم كوبون' }[tx.type] || tx.type}</td><td>${money(tx.amount)}</td><td>${esc(tx.note)}</td><td>${new Date(tx.at).toLocaleString('ar-SA')}</td></tr>`).join('')}
