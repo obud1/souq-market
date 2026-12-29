@@ -29,7 +29,7 @@ async function req(base, p, opts) {
   return { status: r.status, data, text, headers: r.headers };
 }
 async function makeUser(base, email) {
-  assert.equal((await req(base, '/api/register', { method: 'POST', body: { name: 'مستخدم', email, password: 'secret123' } })).status, 201);
+  assert.equal((await req(base, '/api/register', { method: 'POST', body: { name: 'مستخدم', email, password: 'secret123', termsAccepted: true } })).status, 201);
   const login = await req(base, '/api/login', { method: 'POST', body: { email, password: 'secret123' } });
   assert.equal(login.status, 200);
   return login.data.token;
@@ -67,14 +67,14 @@ test('v7: صور إعلان مفتوحة العدد أكثر من 5، وسلع �
     const detail = await req(base, '/api/listings/' + created.data.listing.id);
     assert.ok(detail.data.similar.some(l => l.id === other.data.listing.id));
 
-    const js = await (await fetch(base + '/app.js?v=47')).text();
+    const js = await (await fetch(base + '/app.js?v=48')).text();
     assert.match(js, /سلع مشابهة/);
     assert.match(js, /عدد مفتوح/);
     assert.match(js, /pctText\(meta\.commissionRate\)/);
     assert.doesNotMatch(js, /عمولة المنصة 5%/);
     assert.doesNotMatch(js, /\?\./); // توافق متصفح أندرويد قديم
     const home = await (await fetch(base + '/')).text();
-    assert.match(home, /app\.js\?v=47/);
+    assert.match(home, /app\.js\?v=48/);
     assert.match(home, /المزيد/);
   } finally { app.server.close(); }
 });

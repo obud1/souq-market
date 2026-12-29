@@ -388,7 +388,8 @@ function needLogin() {
   <label for="rn">الاسم الظاهر</label><input id="rn" autocomplete="name" placeholder="مثال: عبود">
   <label for="re">الإيميل</label><input id="re" type="email" inputmode="email" autocomplete="email" placeholder="name@example.com">
   <label for="rp">كلمة المرور</label><input id="rp" type="password" autocomplete="new-password" placeholder="8 أحرف على الأقل">
-  <button class="btn blue btn-big" onclick="register()">إنشاء حساب والدخول فورًا</button></div>`;
+  <label class="phone-toggle terms-agree" for="termsAgree"><input id="termsAgree" type="checkbox" required aria-required="true"><span>أوافق على <a href="/terms" target="_blank" rel="noopener">شروط الاستخدام</a> و<a href="/privacy" target="_blank" rel="noopener">سياسة الخصوصية</a></span></label>
+  <div id="rm"></div><button class="btn blue btn-big" onclick="register()">إنشاء حساب والدخول فورًا</button></div>`;
 }
 window.login = async () => {
   try { const d = await api('/api/login', { method: 'POST', body: JSON.stringify({ email: $('#u').value, password: $('#p').value }) });
@@ -396,13 +397,20 @@ window.login = async () => {
     renderAuth(); refreshBadges(); show('home'); } catch (e) { $('#m').innerHTML = msg(e.message, false); }
 };
 window.register = async () => {
+  const termsEl = $('#termsAgree');
+  if (!termsEl || !termsEl.checked) {
+    const box = $('#rm') || $('#m');
+    if (box) box.innerHTML = msg('لازم توافق على شروط الاستخدام وسياسة الخصوصية لإنشاء الحساب', false);
+    if (termsEl) termsEl.focus();
+    return;
+  }
   try {
     const email = $('#re').value, password = $('#rp').value;
-    await api('/api/register', { method: 'POST', body: JSON.stringify({ name: $('#rn').value, email: email, password: password }) });
+    await api('/api/register', { method: 'POST', body: JSON.stringify({ name: $('#rn').value, email: email, password: password, termsAccepted: true }) });
     const d = await api('/api/login', { method: 'POST', body: JSON.stringify({ email: email, password: password }) });
     me = d.user;
     renderAuth(); refreshBadges(); show('home');
-  } catch (e) { $('#m').innerHTML = msg(e.message, false); }
+  } catch (e) { const box = $('#rm') || $('#m'); if (box) box.innerHTML = msg(e.message, false); }
 };
 window.showForgot = () => {
   const prefill = $('#u') ? $('#u').value : '';
