@@ -237,6 +237,14 @@ html[data-theme="dark"] .spinner{border-color:#352a6e;border-top-color:#ff4d6d}
 .chat-images{display:flex;flex-wrap:wrap;margin-bottom:7px}.chat-images img{width:150px;height:150px;object-fit:cover;border-radius:16px;margin:0 0 7px 7px;box-shadow:0 8px 20px rgba(49,24,120,.16)}
 button:disabled{opacity:.62;cursor:wait;transform:none}
 html[data-theme="dark"] .escrow-step{background:#18113d;border-color:#2e2360}html[data-theme="dark"] .escrow-step h3{color:#ffd6c2}html[data-theme="dark"] .escrow-step p,html[data-theme="dark"] .chat-photo-label{color:#b8addd}
+.escrow-simple{background:#fff;border:1px solid #e7e0ff;border-radius:23px;padding:20px 18px;margin:0 0 14px;box-shadow:0 12px 30px rgba(49,24,120,.1)}
+.escrow-simple h3{margin:0 0 10px;color:#24105e;font-size:21px}
+.escrow-mini-steps{margin:0;padding-inline-start:22px;line-height:2;color:#4b4275}
+.escrow-note{line-height:1.9;color:#4b4275;margin:12px 0 0}
+.escrow-examples{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));grid-gap:10px;margin:12px 0 2px}
+.escrow-example{display:flex;flex-direction:column;gap:4px;background:linear-gradient(135deg,#f5f0ff,#fff1e8);border:1px solid #e7e0ff;border-radius:16px;padding:12px 14px;color:#4b4275;font-size:14px;line-height:1.7}
+.escrow-example b{color:#24105e;font-size:16px}
+html[data-theme="dark"] .escrow-simple{background:#18113d;border-color:#2e2360}html[data-theme="dark"] .escrow-simple h3,html[data-theme="dark"] .escrow-example b{color:#ffd6c2}html[data-theme="dark"] .escrow-mini-steps,html[data-theme="dark"] .escrow-note,html[data-theme="dark"] .escrow-example{color:#cfc6f2}html[data-theme="dark"] .escrow-example{background:linear-gradient(135deg,#1d1745,#2b173d);border-color:#3b2a78}
 
 /* ===== عارض الصور بملء الشاشة ===== */
 .zoomable{cursor:zoom-in;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
