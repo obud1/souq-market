@@ -715,7 +715,7 @@ test('v4: صفحة مشاركة وPWA وبيانات وصفية', async () => {
   }
   const sw = await fetch(base + '/sw.js');
   assert.equal(sw.status, 200);
-  assert.match(await sw.text(), /ghali-v62/);
+  assert.match(await sw.text(), /ghali-v63/);
   const home = await (await fetch(base + '/')).text();
   assert.match(home, /manifest\.webmanifest/);
   assert.match(home, /rel="apple-touch-icon" href="\/apple-touch-icon\.png"/);
@@ -1029,7 +1029,7 @@ test('v6: إخفاء التجريبية بعد الحقيقي ومنع التك�
   assert.equal(list.data.demoListingsHidden, true);
   assert.ok(list.data.listings.length >= 1);
   assert.ok(list.data.listings.every(l => !l.isSeed && !String(l.id).startsWith('seed-')));
-  const js = await (await fetch(base + '/app.js?v=62')).text();
+  const js = await (await fetch(base + '/app.js?v=63')).text();
   assert.doesNotMatch(js, /id="publishAt"|جدولة النشر|وقت النشر المجدول/);
   assert.match(js, /submitPostBtn/);
   assert.match(js, /btn\.disabled = true/);
@@ -1071,10 +1071,10 @@ test('v6: صور المحادثة وإعلانات مشابهة وواتساب �
   assert.ok(convList.data.conversations.some(c => c.id === conv.id && c.lastMessage === '📷 صورة'));
 
   const home = await (await fetch(base + '/')).text();
-  assert.match(home, /styles\.css\?v=62/);
-  assert.match(home, /app\.js\?v=62/);
+  assert.match(home, /styles\.css\?v=63/);
+  assert.match(home, /app\.js\?v=63/);
   assert.match(home, /كيف يعمل الضمان/);
-  const js = await (await fetch(base + '/app.js?v=62')).text();
+  const js = await (await fetch(base + '/app.js?v=63')).text();
   assert.match(js, /سلع مشابهة/);
   assert.match(js, /whatsapp-btn/);
   assert.match(js, /شارك الإعلان في واتساب/);
@@ -1134,7 +1134,7 @@ test('شركات السيارات وموديلاتها: بيانات وفلتر�
   assert.ok(byCustom.data.listings.some(l => l.id === custom.id));
 
   // الواجهة: اختيار متسلسل في النشر/التعديل والفلاتر، بلا جدولة، أصول v11
-  const js = await (await fetch(base + '/app.js?v=62')).text();
+  const js = await (await fetch(base + '/app.js?v=63')).text();
   assert.match(js, /carBrandSelectHtml/);
   assert.match(js, /carModelSelectHtml/);
   assert.match(js, /carSpecChanged/);
@@ -1145,9 +1145,9 @@ test('شركات السيارات وموديلاتها: بيانات وفلتر�
   assert.doesNotMatch(js, /id="publishAt"|وقت النشر المجدول/);
   assert.doesNotMatch(js, /\?\.|\?\?|catch \{/);
   const home = await (await fetch(base + '/')).text();
-  assert.match(home, /styles\.css\?v=62/);
-  assert.match(home, /app\.js\?v=62/);
-  assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v62/);
+  assert.match(home, /styles\.css\?v=63/);
+  assert.match(home, /app\.js\?v=63/);
+  assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v63/);
   assert.equal((await req('/health')).data.version, 8);
 });
 
@@ -1211,7 +1211,7 @@ test('الأقسام الثلاثة عشر ومواصفاتها وإخفاء أ�
   }
 
   // الواجهة: 13 قسمًا وتنبيهات الأقسام الجديدة وأصول v12، بلا قسم «أخرى»
-  const js = await (await fetch(base + '/app.js?v=62')).text();
+  const js = await (await fetch(base + '/app.js?v=63')).text();
   for (const name of ['سيارات', 'أجهزة', 'حيوانات', 'عقارات', 'أثاث', 'مستحضرات تجميل', 'معدات', 'أواني منزلية', 'ملابس وأزياء', 'ساعات ومجوهرات', 'ألعاب إلكترونية', 'خدمات', 'وظائف']) assert.match(js, new RegExp(name));
   assert.doesNotMatch(js, /id:'other'/);
   assert.match(js, /المنتجات المقلدة قد تضر البشرة/);
@@ -1221,9 +1221,9 @@ test('الأقسام الثلاثة عشر ومواصفاتها وإخفاء أ�
   assert.match(js, /الوظائف للإعلانات والتواصل فقط/);
   assert.doesNotMatch(js, /\?\.|\?\?|catch \{/);
   const home = await (await fetch(base + '/')).text();
-  assert.match(home, /styles\.css\?v=62/);
-  assert.match(home, /app\.js\?v=62/);
-  assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v62/);
+  assert.match(home, /styles\.css\?v=63/);
+  assert.match(home, /app\.js\?v=63/);
+  assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v63/);
 });
 
 test('بيانات قسم أخرى القديمة محفوظة لكن مخفية، والوظائف والسيارة الحقيقية ظاهرتان', async () => {
@@ -1274,7 +1274,7 @@ test('الوظائف: لا شراء بالضمان ولا عروض، ولا مز
   const conv = await req('/api/conversations', { method: 'POST', token: seeker, body: { listingId: job.data.listing.id } });
   assert.equal(conv.status, 200);
   // واجهة الأقسام v28: لا مزاد رسمي في أي قسم، تسمية سعر مناسبة لكل قسم، والسوم في التعليقات
-  const js = await (await fetch(base + '/app.js?v=62')).text();
+  const js = await (await fetch(base + '/app.js?v=63')).text();
   for (const marker of ["'الراتب/المقابل (ريال)'", "'الراتب والوصف'", "'سعر الخدمة (ريال)'", "'سعر الخدمة والوصف'",
     "'نشر الخدمة الآن'", "'السعر/الإيجار (ريال)'",
     "'سعر السيارة (ريال)'", "'سعر الحيوان (ريال)'",
@@ -1309,12 +1309,12 @@ test('الوظائف: لا شراء بالضمان ولا عروض، ولا مز
 });
 
 test('عارض الصور بملء الشاشة: معرض الإعلان وبطاقة ومحادثة وأدلة، وأصول v15', async () => {
-  const js = await (await fetch(base + '/app.js?v=62')).text();
-  const css = await (await fetch(base + '/styles.css?v=62')).text();
+  const js = await (await fetch(base + '/app.js?v=63')).text();
+  const css = await (await fetch(base + '/styles.css?v=63')).text();
   const home = await (await fetch(base + '/')).text();
-  assert.match(home, /styles\.css\?v=62/);
-  assert.match(home, /app\.js\?v=62/);
-  assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v62/);
+  assert.match(home, /styles\.css\?v=63/);
+  assert.match(home, /app\.js\?v=63/);
+  assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v63/);
   // العارض نفسه: إغلاق، أسهم، عداد عربي، سحب، لوحة مفاتيح، إغلاق بالضغط خارج الصورة، منع قائمة السياق
   for (const marker of ['lightbox-close', 'lightbox-prev', 'lightbox-next', 'lightbox-counter', 'arabicNum',
     'touchstart', 'touchend', "e.key === 'Escape'", "e.key === 'ArrowLeft'", "e.key === 'ArrowRight'",
@@ -1341,7 +1341,7 @@ test('أمان: رؤوس حماية وكوكي جلسة HttpOnly وخروج وت
   assert.equal(home.headers.get('x-frame-options'), 'DENY');
   assert.ok(home.headers.get('referrer-policy'));
   assert.ok(home.headers.get('permissions-policy'));
-  const js = await (await fetch(base + '/app.js?v=62')).text();
+  const js = await (await fetch(base + '/app.js?v=63')).text();
   assert.doesNotMatch(js, /storageSet\('souqToken'/);
   assert.doesNotMatch(js, /sessionStorage/);
 
@@ -1454,16 +1454,16 @@ test('v37: باقات التمييز يوم/أسبوع/شهر/سنة بسعر ا
   assert.equal(pct.data.couponDiscount, 24.5);
   assert.equal(pct.data.fee, 24.5);
   // الواجهة: اختيار باقة من صفحة الإعلان، ولا سعر يومي قديم
-  const js = await (await fetch(base + '/app.js?v=62')).text();
+  const js = await (await fetch(base + '/app.js?v=63')).text();
   assert.match(js, /id="featuredPackage"/);
   assert.match(js, /featuredPackageOptions/);
   assert.match(js, /سنة \(365 يومًا\)/);
   assert.match(js, /packageId: pkg\.id/);
   assert.doesNotMatch(js, /featuredPricePerDay/);
   const home = await (await fetch(base + '/')).text();
-  assert.match(home, /app\.js\?v=62/);
-  assert.match(home, /styles\.css\?v=62/);
-  assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v62/);
+  assert.match(home, /app\.js\?v=63/);
+  assert.match(home, /styles\.css\?v=63/);
+  assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v63/);
   assert.match(await (await fetch(base + '/faq')).text(), /سنة \(365 يومًا\) 299 ريالًا/);
   assert.match(await (await fetch(base + '/faq')).text(), /خدمات النقل.*مجانًا في البداية بدون عمولة/);
   assert.equal((await req('/api/meta')).data.transportCommissionRate, 0);
@@ -1498,7 +1498,7 @@ test('v37: باقات التمييز يوم/أسبوع/شهر/سنة بسعر ا
   assert.match(js, /window\.toggleEscrowDetail = \(btn\) =>/);
   assert.match(js, /box\.hidden = !open/);
   assert.match(js, /btn\.setAttribute\('aria-expanded', open \? 'true' : 'false'\)/);
-  const css = await (await fetch(base + '/styles.css?v=62')).text();
+  const css = await (await fetch(base + '/styles.css?v=63')).text();
   assert.match(css, /\.escrow-toggle-btn\{/);
   assert.match(css, /\.escrow-detail-steps\[hidden\]\{display:none\}/);
   // v44: اقتراح السعر محذوف من صفحة الإعلان (علم إيقاف قابل للرجوع)، وباقٍ في النشر/التعديل بسطر قصير
@@ -1522,9 +1522,9 @@ test('v37: باقات التمييز يوم/أسبوع/شهر/سنة بسعر ا
   assert.match(home, /data-access-toggle="1">✕ إيقاف الوضع/);
   assert.match(home, /id="accessBanner" class="access-banner" role="status" hidden/);
   assert.match(home, /💬 تواصل كتابي فقط — بدون مكالمات/);
-  assert.match(home, /app\.js\?v=62/);
-  assert.match(home, /styles\.css\?v=62/);
-  assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v62/);
+  assert.match(home, /app\.js\?v=63/);
+  assert.match(home, /styles\.css\?v=63/);
+  assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v63/);
   assert.match(js, /let accessMode = storageGet\('souqAccess'\) === 'on';/);
   assert.match(js, /window\.toggleAccess = \(\) => \{/);
   assert.match(js, /document\.documentElement\.dataset\.access = accessMode \? 'on' : 'off';/);
@@ -1532,7 +1532,7 @@ test('v37: باقات التمييز يوم/أسبوع/شهر/سنة بسعر ا
   assert.match(js, /textOnlyContact: !!\(textOnlyEl && textOnlyEl\.checked\)/);
   assert.match(js, /const phoneButtonsHtml = \(phone, textOnly\)/);
   assert.match(js, /💬 واتساب كتابة/);
-  const css48 = await (await fetch(base + '/styles.css?v=62')).text();
+  const css48 = await (await fetch(base + '/styles.css?v=63')).text();
   assert.match(css48, /html\[data-access="on"\] \.btn,html\[data-access="on"\] button\{min-height:56px;font-size:17px\}/);
   assert.match(css48, /html\[data-access="on"\] input,html\[data-access="on"\] select,html\[data-access="on"\] textarea\{min-height:56px;font-size:18px/);
   assert.match(css48, /\.text-only-badge\{/);
@@ -1575,16 +1575,16 @@ test('v48: موافقة الشروط إلزامية عند إنشاء الحسا
   const okTerms = await req('/api/register', { method: 'POST', body: { name: 'موافق', email: 'noterms@example.com', password: 'secret123', termsAccepted: true } });
   assert.equal(okTerms.status, 201);
   const home = await (await fetch(base + '/')).text();
-  assert.match(home, /app\.js\?v=62/);
-  assert.match(home, /styles\.css\?v=62/);
-  assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v62/);
-  const js = await (await fetch(base + '/app.js?v=62')).text();
+  assert.match(home, /app\.js\?v=63/);
+  assert.match(home, /styles\.css\?v=63/);
+  assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v63/);
+  const js = await (await fetch(base + '/app.js?v=63')).text();
   assert.match(js, /id="termsAgree" type="checkbox" required/);
   assert.match(js, /href="\/terms"[^>]*>شروط الاستخدام/);
   assert.match(js, /href="\/privacy"[^>]*>سياسة الخصوصية/);
   assert.match(js, /termsAccepted: true/);
   assert.match(js, /لازم توافق على شروط الاستخدام وسياسة الخصوصية لإنشاء الحساب/);
-  const css = await (await fetch(base + '/styles.css?v=62')).text();
+  const css = await (await fetch(base + '/styles.css?v=63')).text();
   assert.match(css, /\.terms-agree\{/);
 });
 
@@ -1594,13 +1594,13 @@ test('v49: عدد المستخدمين بارز في إحصائيات الأدم
   assert.equal(typeof stats.data.usersCount, 'number');
   assert.ok(stats.data.usersCount > 0);
   const home = await (await fetch(base + '/')).text();
-  assert.match(home, /app\.js\?v=62/);
-  assert.match(home, /styles\.css\?v=62/);
-  assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v62/);
-  const js = await (await fetch(base + '/app.js?v=62')).text();
+  assert.match(home, /app\.js\?v=63/);
+  assert.match(home, /styles\.css\?v=63/);
+  assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v63/);
+  const js = await (await fetch(base + '/app.js?v=63')).text();
   assert.match(js, /class="stat users-count"><b>👥 \$\{d\.usersCount\}<\/b>عدد المستخدمين المسجلين/);
   assert.doesNotMatch(js, /<b>\$\{d\.usersCount\}<\/b>مستخدم</);
-  const css = await (await fetch(base + '/styles.css?v=62')).text();
+  const css = await (await fetch(base + '/styles.css?v=63')).text();
   assert.match(css, /\.stat\.users-count\{/);
 });
 
@@ -1623,57 +1623,57 @@ test('v50: قائمة المستخدمين المسجلين بالإيميلات
     assert.equal(u.googleSub, undefined);
   }
   const home = await (await fetch(base + '/')).text();
-  assert.match(home, /app\.js\?v=62/);
-  assert.match(home, /styles\.css\?v=62/);
-  assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v62/);
-  const js = await (await fetch(base + '/app.js?v=62')).text();
+  assert.match(home, /app\.js\?v=63/);
+  assert.match(home, /styles\.css\?v=63/);
+  assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v63/);
+  const js = await (await fetch(base + '/app.js?v=63')).text();
   assert.match(js, /المستخدمون المسجلون/);
   assert.match(js, /d\.registeredUsers/);
   assert.match(js, /mailto:\$\{esc\(u\.email\)\}/);
-  const css = await (await fetch(base + '/styles\.css?v=62')).text();
+  const css = await (await fetch(base + '/styles\.css?v=63')).text();
   assert.match(css, /\.users-list\{/);
   assert.match(css, /\.user-row\{font-size:13px/);
 });
 
 test('v51: قائمة المستخدمين في الأدمن مخفية افتراضيًا خلف زر إظهار/إخفاء', async () => {
   const home = await (await fetch(base + '/')).text();
-  assert.match(home, /app\.js\?v=62/);
-  assert.match(home, /styles\.css\?v=62/);
-  assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v62/);
-  const js = await (await fetch(base + '/app.js?v=62')).text();
+  assert.match(home, /app\.js\?v=63/);
+  assert.match(home, /styles\.css\?v=63/);
+  assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v63/);
+  const js = await (await fetch(base + '/app.js?v=63')).text();
   assert.match(js, /class="users-toggle-btn" aria-expanded="false" aria-controls="registeredUsersList" onclick="toggleUsersList\(this\)"/);
   assert.match(js, /<div id="registeredUsersList" hidden>/);
   assert.match(js, /window\.toggleUsersList/);
   assert.match(js, /إظهار ▾/);
   assert.match(js, /إخفاء ▴/);
   assert.match(js, /d\.registeredUsers/);
-  const css = await (await fetch(base + '/styles.css?v=62')).text();
+  const css = await (await fetch(base + '/styles.css?v=63')).text();
   assert.match(css, /\.users-toggle-btn\{/);
   assert.match(css, /\.users-toggle-label\{/);
 });
 
 test('v52: قسم كل الإعلانات في الأدمن مخفي افتراضيًا خلف زر إظهار/إخفاء', async () => {
   const home = await (await fetch(base + '/')).text();
-  assert.match(home, /app\.js\?v=62/);
-  assert.match(home, /styles\.css\?v=62/);
-  assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v62/);
-  const js = await (await fetch(base + '/app.js?v=62')).text();
+  assert.match(home, /app\.js\?v=63/);
+  assert.match(home, /styles\.css\?v=63/);
+  assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v63/);
+  const js = await (await fetch(base + '/app.js?v=63')).text();
   assert.match(js, /class="users-toggle-btn listings-toggle-btn" aria-expanded="false" aria-controls="allListingsList" onclick="toggleAllListings\(this\)"/);
   assert.match(js, /<div id="allListingsList" hidden>/);
   assert.match(js, /window\.toggleAllListings/);
   assert.match(js, /كل الإعلانات — حذف أي إعلان/);
   assert.match(js, /deleteAdminAd/);
-  const css = await (await fetch(base + '/styles.css?v=62')).text();
+  const css = await (await fetch(base + '/styles.css?v=63')).text();
   assert.match(css, /\.listings-toggle-btn\{/);
   assert.match(css, /\.listings-toggle-label\{/);
 });
 
 test('v56: سجل تدقيق الأدمن — الجدول غير موجود في الصفحة إلا عند الإظهار', async () => {
   const home = await (await fetch(base + '/')).text();
-  assert.match(home, /app\.js\?v=62/);
-  assert.match(home, /styles\.css\?v=62/);
-  assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v62/);
-  const js = await (await fetch(base + '/app.js?v=62')).text();
+  assert.match(home, /app\.js\?v=63/);
+  assert.match(home, /styles\.css\?v=63/);
+  assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v63/);
+  const js = await (await fetch(base + '/app.js?v=63')).text();
   assert.match(js, /class="users-toggle-btn audit-toggle-btn" data-audit-toggle aria-expanded="false" aria-controls="auditLogList"/);
   assert.match(js, /closest\('\[data-audit-toggle\]'\)/);
   assert.match(js, /box\.classList\.toggle\('open', open\)/);
@@ -1684,7 +1684,7 @@ test('v56: سجل تدقيق الأدمن — الجدول غير موجود ف�
   assert.match(js, /window\.toggleAuditLog/);
   assert.match(js, /سجل تدقيق إجراءات الأدمن/);
   assert.match(js, /controllerchange/);
-  const css = await (await fetch(base + '/styles.css?v=62')).text();
+  const css = await (await fetch(base + '/styles.css?v=63')).text();
   assert.match(css, /\.audit-toggle-btn\{/);
   assert.match(css, /\.audit-toggle-label\{/);
   assert.match(css, /#auditLogList\{display:none!important\}/);
@@ -1693,10 +1693,10 @@ test('v56: سجل تدقيق الأدمن — الجدول غير موجود ف�
 
 test('v57: سجل المعاملات في الأدمن قابل للإخفاء والإظهار ومخفي افتراضيًا', async () => {
   const home = await (await fetch(base + '/')).text();
-  assert.match(home, /app\.js\?v=62/);
-  assert.match(home, /styles\.css\?v=62/);
-  assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v62/);
-  const js = await (await fetch(base + '/app.js?v=62')).text();
+  assert.match(home, /app\.js\?v=63/);
+  assert.match(home, /styles\.css\?v=63/);
+  assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v63/);
+  const js = await (await fetch(base + '/app.js?v=63')).text();
   assert.match(js, /class="users-toggle-btn transactions-toggle-btn" data-transactions-toggle aria-expanded="false" aria-controls="transactionsLogList"/);
   assert.match(js, /closest\('\[data-transactions-toggle\]'\)/);
   assert.match(js, /<div id="transactionsLogList" hidden style="display:none"><\/div>/);
@@ -1704,7 +1704,7 @@ test('v57: سجل المعاملات في الأدمن قابل للإخفاء �
   assert.match(js, /window\.toggleTransactionsLog/);
   assert.match(js, /🧾 سجل المعاملات/);
   assert.doesNotMatch(js, /<h3>🧾 سجل المعاملات<\/h3>/);
-  const css = await (await fetch(base + '/styles.css?v=62')).text();
+  const css = await (await fetch(base + '/styles.css?v=63')).text();
   assert.match(css, /\.transactions-toggle-btn\{/);
   assert.match(css, /\.transactions-toggle-label\{/);
   assert.match(css, /#transactionsLogList\{display:none!important\}/);

@@ -474,7 +474,7 @@ window.changePassword = async () => {
 function renderAuth() {
   const isAdminUser = !!(me && me.isAdmin);
   const adminTab = document.querySelector('#tabs button[data-view="admin"]');
-  if (adminTab) adminTab.style.display = isAdminUser ? '' : 'none';
+  if (adminTab) { adminTab.hidden = !isAdminUser; adminTab.style.display = isAdminUser ? '' : 'none'; }
   // زر الأدمن في الشريط السفلي للجوال: يظهر لحساب الأدمن فقط ويختفي عن كل الناس
   const adminBottomBtn = document.querySelector('#adminBottomBtn');
   if (adminBottomBtn) adminBottomBtn.hidden = !isAdminUser;
@@ -656,47 +656,49 @@ window.alertSimilar = async () => {
   } catch (e) { alert(e.message); }
 };
 function escrowGuide() {
-  // v62: شرح بسيط بأمثلة صغيرة — الأرقام محسوبة بنفس دوال العمولة/العربون الحقيقية
+  // v63: شرح بسيط بالسعودي النظيف وأمثلة صغيرة — الأرقام محسوبة بنفس دوال العمولة/العربون الحقيقية
   const num = (n) => Number(n).toLocaleString('en-US');
   const cap = meta.carDepositCap == null ? 5000 : meta.carDepositCap;
   const tierExample = (price) => '<div class="escrow-example"><span>بيعة ' + num(price) + ' ر.س</span>'
     + '<b>عمولتنا ' + num(commissionFor(price)) + ' ر.س</b>'
-    + '<span>البائع يوصله ' + num(price - commissionFor(price)) + ' ر.س</span></div>';
+    + '<span>البائع يصله ' + num(price - commissionFor(price)) + ' ر.س</span></div>';
   const carExample = (price) => '<div class="escrow-example"><span>سيارة ' + num(price) + ' ر.س</span>'
     + '<b>العربون المحجوز ' + num(carDepositFor(price)) + ' ر.س</b>'
-    + '<span>الباقي ' + num(price - carDepositFor(price)) + ' ر.س للبائع برا التطبيق</span></div>';
+    + '<span>الباقي ' + num(price - carDepositFor(price)) + ' ر.س للبائع خارج التطبيق</span></div>';
   const buyerTotal = 1000 + (Number(meta.shippingFee) || 0) + protectionFeeFor(1000);
   app.innerHTML = `<section class="escrow-guide"><button class="btn gray small" onclick="show('home')">→ رجوع للرئيسية</button>
     <div class="escrow-hero"><div class="escrow-shield">🛡️</div><h2>كيف يعمل الضمان؟</h2>
-    <p>ببساطة: فلوسك تتحجز عندنا، وما توصل للبائع إلا بعد ما تستلم وتأكد. كذا حقك وحق البائع محفوظ.</p></div>
+    <p>ببساطة: مبلغك ينحجز عندنا، ولا يصل إلى البائع إلا بعد استلامك وتأكيدك. بهذا يبقى حقك وحق البائع محفوظًا.</p></div>
 
     <article class="escrow-simple"><h3>🛍️ منتج عادي — 3 خطوات</h3>
     <ol class="escrow-mini-steps">
-      <li>تدفع عندنا، والمبلغ يتحجز وما يوصل للبائع على طول.</li>
-      <li>البائع يشحن، وانت تستلم وتفحص السلعة.</li>
-      <li>تضغط «أكدت الاستلام» — أو تعدي 3 أيام بدون نزاع — فيوصل للبائع صافيّه.</li>
+      <li>تدفع عندنا، فينحجز المبلغ ولا يصل إلى البائع مباشرة.</li>
+      <li>يشحن البائع السلعة، وتستلمها وتفحصها.</li>
+      <li>تضغط «أكدت الاستلام» — أو تمر 3 أيام دون نزاع — فيصل إلى البائع صافي مبلغه مباشرة.</li>
     </ol>
-    <p class="escrow-note">عمولتنا على سعر المنتج بس، بدون الشحن. أمثلة صغيرة:</p>
+    <p class="escrow-note">عمولتنا على سعر المنتج فقط، دون الشحن. أمثلة صغيرة:</p>
     <div class="escrow-examples">${tierExample(150)}${tierExample(300)}${tierExample(1000)}</div>
     <p class="escrow-note">يعني: أقل من 200 ر.س عمولتنا 5 ر.س، ومن 200 إلى 500 ر.س عمولتنا 10 ر.س، وأكثر من 500 ر.س عمولتنا ${pctText(meta.commissionRate)}%.</p>
-    <p class="escrow-note">🧾 مثال المشتري: منتج 1,000 ر.س + شحن المنصة ${num(meta.shippingFee)} ر.س + رسوم حماية ودفع ${num(protectionFeeFor(1000))} ر.س = <b>${num(buyerTotal)} ر.س</b> محجوزة. رسوم الحماية بند لوحده على المشتري (محاكاة ${pctText(meta.protectionFeeRate)}%)، ما تنخصم من البائع ولا من عمولتنا.</p>
-    <p class="escrow-note">⚖️ لو فيه مشكلة: افتح نزاع وارفع صورك، والفلوس تفضل محجوزة لحد ما نحسمه.</p></article>
+    <p class="escrow-note">🧾 مثال المشتري: منتج 1,000 ر.س + شحن المنصة ${num(meta.shippingFee)} ر.س + رسوم حماية ودفع ${num(protectionFeeFor(1000))} ر.س = <b>${num(buyerTotal)} ر.س</b> محجوزة. رسوم الحماية بند مستقل على المشتري، ولا تُخصم من البائع ولا من عمولتنا.</p>
+    <p class="escrow-note">⚖️ عند وجود مشكلة: افتح نزاعًا وارفع صورك، ويبقى المبلغ محجوزًا لين نحسم النزاع.</p></article>
 
-    <article class="escrow-simple"><h3>🚗 سيارة؟ عربون بس</h3>
-    <p class="escrow-note">ما نحجز سعر السيارة كله. تحجز عربون ${pctText(meta.carDepositRate)}% بس، بحد أقصى ${num(cap)} ر.س، وتقابل البائع للمعاينة والفحص ونقل الملكية برا التطبيق:</p>
+    <article class="escrow-simple"><h3>🚗 سيارة؟ عربون فقط</h3>
+    <p class="escrow-note">لا نحجز سعر السيارة كاملًا. تحجز عربون ${pctText(meta.carDepositRate)}% فقط، بحد أقصى ${num(cap)} ر.س، وتقابل البائع للمعاينة والفحص ونقل الملكية خارج التطبيق:</p>
     <div class="escrow-examples">${carExample(50000)}${carExample(400000)}</div>
-    <p class="escrow-note">سيارة 400,000 ر.س عربونها ${num(carDepositFor(400000))} ر.س بس — دا السقف، مش 8,000 ر.س.</p>
+    <p class="escrow-note">سيارة 400,000 ر.س عربونها ${num(carDepositFor(400000))} ر.س فقط — هذا هو الحد الأعلى، وليس 8,000 ر.س.</p>
+    <p class="escrow-note">🧾 توضيح مهم: إذا تمت البيعة يصبح العربون عمولتنا، ويستلم البائع الباقي فقط خارج التطبيق. مثال: سيارة 50,000 ر.س يدفع المشتري عربون 1,000 ر.س ينحجز عندنا، ويدفع 49,000 ر.س للبائع خارج التطبيق، فيكون مجموع ما دفعه المشتري 50,000 ر.س، ويصل إلى البائع 49,000 ر.س لأن 1,000 ر.س هي عمولتنا.</p>
     <ul class="escrow-mini-steps">
-      <li>✅ تمت البيعة (تأكيد الطرفين «تمت البيعة» أو 3 أيام بدون اعتراض): العربون يبقى عمولتنا.</li>
-      <li>↩️ انسحبت بدون سبب: العربون يروح للبائع تعويض عن حجز السيارة.</li>
-      <li>↩️ البائع انسحب أو السيارة مخالفة الوصف: العربون يرجع لك كامل.</li>
+      <li>✅ تمت البيعة (تأكيد الطرفين «تمت البيعة» أو مرور 3 أيام دون اعتراض): يصبح العربون عمولتنا، ويستلم البائع الباقي فقط.</li>
+      <li>↩️ انسحابك دون سبب: يذهب العربون إلى البائع تعويضًا عن حجز السيارة.</li>
+      <li>↩️ انسحاب البائع أو مخالفة السيارة للوصف: يرجع العربون إليك كاملًا.</li>
     </ul></article>
 
-    <article class="escrow-simple"><h3>🏠 عقار؟ تواصل بس</h3>
-    <p class="escrow-note">شقة أو فلة أو أرض: راسل المعلن داخل التطبيق واتفقوا برا. حاليًا لا عربون، لا عمولة، ولا حجز فلوس عندنا على العقارات.</p></article>
+    <article class="escrow-simple"><h3>🏠 عقار؟ تواصل فقط</h3>
+    <p class="escrow-note">شقة أو فلة أو أرض: راسل المعلن داخل التطبيق واتفقوا خارج التطبيق. حاليًا لا عربون، ولا عمولة، ولا حجز مبلغ عندنا على العقارات.</p></article>
 
-    <div class="msg err">⚠️ لا تحوّل أي مبلغ خارج «غالي» لمنتج بالضمان. الدفع الآمن يكون داخل نظام الضمان فقط، والنسخة الحالية تجريبية بالمحاكاة.</div>
-    <div class="row"><button class="btn" onclick="show('home')">تصفح الإعلانات</button><button class="btn blue" onclick="show('post')">انشر إعلانك</button></div></section>`;
+    <div class="msg err">⚠️ لا تحوّل أي مبلغ خارج «غالي» لمنتج بالضمان. الدفع الآمن يكون داخل نظام الضمان فقط.</div>
+    <div class="row"><button class="btn" onclick="show('home')">تصفح الإعلانات</button><button class="btn blue" onclick="show('post')">انشر إعلانك</button></div>
+    <p class="escrow-sim-note">ملاحظة صغيرة: النسخة الحالية تجريبية، والدفع فيها محاكاة دون مبالغ حقيقية حتى تفعيل الدفع الحقيقي.</p></section>`;
 }
 const buyerBreakdownHtml = (price, shippingMethod) => {
   const ship = shippingMethod === 'platform' ? round2(meta.shippingFee) : 0;
