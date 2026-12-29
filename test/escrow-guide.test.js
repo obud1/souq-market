@@ -6,7 +6,7 @@ const os = require('os');
 const path = require('path');
 const { createApp } = require('../src/server');
 
-test('v63: صفحة الضمان بالسعودي النظيف بأمثلة صغيرة للعمولة والعربون والعقار', async () => {
+test('v64: صفحة الضمان بالسعودي النظيف بأمثلة صغيرة للعمولة والعربون والعقار', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ghali-escrow-guide-'));
   const app = createApp({ dataFile: path.join(dir, 'store.json'), adminToken: 'test-admin', commissionRate: 0.02 });
   await app.ready;
@@ -14,18 +14,19 @@ test('v63: صفحة الضمان بالسعودي النظيف بأمثلة صغ
   const base = 'http://127.0.0.1:' + app.server.address().port;
   try {
     const home = await (await fetch(base + '/')).text();
-    assert.match(home, /app\.js\?v=63/);
-    assert.match(home, /styles\.css\?v=63/);
-    assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v63/);
-    const js = await (await fetch(base + '/app.js?v=63')).text();
+    assert.match(home, /app\.js\?v=64/);
+    assert.match(home, /styles\.css\?v=64/);
+    assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v64/);
+    const js = await (await fetch(base + '/app.js?v=64')).text();
     assert.match(js, /ببساطة: مبلغك ينحجز عندنا/);
     assert.match(js, /منتج عادي — 3 خطوات/);
     assert.match(js, /سيارة\؟ عربون فقط/);
     assert.match(js, /عقار\؟ تواصل فقط/);
-    assert.match(js, /tierExample\(150\)/);
-    assert.match(js, /tierExample\(300\)/);
-    assert.match(js, /tierExample\(1000\)/);
-    assert.match(js, /أقل من 200 ر\.س عمولتنا 5 ر\.س، ومن 200 إلى 500 ر\.س عمولتنا 10 ر\.س/);
+    assert.match(js, /commissionExample\(50\)/);
+    assert.match(js, /commissionExample\(300\)/);
+    assert.match(js, /commissionExample\(1000\)/);
+    assert.match(js, /عمولتنا \$\{pctText\(meta\.commissionRate\)\}% بحد أدنى/);
+    assert.doesNotMatch(js, /أقل من 200 ر\.س عمولتنا/);
     assert.match(js, /مثال المشتري: منتج 1,000 ر\.س/);
     assert.match(js, /رسوم الحماية بند مستقل على المشتري، ولا تُخصم من البائع ولا من عمولتنا/);
     assert.match(js, /carExample\(50000\)/);
@@ -52,7 +53,7 @@ test('v63: صفحة الضمان بالسعودي النظيف بأمثلة صغ
     assert.match(home, /id="adminBottomBtn"[^>]*hidden/);
     assert.match(js, /adminTab\.hidden = !isAdminUser/);
     assert.match(js, /adminBottomBtn\.hidden = !isAdminUser/);
-    const css = await (await fetch(base + '/styles.css?v=63')).text();
+    const css = await (await fetch(base + '/styles.css?v=64')).text();
     assert.match(css, /\.escrow-simple\{/);
     assert.match(css, /\.escrow-examples\{/);
     assert.match(css, /\.escrow-example\{/);

@@ -1,7 +1,7 @@
 'use strict';
 const $ = (s) => document.querySelector(s);
 const app = $('#app');
-let meta = { categories: [{id:'cars',name:'سيارات',icon:'🚗'},{id:'electronics',name:'أجهزة',icon:'📱'},{id:'animals',name:'حيوانات',icon:'🐾'},{id:'realestate',name:'عقارات',icon:'🏠'},{id:'furniture',name:'أثاث',icon:'🛋️'},{id:'cosmetics',name:'مستحضرات تجميل',icon:'💄'},{id:'equipment',name:'معدات',icon:'🏗️'},{id:'kitchenware',name:'أواني منزلية',icon:'🍳'},{id:'fashion',name:'ملابس وأزياء',icon:'👗'},{id:'watches',name:'ساعات ومجوهرات',icon:'⌚'},{id:'gaming',name:'ألعاب إلكترونية',icon:'🎮'},{id:'services',name:'خدمات',icon:'🛠️'},{id:'jobs',name:'وظائف',icon:'💼'}], cities: ['الرياض','جدة','مكة المكرمة','المدينة المنورة','الدمام','الخبر','الطائف','تبوك','أبها','حائل','القصيم','جازان','الدرعية','الخرج','الدوادمي','المجمعة','القويعية','وادي الدواسر','الأفلاج','الزلفي','شقراء','حوطة بني تميم','عفيف','السليل','ضرما','المزاحمية','رماح','ثادق','حريملاء','الحريق','الغاط','مرات','رابغ','القنفذة','الليث','الجموم','خليص','الكامل','الخرمة','رنية','تربة','المويه','ميسان','أضم','العرضيات','بحرة','ينبع','العلا','المهد','الحناكية','بدر','خيبر','العيص','وادي الفرع','بريدة','عنيزة','الرس','المذنب','البكيرية','البدائع','الأسياح','النبهانية','الشماسية','عيون الجواء','رياض الخبراء','عقلة الصقور','ضرية','الظهران','الأحساء','الهفوف','المبرز','القطيف','الجبيل','حفر الباطن','الخفجي','رأس تنورة','بقيق','النعيرية','قرية العليا','العديد','خميس مشيط','بيشة','النماص','محايل عسير','ظهران الجنوب','سراة عبيدة','رجال ألمع','بلقرن','أحد رفيدة','تثليث','البرك','بارق','المجاردة','تنومة','طريب','الحرجة','الفرشة','ضباء','الوجه','أملج','حقل','تيماء','البدع','بقعاء','الغزالة','الشنان','الحائط','السليمي','الشملي','موقق','سميراء','عرعر','رفحاء','طريف','العويقيلة','صبيا','أبو عريش','صامطة','بيش','الدرب','الحرث','ضمد','الريث','الدائر','العيدابي','العارضة','أحد المسارحة','فرسان','فيفا','هروب','الطوال','نجران','شرورة','حبونا','بدر الجنوب','يدمة','ثار','خباش','الخرخير','الباحة','بلجرشي','المندق','المخواة','قلوة','العقيق','القرى','غامد الزناد','الحجرة','بني حسن','سكاكا','القريات','دومة الجندل','طبرجل'], commissionRate: 0.02, commissionTiers: [{maxExclusive:200,fee:5},{maxInclusive:500,fee:10}], protectionFeeRate: 0.01, carDepositRate: 0.02, carDepositCap: 5000, carDepositDays: 3, contactOnlyCategories: ['jobs','realestate'], featuredPackages: [{id:'day',days:1,price:9,label:'يوم واحد'},{id:'week',days:7,price:29,label:'أسبوع (7 أيام)'},{id:'month',days:30,price:49,label:'شهر (30 يومًا)'},{id:'year',days:365,price:299,label:'سنة (365 يومًا)'}], shippingFee: 30, transportTypes: [{id:'car_carrier',name:'سطحة نقل سيارات',icon:'🚛'},{id:'furniture',name:'سيارة نقل عفش',icon:'🚚'},{id:'animals',name:'نقل حيوانات',icon:'🐾'},{id:'general',name:'نقل عام',icon:'📦'}], transportCommissionRate: 0, noAuctionCategories: ['cars','electronics','animals','realestate','furniture','cosmetics','equipment','kitchenware','fashion','watches','gaming','services','jobs'], storePricePerMonth: 49, freeListingLimit: 5, storeListingLimit: 50, maxImages: null, maxImageBytes: 2097152, googleEnabled: false, passwordResetEnabled: false, specFields: {}, carMakes: {}, preModeration: false };
+let meta = { categories: [{id:'cars',name:'سيارات',icon:'🚗'},{id:'electronics',name:'أجهزة',icon:'📱'},{id:'animals',name:'حيوانات',icon:'🐾'},{id:'realestate',name:'عقارات',icon:'🏠'},{id:'furniture',name:'أثاث',icon:'🛋️'},{id:'cosmetics',name:'مستحضرات تجميل',icon:'💄'},{id:'equipment',name:'معدات',icon:'🏗️'},{id:'kitchenware',name:'أواني منزلية',icon:'🍳'},{id:'fashion',name:'ملابس وأزياء',icon:'👗'},{id:'watches',name:'ساعات ومجوهرات',icon:'⌚'},{id:'gaming',name:'ألعاب إلكترونية',icon:'🎮'},{id:'services',name:'خدمات',icon:'🛠️'},{id:'jobs',name:'وظائف',icon:'💼'}], cities: ['الرياض','جدة','مكة المكرمة','المدينة المنورة','الدمام','الخبر','الطائف','تبوك','أبها','حائل','القصيم','جازان','الدرعية','الخرج','الدوادمي','المجمعة','القويعية','وادي الدواسر','الأفلاج','الزلفي','شقراء','حوطة بني تميم','عفيف','السليل','ضرما','المزاحمية','رماح','ثادق','حريملاء','الحريق','الغاط','مرات','رابغ','القنفذة','الليث','الجموم','خليص','الكامل','الخرمة','رنية','تربة','المويه','ميسان','أضم','العرضيات','بحرة','ينبع','العلا','المهد','الحناكية','بدر','خيبر','العيص','وادي الفرع','بريدة','عنيزة','الرس','المذنب','البكيرية','البدائع','الأسياح','النبهانية','الشماسية','عيون الجواء','رياض الخبراء','عقلة الصقور','ضرية','الظهران','الأحساء','الهفوف','المبرز','القطيف','الجبيل','حفر الباطن','الخفجي','رأس تنورة','بقيق','النعيرية','قرية العليا','العديد','خميس مشيط','بيشة','النماص','محايل عسير','ظهران الجنوب','سراة عبيدة','رجال ألمع','بلقرن','أحد رفيدة','تثليث','البرك','بارق','المجاردة','تنومة','طريب','الحرجة','الفرشة','ضباء','الوجه','أملج','حقل','تيماء','البدع','بقعاء','الغزالة','الشنان','الحائط','السليمي','الشملي','موقق','سميراء','عرعر','رفحاء','طريف','العويقيلة','صبيا','أبو عريش','صامطة','بيش','الدرب','الحرث','ضمد','الريث','الدائر','العيدابي','العارضة','أحد المسارحة','فرسان','فيفا','هروب','الطوال','نجران','شرورة','حبونا','بدر الجنوب','يدمة','ثار','خباش','الخرخير','الباحة','بلجرشي','المندق','المخواة','قلوة','العقيق','القرى','غامد الزناد','الحجرة','بني حسن','سكاكا','القريات','دومة الجندل','طبرجل'], commissionRate: 0.02, commissionMin: 5, protectionFeeRate: 0.01, carDepositRate: 0.02, carDepositCap: 5000, carDepositDays: 3, contactOnlyCategories: ['jobs','realestate'], featuredPackages: [{id:'day',days:1,price:9,label:'يوم واحد'},{id:'week',days:7,price:29,label:'أسبوع (7 أيام)'},{id:'month',days:30,price:49,label:'شهر (30 يومًا)'},{id:'year',days:365,price:299,label:'سنة (365 يومًا)'}], shippingFee: 30, transportTypes: [{id:'car_carrier',name:'سطحة نقل سيارات',icon:'🚛'},{id:'furniture',name:'سيارة نقل عفش',icon:'🚚'},{id:'animals',name:'نقل حيوانات',icon:'🐾'},{id:'general',name:'نقل عام',icon:'📦'}], transportCommissionRate: 0, noAuctionCategories: ['cars','electronics','animals','realestate','furniture','cosmetics','equipment','kitchenware','fashion','watches','gaming','services','jobs'], storePricePerMonth: 49, freeListingLimit: 5, storeListingLimit: 50, maxImages: null, maxImageBytes: 2097152, googleEnabled: false, passwordResetEnabled: false, specFields: {}, carMakes: {}, preModeration: false };
 function storageGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
 function storageSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
 function storageRemove(k) { try { localStorage.removeItem(k); } catch (e) {} }
@@ -29,16 +29,16 @@ function featuredPackageOptions(selectedId) {
   return featuredPackages().map(p => '<option value="' + p.id + '"' + (p.id === (selectedId || 'week') ? ' selected' : '') + '>⭐ ' + esc(p.label) + ' — ' + money(p.price) + '</option>').join('');
 }
 const pctText = (rate) => String(Math.round((Number(rate) || 0) * 10000) / 100);
-// v59: عمولة المنصة بشرائح على سعر السلعة فقط، ورسوم حماية/دفع منفصلة على المشتري (محاكاة 1%).
+// v64: عمولة المنصة 2% بحد أدنى 5 ر.س على سعر السلعة فقط، ورسوم حماية/دفع منفصلة على المشتري (محاكاة 1%).
 const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 const commissionFor = (price) => { const amt = Math.max(0, Number(price) || 0);
-  return round2(Math.min(amt, amt < 200 ? 5 : amt <= 500 ? 10 : amt * (meta.commissionRate || 0.02))); };
+  return round2(Math.min(amt, Math.max(meta.commissionMin == null ? 5 : meta.commissionMin, amt * (meta.commissionRate || 0.02)))); };
 const protectionFeeFor = (price) => round2(Math.max(0, Number(price) || 0) * (meta.protectionFeeRate == null ? 0.01 : meta.protectionFeeRate));
 // v60/v61 عربون السيارات: 2% من سعر السيارة بحد أقصى 5000 ر.س محجوزة (= عمولة المنصة)، باقي السعر ونقل الملكية خارج التطبيق
 const carDepositFor = (price) => round2(Math.min(meta.carDepositCap == null ? 5000 : meta.carDepositCap, Math.max(0, Number(price) || 0) * (meta.carDepositRate == null ? 0.02 : meta.carDepositRate)));
 const isContactOnlyCat = (cat) => (meta.contactOnlyCategories || ['jobs', 'realestate']).includes(cat);
 const isCarDeposit = (o) => !!o && (o.kind === 'car_deposit' || o.category === 'cars');
-const commissionTiersText = () => 'أقل من 200 ر.س: 5 ر.س، من 200 إلى 500 ر.س: 10 ر.س، أكثر من 500 ر.س: ' + pctText(meta.commissionRate) + '%';
+const commissionRuleText = () => pctText(meta.commissionRate) + '% بحد أدنى ' + (meta.commissionMin == null ? 5 : meta.commissionMin) + ' ر.س';
 const LEGACY_CAT_NAMES = { other: 'أخرى' };
 const catName = (id) => (meta.categories.find(c => c.id === id) || {}).name || LEGACY_CAT_NAMES[id] || id;
 // تسميات كل قسم (v28): لا مزاد رسمي في أي قسم — البائع يعرض بسعر، والناس تزايد/تسوم في التعليقات،
@@ -656,10 +656,10 @@ window.alertSimilar = async () => {
   } catch (e) { alert(e.message); }
 };
 function escrowGuide() {
-  // v63: شرح بسيط بالسعودي النظيف وأمثلة صغيرة — الأرقام محسوبة بنفس دوال العمولة/العربون الحقيقية
+  // v64: شرح بسيط بالسعودي النظيف وأمثلة صغيرة — الأرقام محسوبة بنفس دوال العمولة/العربون الحقيقية
   const num = (n) => Number(n).toLocaleString('en-US');
   const cap = meta.carDepositCap == null ? 5000 : meta.carDepositCap;
-  const tierExample = (price) => '<div class="escrow-example"><span>بيعة ' + num(price) + ' ر.س</span>'
+  const commissionExample = (price) => '<div class="escrow-example"><span>بيعة ' + num(price) + ' ر.س</span>'
     + '<b>عمولتنا ' + num(commissionFor(price)) + ' ر.س</b>'
     + '<span>البائع يصله ' + num(price - commissionFor(price)) + ' ر.س</span></div>';
   const carExample = (price) => '<div class="escrow-example"><span>سيارة ' + num(price) + ' ر.س</span>'
@@ -677,8 +677,8 @@ function escrowGuide() {
       <li>تضغط «أكدت الاستلام» — أو تمر 3 أيام دون نزاع — فيصل إلى البائع صافي مبلغه مباشرة.</li>
     </ol>
     <p class="escrow-note">عمولتنا على سعر المنتج فقط، دون الشحن. أمثلة صغيرة:</p>
-    <div class="escrow-examples">${tierExample(150)}${tierExample(300)}${tierExample(1000)}</div>
-    <p class="escrow-note">يعني: أقل من 200 ر.س عمولتنا 5 ر.س، ومن 200 إلى 500 ر.س عمولتنا 10 ر.س، وأكثر من 500 ر.س عمولتنا ${pctText(meta.commissionRate)}%.</p>
+    <div class="escrow-examples">${commissionExample(50)}${commissionExample(300)}${commissionExample(1000)}</div>
+    <p class="escrow-note">يعني: عمولتنا ${pctText(meta.commissionRate)}% بحد أدنى ${meta.commissionMin == null ? 5 : meta.commissionMin} ر.س، ولا تتجاوز سعر المنتج.</p>
     <p class="escrow-note">🧾 مثال المشتري: منتج 1,000 ر.س + شحن المنصة ${num(meta.shippingFee)} ر.س + رسوم حماية ودفع ${num(protectionFeeFor(1000))} ر.س = <b>${num(buyerTotal)} ر.س</b> محجوزة. رسوم الحماية بند مستقل على المشتري، ولا تُخصم من البائع ولا من عمولتنا.</p>
     <p class="escrow-note">⚖️ عند وجود مشكلة: افتح نزاعًا وارفع صورك، ويبقى المبلغ محجوزًا لين نحسم النزاع.</p></article>
 
@@ -792,7 +792,7 @@ window.detail = async (id) => {
     1️⃣ تدفع سعر السلعة <b>${money(l.price)}</b> + الشحن حسب اختيارك + رسوم الحماية والدفع <b>${money(protectionFee)}</b> (محاكاة ${pctText(meta.protectionFeeRate)}% من سعر السلعة، بند منفصل لا يُخصم من البائع)، والمبلغ يُحجز عند المنصة ولا يصل للبائع فورًا.<br>
     2️⃣ البائع يشحن السلعة أو يسلّمها وهو مطمئن أن المبلغ موجود فعلًا.<br>
     3️⃣ تستلم وتتأكد من سلامتها، ثم تؤكد الاستلام من صفحة «صفقاتي» (مهلة التأكيد 3 أيام بعد الشحن، وبعدها تكتمل الصفقة تلقائيًا).<br>
-    4️⃣ عند التأكيد تُخصم عمولة المنصة على سعر السلعة فقط (${commissionTiersText()}) = <b>${money(commission)}</b>، وصافي البائع قبل الشحن: سعر السلعة − العمولة = <b>${money(l.price - commission)}</b> — فحق المنصة مضمون لأن المبلغ عندها أصلًا.<br>
+    4️⃣ عند التأكيد تُخصم عمولة المنصة على سعر السلعة فقط (${commissionRuleText()}) = <b>${money(commission)}</b>، وصافي البائع قبل الشحن: سعر السلعة − العمولة = <b>${money(l.price - commission)}</b> — فحق المنصة مضمون لأن المبلغ عندها أصلًا.<br>
     5️⃣ لو السلعة لم تصلك أو لم تكن كما وُصفت، افتح نزاعًا ويبقى المبلغ محجوزًا حتى تحسمه إدارة المنصة لصالحك أو لصالح البائع.`}</div>`}
     <div id="m"></div>
     ${l.sellerOnVacation && !mine ? `<div class="msg err">🏖️ البائع في إجازة مؤقتًا${l.vacationMessage ? ': ' + esc(l.vacationMessage) : ''} — الشراء والعروض موقوفة حتى يعود.</div>` : ''}
@@ -1260,7 +1260,7 @@ async function orders() {
       ? '🧾 حساب عربون السيارة: سعر السيارة <b>' + money(o.amount) + '</b> × عربون ' + pctText(o.depositRate == null ? meta.carDepositRate : o.depositRate) + '% بحد أقصى ' + money(o.depositCap == null ? (meta.carDepositCap == null ? 5000 : meta.carDepositCap) : o.depositCap) + ' = المحجوز عند المنصة <b>' + money(o.depositAmount == null ? o.totalHeld : o.depositAmount) + '</b> (وهو عمولة المنصة عند إتمام البيعة)<br>🧾 باقي السعر للبائع خارج التطبيق: <b>' + money(o.sellerAmount == null ? o.amount - o.commission : o.sellerAmount) + '</b> — لا شحن ولا رسوم حماية على العربون'
         + (o.status === 'held' ? '<br>تأكيد «تمت البيعة»: المشتري ' + (o.buyerConfirmedSaleAt ? '✅ أكّد' : '⏳ لم يؤكد بعد') + ' • البائع ' + (o.sellerConfirmedSaleAt ? '✅ أكّد' : '⏳ لم يؤكد بعد') : '')
       : '🧾 حساب المشتري: سعر السلعة <b>' + money(o.amount) + '</b> + الشحن <b>' + money(o.shippingFee || 0) + '</b> + رسوم الحماية والدفع <b>' + money(o.protectionFee || 0) + '</b> (محاكاة، منفصلة لا تُخصم من البائع)' + (o.couponDiscount ? ' − خصم كوبون ' + esc(o.couponCode || '') + ' على الشحن ' + money(o.couponDiscount) : '') + ' = المحجوز <b>' + money(o.totalHeld) + '</b><br>'
-        + '🧾 حساب البائع: سعر السلعة <b>' + money(o.amount) + '</b> − عمولة المنصة (' + commissionTiersText() + ') <b>' + money(o.commission) + '</b> = صافي البائع <b>' + money(o.sellerAmount == null ? o.amount - o.commission : o.sellerAmount) + '</b>' + (o.shippingFee ? ' + رسوم شحن المنصة ' + money(o.shippingFee) + ' = المحوَّل لمحفظته <b>' + money(o.sellerPayout) + '</b>' : '')}
+        + '🧾 حساب البائع: سعر السلعة <b>' + money(o.amount) + '</b> − عمولة المنصة (' + commissionRuleText() + ') <b>' + money(o.commission) + '</b> = صافي البائع <b>' + money(o.sellerAmount == null ? o.amount - o.commission : o.sellerAmount) + '</b>' + (o.shippingFee ? ' + رسوم شحن المنصة ' + money(o.shippingFee) + ' = المحوَّل لمحفظته <b>' + money(o.sellerPayout) + '</b>' : '')}
     ${o.role === 'seller' && !isCarDeposit(o) ? '<br>🏦 بعد تأكيد المشتري الاستلام يصل صافي مبلغك إلى حسابك البنكي خلال 1 إلى 3 أيام عمل (بعد تفعيل الدفع الحقيقي؛ حاليًا الدفع محاكاة).' : ''}
     ${o.confirmDeadline && o.status === 'shipped' ? `<br>⏰ مهلة تأكيد الاستلام حتى: ${new Date(o.confirmDeadline).toLocaleString('ar-SA')}` : ''}
     ${isCarDeposit(o) && o.confirmDeadline && o.status === 'held' ? `<br>⏰ إن مرت 3 أيام من حجز العربون دون اعتراض أو نزاع (حتى: ${new Date(o.confirmDeadline).toLocaleString('ar-SA')}) أصبح العربون عمولة المنصة تلقائيًا.` : ''}
@@ -1786,7 +1786,7 @@ window.loadAdmin = async () => {
     </div>
     <div class="stats">
       <div class="stat"><b>${money(d.totalSales)}</b>إجمالي المبيعات المكتملة</div>
-      <div class="stat"><b>${money(d.totalCommission)}</b>عمولات المنصة (${commissionTiersText()})</div>
+      <div class="stat"><b>${money(d.totalCommission)}</b>عمولات المنصة (${commissionRuleText()})</div>
       <div class="stat"><b>${money(d.totalProtectionFees || 0)}</b>رسوم حماية/دفع محصّلة (محاكاة، منفصلة عن إيراد المنصة)</div>
       <div class="stat"><b>${money(d.featuredRevenue)}</b>إيراد الإعلانات المميزة (محاكاة)</div>
       <div class="stat"><b>${money(d.storeRevenue)}</b>إيراد اشتراكات المتاجر (محاكاة)</div>

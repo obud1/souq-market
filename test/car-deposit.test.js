@@ -199,10 +199,10 @@ test('v61: عربون السيارات 2% بسقف 5000 والعقارات تو�
       assert.match(text, /انسح[اب].*دون سبب/, p);
     }
     const home = await (await fetch(base + '/')).text();
-    assert.match(home, /app\.js\?v=63/);
-    assert.match(home, /styles\.css\?v=63/);
-    assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v63/);
-    const js = await (await fetch(base + '/app.js?v=63')).text();
+    assert.match(home, /app\.js\?v=64/);
+    assert.match(home, /styles\.css\?v=64/);
+    assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v64/);
+    const js = await (await fetch(base + '/app.js?v=64')).text();
     assert.match(js, /carDepositFor/);
     assert.match(js, /احجز بعربون 2% بحد أقصى 5,000 ر\.س/);
     assert.match(js, /carDepositCap/);

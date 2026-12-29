@@ -136,13 +136,9 @@ const TRANSPORT_TYPES = [
   { id: 'general', name: 'نقل عام', icon: '📦' },
 ];
 const TRANSPORT_COMMISSION_RATE = 0;
-// عمولة المنصة على سعر السلعة فقط (بدون الشحن): أقل من 200 ر.س = 5 ر.س ثابتة،
-// من 200 إلى 500 ر.س = 10 ر.س ثابتة، وأكثر من 500 ر.س = COMMISSION_RATE (2% افتراضيًا).
-// لا تتجاوز العمولة سعر السلعة أبدًا.
-const COMMISSION_TIERS = [
-  { maxExclusive: 200, fee: 5 },
-  { maxInclusive: 500, fee: 10 },
-];
+// v64 عمولة المنصة على سعر السلعة فقط (بدون الشحن): COMMISSION_RATE
+// (2% افتراضيًا) وبحد أدنى 5 ر.س، ولا تتجاوز العمولة سعر السلعة أبدًا.
+const COMMISSION_MIN = 5;
 // رسوم الحماية والدفع: بند منفصل يدفعه المشتري فوق السعر والشحن، لا يُخصم من
 // عمولة المنصة ولا من مستحقات البائع. القيمة الحالية محاكاة تقديرية 1% من سعر
 // السلعة فقط، وتُستبدل برسوم مزوّد الدفع المرخّص الفعلية قبل الإطلاق الحقيقي.
@@ -454,15 +450,12 @@ function createApp(options = {}) {
   const commissionPctText = () => String(Math.round(commissionRate * 10000) / 100);
   const commissionFor = (amount) => {
     const amt = Math.max(0, Number(amount) || 0);
-    const raw = amt < 200 ? COMMISSION_TIERS[0].fee
-      : amt <= 500 ? COMMISSION_TIERS[1].fee
-      : amt * commissionRate;
-    return round2(Math.min(amt, raw));
+    return round2(Math.min(amt, Math.max(COMMISSION_MIN, amt * commissionRate)));
   };
   const protectionFeeFor = (amount) => round2(Math.max(0, Number(amount) || 0) * PROTECTION_FEE_RATE);
   const carDepositFor = (amount) => round2(Math.min(CAR_DEPOSIT_CAP, Math.max(0, Number(amount) || 0) * CAR_DEPOSIT_RATE));
   const isCarDeposit = (o) => !!o && o.kind === 'car_deposit';
-  const commissionTiersText = () => 'أقل من 200 ر.س: 5 ر.س، من 200 إلى 500 ر.س: 10 ر.س، أكثر من 500 ر.س: ' + commissionPctText() + '%';
+  const commissionRuleText = () => commissionPctText() + '% بحد أدنى ' + COMMISSION_MIN + ' ر.س';
   // اختيار الشحن في الصفقة: platform = شحن عن طريق التطبيق برسوم ثابتة،
   // agree = اتفاق الشاري والبائع على من يتكفل بالشحن/الاستلام بدون رسوم في التطبيق.
   // deliveryMethod القديم (shipping/pickup) يبقى للتوافق الخلفي ويُشتق منه الاختيار عند غيابه.
@@ -771,7 +764,7 @@ function createApp(options = {}) {
     }
     const payout = round2(order.sellerAmount + (order.shippingFee || 0));
     order.sellerPayout = payout;
-    ledger({ orderId: order.id, listingId: order.listingId, type: 'commission', amount: order.commission, note: 'عمولة المنصة على سعر السلعة (' + commissionTiersText() + ')' });
+    ledger({ orderId: order.id, listingId: order.listingId, type: 'commission', amount: order.commission, note: 'عمولة المنصة على سعر السلعة (' + commissionRuleText() + ')' });
     if (order.protectionFee) ledger({ orderId: order.id, listingId: order.listingId, type: 'protection_fee', amount: order.protectionFee, note: 'رسوم الحماية والدفع (محاكاة 1% من سعر السلعة) — منفصلة، لا تُخصم من عمولة المنصة ولا من البائع' });
     ledger({ orderId: order.id, listingId: order.listingId, type: 'payout', amount: payout, note: 'تحويل صافي البائع لمحفظته بعد خصم العمولة' + (order.shippingFee ? ' شاملًا رسوم الشحن' : '') });
     const seller = store.users.find(u => u.id === order.sellerId);
@@ -824,7 +817,7 @@ function createApp(options = {}) {
         listingId: listing.id, listingTitle: listing.title, icon: listing.icon,
         images: listing.images || [], offerId: opts.offerId || null, auctionId: null,
         buyerId: buyer.id, buyerName: buyer.name, sellerId: listing.sellerId, sellerName: listing.sellerName,
-        amount, commissionRate: CAR_DEPOSIT_RATE, commissionTiers: COMMISSION_TIERS,
+        amount, commissionRate: CAR_DEPOSIT_RATE,
         commission: deposit, depositAmount: deposit, depositRate: CAR_DEPOSIT_RATE, depositCap: CAR_DEPOSIT_CAP,
         sellerAmount: round2(amount - deposit), // باقي السعر يُدفع للبائع خارج التطبيق
         protectionFee: 0, protectionFeeRate: 0, buyerTotal: deposit,
@@ -869,7 +862,7 @@ function createApp(options = {}) {
       listingId: listing.id, listingTitle: listing.title, icon: listing.icon,
       images: listing.images || [], offerId: opts.offerId || null, auctionId: opts.auctionId || null,
       buyerId: buyer.id, buyerName: buyer.name, sellerId: listing.sellerId, sellerName: listing.sellerName,
-      amount, commissionRate, commissionTiers: COMMISSION_TIERS, commission, sellerAmount: round2(amount - commission),
+      amount, commissionRate, commissionMin: COMMISSION_MIN, commission, sellerAmount: round2(amount - commission),
       protectionFee, protectionFeeRate: PROTECTION_FEE_RATE, buyerTotal: totalHeld,
       shippingMethod, deliveryMethod, shippingFee: shipFee, couponCode: coupon ? coupon.code : null, couponDiscount,
       disputeEvidence: [], disputeComments: [], totalHeld, paymentMethod, walletCharged,
@@ -1394,7 +1387,7 @@ function createApp(options = {}) {
     }
     if (method === 'GET' && p === '/sw.js') {
       res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Service-Worker-Allowed': '/', 'Cache-Control': 'no-cache', ...res._secHeaders });
-      return res.end("const C='ghali-v63';self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(['/','/app.js?v=63','/styles.css?v=63','/manifest.webmanifest','/icon-192.png','/icon-512.png','/favicon.png'])).then(()=>self.skipWaiting()))});"
+      return res.end("const C='ghali-v64';self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(['/','/app.js?v=64','/styles.css?v=64','/manifest.webmanifest','/icon-192.png','/icon-512.png','/favicon.png'])).then(()=>self.skipWaiting()))});"
         + "self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});"
         + "self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||e.request.url.includes('/api/'))return;e.respondWith(fetch(e.request).then(r=>{const cp=r.clone();caches.open(C).then(c=>c.put(e.request,cp));return r}).catch(()=>caches.match(e.request)))})");
     }
@@ -1425,7 +1418,7 @@ function createApp(options = {}) {
         + '<meta property="og:image" content="' + escHtml(img) + '">'
         + '<meta name="twitter:card" content="summary_large_image">'
         + '<link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/favicon.png" type="image/png"><link rel="apple-touch-icon" href="/apple-touch-icon.png">'
-        + '<link rel="stylesheet" href="/styles.css?v=63"></head><body>'
+        + '<link rel="stylesheet" href="/styles.css?v=64"></head><body>'
         + '<header><div class="header-inner"><div class="brand-row"><img class="brand-mark brand-logo" src="/icon-192.png" alt="شعار غالي" width="62" height="62"><div><div class="logo">غالي<span class="logo-dot">.</span></div><div class="tagline">بيع واشترِ بضمان</div></div></div></div></header>'
         + '<main><div class="panel"><div class="big-icon">' + escHtml(l.icon) + '</div>'
         + '<h2>' + escHtml(l.title) + '</h2><div class="price" style="font-size:26px">' + l.price + ' ر.س</div>'
@@ -1463,13 +1456,13 @@ function createApp(options = {}) {
       return send(res, 404, { error: 'الصورة غير موجودة' });
     }
     const legalPages = {
-      '/terms': ['شروط الاستخدام', ['باستخدامك «غالي» توافق على أن المنصة وسيط إعلانات وضمان بين الشاري والبائع، وأن البائع مسؤول عن صدق إعلانه وسلامة سلعته.', 'يُمنع نشر سلع ممنوعة أو مسروقة أو مضللة، ويحق للإدارة إخفاء أي إعلان مخالف وإيقاف الحسابات المسيئة.', 'عمولة المنصة على سعر السلعة فقط دون الشحن: أقل من 200 ريال = 5 ريالات ثابتة، ومن 200 إلى 500 ريال = 10 ريالات ثابتة، وأكثر من 500 ريال = 2% من سعر السلعة، ولا تتجاوز العمولة سعر السلعة أبدًا (بيع بـ150 ريالًا عمولته 5 ريالات، وبـ300 ريال عمولته 10 ريالات، وبـ500 ريال عمولته 10 ريالات، وبـ1000 ريال عمولته 20 ريالًا، وبـ5000 ريال عمولته 100 ريال)، وتُخصم من المبلغ المحجوز قبل تحويل صافي البائع. رسوم الحماية والدفع بند منفصل يدفعه المشتري فوق سعر السلعة والشحن ويظهر قبل الدفع، ولا تُخصم من عمولة المنصة ولا من مستحقات البائع؛ قيمتها الحالية محاكاة تقديرية 1% من سعر السلعة وتُستبدل برسوم مزوّد الدفع المرخّص الفعلية قبل الإطلاق الحقيقي. رسوم التمييز والمتجر والشحن تظهر قبل تأكيد أي عملية.', 'السيارات بنظام العربون لا الحجز الكامل: يدفع المشتري عربونًا محجوزًا عند المنصة = 2% من سعر السيارة بحد أقصى 5000 ريال (سيارة بـ50000 ريال عربونها 1000 ريال، وسيارة بـ400000 ريال عربونها 5000 ريال فقط لا 8000 ريال، وهو عمولة المنصة)، ولا يُحجز باقي السعر؛ المعاينة والفحص ودفع باقي السعر ونقل الملكية رسميًا تتم خارج التطبيق. إذا أكّد الطرفان «تمت البيعة» أو مرت 3 أيام من حجز العربون دون اعتراض أو نزاع، أصبح العربون عمولة للمنصة ودفع المشتري باقي السعر للبائع خارج التطبيق. إذا انسحب المشتري دون سبب ذهب العربون للبائع تعويضًا عن حجز السيارة ولم تأخذ المنصة شيئًا. إذا انسحب البائع أو كانت السيارة مخالفة للوصف رجع العربون للمشتري كاملًا. أما العقارات (فلل وأراضٍ وشقق) فهي في الوقت الحالي للإعلانات والتواصل فقط: لا عربون ولا عمولة ولا حجز مبلغ ولا ضمان عليها داخل المنصة، حتى يتم ترتيب ترخيص الوساطة العقارية اللازم؛ وأي اتفاق أو دفع خارج المنصة يكون على مسؤولية الطرفين ولا تضمنه المنصة.']],
-      '/escrow-policy': ['سياسة الضمان والاسترداد والنزاعات', ['يُحجز مبلغ الشاري عند المنصة ولا يُحوَّل للبائع إلا بعد تأكيد الاستلام أو انتهاء مهلة التأكيد (3 أيام بعد الشحن) دون نزاع، يدفع المشتري سعر السلعة + الشحن (إن اختار شحن المنصة) + رسوم الحماية والدفع كبند منفصل (محاكاة تقديرية 1% من سعر السلعة حاليًا، لا تُخصم من عمولة المنصة ولا من البائع)، ويبقى المبلغ محجوزًا ومعلّقًا لدى مزوّد دفع مرخّص عند الإطلاق الحقيقي ولا يصل للبائع فورًا. عند الإفراج تُخصم عمولة المنصة على سعر السلعة فقط (أقل من 200 ريال: 5 ريالات، من 200 إلى 500 ريال: 10 ريالات، أكثر من 500 ريال: 2%) قبل تحويل صافي البائع، ويرى البائع قبل قبول أي عرض: سعر البيعة − عمولة المنصة = صافيّه. وبعد تأكيد المشتري الاستلام يصل صافي مبلغ البائع إلى حسابه البنكي خلال 1 إلى 3 أيام عمل (بعد تفعيل الدفع الحقيقي؛ حاليًا الدفع محاكاة).', 'قبل الشحن يستطيع الشاري الإلغاء واسترداد كامل المبلغ. بعد الشحن يكون الطريق هو فتح نزاع مع رفع الأدلة والتعليقات.', 'في النزاع يبقى المبلغ محجوزًا حتى تحسمه الإدارة: إفراج للبائع بعد خصم عمولة المنصة حسب شرائح سعر السلعة (أقل من 200 ريال: 5 ريالات، من 200 إلى 500 ريال: 10 ريالات، أكثر من 500 ريال: 2%)، أو استرداد كامل للشاري شاملًا رسوم الحماية والدفع المحجوزة. قرار الإدارة مبني على الأدلة المقدمة من الطرفين.', 'الكوبونات تخصم من رسوم الشحن/التمييز فقط ولا تمس سعر البائع، والكوبون المستهلك في صفقة مستردة يبقى مستهلكًا.', 'السيارات استثناء من الحجز الكامل وتعمل بالعربون: عربون محجوز = 2% من سعر السيارة بحد أقصى 5000 ريال فقط (50000 ريال ← عربون 1000 ريال، و400000 ريال ← عربون 5000 ريال فقط لا 8000 ريال، وهو عمولة المنصة)، بلا شحن وبلا رسوم حماية على العربون، وباقي السعر ونقل الملكية خارج التطبيق بعد المعاينة والفحص. تمت البيعة بتأكيد الطرفين «تمت البيعة» أو بمرور 3 أيام دون اعتراض أو نزاع فيصبح العربون عمولة للمنصة. انسحاب المشتري دون سبب يجعل العربون للبائع تعويضًا عن حجز السيارة. انسحاب البائع أو مخالفة السيارة للوصف يعيد العربون للمشتري كاملًا، وطول ما النزاع مفتوح يبقى العربون محجوزًا حتى تحسمه الإدارة. أما العقارات فهي حاليًا للإعلانات والتواصل فقط، بلا عربون وبلا عمولة وبلا حجز مبلغ أو ضمان داخل المنصة، حتى ترتيب ترخيص الوساطة العقارية؛ فلا يوجد مبلغ عقار محجوز لدى المنصة للإفراج عنه.']],
+      '/terms': ['شروط الاستخدام', ['باستخدامك «غالي» توافق على أن المنصة وسيط إعلانات وضمان بين الشاري والبائع، وأن البائع مسؤول عن صدق إعلانه وسلامة سلعته.', 'يُمنع نشر سلع ممنوعة أو مسروقة أو مضللة، ويحق للإدارة إخفاء أي إعلان مخالف وإيقاف الحسابات المسيئة.', 'عمولة المنصة على سعر السلعة فقط دون الشحن: 2% من سعر السلعة وبحد أدنى 5 ريالات، ولا تتجاوز العمولة سعر السلعة أبدًا (بيع بـ50 ريالًا عمولته 5 ريالات، وبـ150 ريالًا عمولته 5 ريالات، وبـ300 ريال عمولته 6 ريالات، وبـ500 ريال عمولته 10 ريالات، وبـ1000 ريال عمولته 20 ريالًا، وبـ5000 ريال عمولته 100 ريال)، وتُخصم من المبلغ المحجوز قبل تحويل صافي البائع. رسوم الحماية والدفع بند منفصل يدفعه المشتري فوق سعر السلعة والشحن ويظهر قبل الدفع، ولا تُخصم من عمولة المنصة ولا من مستحقات البائع؛ قيمتها الحالية محاكاة تقديرية 1% من سعر السلعة وتُستبدل برسوم مزوّد الدفع المرخّص الفعلية قبل الإطلاق الحقيقي. رسوم التمييز والمتجر والشحن تظهر قبل تأكيد أي عملية.', 'السيارات بنظام العربون لا الحجز الكامل: يدفع المشتري عربونًا محجوزًا عند المنصة = 2% من سعر السيارة بحد أقصى 5000 ريال (سيارة بـ50000 ريال عربونها 1000 ريال، وسيارة بـ400000 ريال عربونها 5000 ريال فقط لا 8000 ريال، وهو عمولة المنصة)، ولا يُحجز باقي السعر؛ المعاينة والفحص ودفع باقي السعر ونقل الملكية رسميًا تتم خارج التطبيق. إذا أكّد الطرفان «تمت البيعة» أو مرت 3 أيام من حجز العربون دون اعتراض أو نزاع، أصبح العربون عمولة للمنصة ودفع المشتري باقي السعر للبائع خارج التطبيق. إذا انسحب المشتري دون سبب ذهب العربون للبائع تعويضًا عن حجز السيارة ولم تأخذ المنصة شيئًا. إذا انسحب البائع أو كانت السيارة مخالفة للوصف رجع العربون للمشتري كاملًا. أما العقارات (فلل وأراضٍ وشقق) فهي في الوقت الحالي للإعلانات والتواصل فقط: لا عربون ولا عمولة ولا حجز مبلغ ولا ضمان عليها داخل المنصة، حتى يتم ترتيب ترخيص الوساطة العقارية اللازم؛ وأي اتفاق أو دفع خارج المنصة يكون على مسؤولية الطرفين ولا تضمنه المنصة.']],
+      '/escrow-policy': ['سياسة الضمان والاسترداد والنزاعات', ['يُحجز مبلغ الشاري عند المنصة ولا يُحوَّل للبائع إلا بعد تأكيد الاستلام أو انتهاء مهلة التأكيد (3 أيام بعد الشحن) دون نزاع، يدفع المشتري سعر السلعة + الشحن (إن اختار شحن المنصة) + رسوم الحماية والدفع كبند منفصل (محاكاة تقديرية 1% من سعر السلعة حاليًا، لا تُخصم من عمولة المنصة ولا من البائع)، ويبقى المبلغ محجوزًا ومعلّقًا لدى مزوّد دفع مرخّص عند الإطلاق الحقيقي ولا يصل للبائع فورًا. عند الإفراج تُخصم عمولة المنصة على سعر السلعة فقط (2% وبحد أدنى 5 ريالات، ولا تتجاوز سعر السلعة؛ فبيع بـ50 ريالًا عمولته 5 ريالات، وبـ300 ريال عمولته 6 ريالات، وبـ1000 ريال عمولته 20 ريالًا) قبل تحويل صافي البائع، ويرى البائع قبل قبول أي عرض: سعر البيعة − عمولة المنصة = صافيّه. وبعد تأكيد المشتري الاستلام يصل صافي مبلغ البائع إلى حسابه البنكي خلال 1 إلى 3 أيام عمل (بعد تفعيل الدفع الحقيقي؛ حاليًا الدفع محاكاة).', 'قبل الشحن يستطيع الشاري الإلغاء واسترداد كامل المبلغ. بعد الشحن يكون الطريق هو فتح نزاع مع رفع الأدلة والتعليقات.', 'في النزاع يبقى المبلغ محجوزًا حتى تحسمه الإدارة: إفراج للبائع بعد خصم عمولة المنصة (2% من سعر السلعة وبحد أدنى 5 ريالات، ولا تتجاوز سعر السلعة)، أو استرداد كامل للشاري شاملًا رسوم الحماية والدفع المحجوزة. قرار الإدارة مبني على الأدلة المقدمة من الطرفين.', 'الكوبونات تخصم من رسوم الشحن/التمييز فقط ولا تمس سعر البائع، والكوبون المستهلك في صفقة مستردة يبقى مستهلكًا.', 'السيارات استثناء من الحجز الكامل وتعمل بالعربون: عربون محجوز = 2% من سعر السيارة بحد أقصى 5000 ريال فقط (50000 ريال ← عربون 1000 ريال، و400000 ريال ← عربون 5000 ريال فقط لا 8000 ريال، وهو عمولة المنصة)، بلا شحن وبلا رسوم حماية على العربون، وباقي السعر ونقل الملكية خارج التطبيق بعد المعاينة والفحص. تمت البيعة بتأكيد الطرفين «تمت البيعة» أو بمرور 3 أيام دون اعتراض أو نزاع فيصبح العربون عمولة للمنصة. انسحاب المشتري دون سبب يجعل العربون للبائع تعويضًا عن حجز السيارة. انسحاب البائع أو مخالفة السيارة للوصف يعيد العربون للمشتري كاملًا، وطول ما النزاع مفتوح يبقى العربون محجوزًا حتى تحسمه الإدارة. أما العقارات فهي حاليًا للإعلانات والتواصل فقط، بلا عربون وبلا عمولة وبلا حجز مبلغ أو ضمان داخل المنصة، حتى ترتيب ترخيص الوساطة العقارية؛ فلا يوجد مبلغ عقار محجوز لدى المنصة للإفراج عنه.']],
       '/privacy': ['سياسة الخصوصية', ['نجمع الحد الأدنى لتشغيل الخدمة: بيانات الحساب والإعلانات والمحادثات والصفقات وسجل المعاملات.', 'لا نبيع بيانات المستخدمين، ولا تظهر بيانات التواصل الخاصة للطرف الآخر؛ التواصل داخل التطبيق.', 'أدلة النزاع والصور تُستخدم لمراجعة الإدارة وحسم النزاعات فقط، ويجب تحديد مدة احتفاظ بها قبل الإنتاج.']],
       '/faq': ['الأسئلة الشائعة', [
         'هل نشر الإعلان مجاني؟ نعم، النشر مجاني ضمن الحد المجاني. تمييز الإعلان اختياري بباقات: يوم واحد 9 ريالات، أسبوع (7 أيام) 29 ريالًا، شهر (30 يومًا) 49 ريالًا، سنة (365 يومًا) 299 ريالًا (دفع محاكاة حاليًا)، واشتراك المتجر اختياري بـ49 ريالًا شهريًا.',
         'كيف يحميني الضمان؟ فلوسك محجوزة عند المنصة ولا تصل للبائع حتى تؤكد الاستلام أو تنتهي المهلة دون نزاع.',
-        'كم عمولة المنصة؟ على سعر السلعة فقط دون الشحن: أقل من 200 ريال = 5 ريالات، ومن 200 إلى 500 ريال = 10 ريالات، وأكثر من 500 ريال = 2%، ولا تتجاوز سعر السلعة؛ فبيع بـ150 ريالًا عمولته 5 ريالات، وبـ300 ريال عمولته 10 ريالات، وبـ500 ريال عمولته 10 ريالات، وبـ1000 ريال عمولته 20 ريالًا، وبـ5000 ريال عمولته 100 ريال. تُخصم العمولة من المحجوز قبل تحويل صافي البائع، ويرى البائع قبل قبول العرض: سعر البيعة − العمولة = صافيّه. وما رسوم الحماية والدفع؟ بند منفصل يدفعه المشتري فوق السعر والشحن ويظهر قبل الدفع (محاكاة تقديرية 1% من سعر السلعة حاليًا، تُستبدل برسوم مزوّد الدفع المرخّص الفعلية قبل الإطلاق الحقيقي)، ولا تُخصم من عمولة المنصة ولا من مستحقات البائع.',
+        'كم عمولة المنصة؟ على سعر السلعة فقط دون الشحن: 2% وبحد أدنى 5 ريالات، ولا تتجاوز سعر السلعة؛ فبيع بـ50 ريالًا عمولته 5 ريالات، وبـ150 ريالًا عمولته 5 ريالات، وبـ300 ريال عمولته 6 ريالات، وبـ500 ريال عمولته 10 ريالات، وبـ1000 ريال عمولته 20 ريالًا، وبـ5000 ريال عمولته 100 ريال. تُخصم العمولة من المحجوز قبل تحويل صافي البائع، ويرى البائع قبل قبول العرض: سعر البيعة − العمولة = صافيّه. وما رسوم الحماية والدفع؟ بند منفصل يدفعه المشتري فوق السعر والشحن ويظهر قبل الدفع (محاكاة تقديرية 1% من سعر السلعة حاليًا، تُستبدل برسوم مزوّد الدفع المرخّص الفعلية قبل الإطلاق الحقيقي)، ولا تُخصم من عمولة المنصة ولا من مستحقات البائع.',
         'متى يصل المبلغ للبائع؟ بعد تأكيد المشتري الاستلام من صفحة «صفقاتي»، ومهلة التأكيد 3 أيام بعد الشحن؛ فإن انتهت دون تأكيد أو نزاع اكتملت الصفقة تلقائيًا. وبعد تأكيد المشتري الاستلام يصل صافي مبلغ البائع إلى حسابه البنكي خلال 1 إلى 3 أيام عمل (بعد تفعيل الدفع الحقيقي؛ حاليًا الدفع محاكاة).',
         'ماذا لو لم تصلني السلعة أو وصلت مختلفة عن الوصف؟ افتح نزاعًا من صفحة «صفقاتي» وارفع الأدلة، ويبقى المبلغ محجوزًا حتى تحسمه الإدارة: استرداد للمشتري أو إفراج للبائع.',
         'كيف يتم بيع السيارات؟ بالعربون لا بحجز السعر كاملًا: تحجز عربونًا = 2% من سعر السيارة بحد أقصى 5000 ريال عند المنصة (سيارة بـ50000 ريال عربونها 1000 ريال، وسيارة بـ400000 ريال عربونها 5000 ريال فقط لا 8000 ريال)، ثم تعاين وتفحص وتدفع باقي السعر للبائع وتنقل الملكية رسميًا خارج التطبيق. إذا أكّد الطرفان «تمت البيعة» أو مرت 3 أيام دون اعتراض أو نزاع أصبح العربون عمولة المنصة. إذا انسحبت دون سبب ذهب العربون للبائع تعويضًا عن حجز السيارة، وإذا انسحب البائع أو خالفت السيارة الوصف رجع لك العربون كاملًا. وكيف يتم التعامل مع العقارات؟ العقارات حاليًا للإعلانات والتواصل فقط داخل التطبيق: لا عربون ولا عمولة ولا حجز مبلغ ولا ضمان عليها، حتى ترتيب ترخيص الوساطة العقارية، فراسل المعلن داخل التطبيق ولا تعتبر أي دفع خارج المنصة مضمونًا منها.',
@@ -1487,7 +1480,7 @@ function createApp(options = {}) {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', ...res._secHeaders });
       return res.end('<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">'
         + '<meta name="viewport" content="width=device-width, initial-scale=1"><title>' + escHtml(title) + ' — غالي</title>'
-        + '<link rel="stylesheet" href="/styles.css?v=63"></head><body>'
+        + '<link rel="stylesheet" href="/styles.css?v=64"></head><body>'
         + '<header><div class="header-inner"><div class="brand-row"><img class="brand-mark brand-logo" src="/icon-192.png" alt="شعار غالي" width="62" height="62"><div><div class="logo">غالي<span class="logo-dot">.</span></div><div class="tagline">بيع واشترِ بضمان</div></div></div></div></header>'
         + '<main><div class="panel"><h2>' + escHtml(title) + '</h2>'
         + '<div class="msg err">⚠️ مسودة للنسخة التجريبية — تحتاج مراجعة واعتمادًا قانونيًا قبل الإنتاج الحقيقي، والدفع حاليًا محاكاة بدون فلوس حقيقية.</div>'
@@ -1498,7 +1491,7 @@ function createApp(options = {}) {
     }
     if (p === '/health') return send(res, 200, { ok: true, app: 'ghali-market', version: APP_VERSION,
       persistence: { mode: persistence.mode, ready: persistence.ready, degraded: !!persistence.lastError } });
-    if (p === '/api/meta') return send(res, 200, { categories: CATEGORIES, cities: CITIES, commissionRate, commissionTiers: COMMISSION_TIERS, protectionFeeRate: PROTECTION_FEE_RATE, carDepositRate: CAR_DEPOSIT_RATE, carDepositCap: CAR_DEPOSIT_CAP, carDepositDays: CAR_DEPOSIT_DAYS, contactOnlyCategories: CONTACT_ONLY_CATEGORIES, featuredPackages: FEATURED_PACKAGES, shippingFee, shippingMethodLabels: SHIPPING_METHOD_LABELS, transportTypes: TRANSPORT_TYPES, transportCommissionRate: TRANSPORT_COMMISSION_RATE, noAuctionCategories: NO_AUCTION_CATEGORIES, auctionEnabled: false, storePricePerMonth, freeListingLimit, storeListingLimit, maxImages: null, maxImageBytes: MAX_IMAGE_BYTES, googleEnabled, passwordResetEnabled: !!(brevoApiKey && isValidEmail(mailFrom) && fetchImpl), persistenceMode: persistence.mode,
+    if (p === '/api/meta') return send(res, 200, { categories: CATEGORIES, cities: CITIES, commissionRate, commissionMin: COMMISSION_MIN, protectionFeeRate: PROTECTION_FEE_RATE, carDepositRate: CAR_DEPOSIT_RATE, carDepositCap: CAR_DEPOSIT_CAP, carDepositDays: CAR_DEPOSIT_DAYS, contactOnlyCategories: CONTACT_ONLY_CATEGORIES, featuredPackages: FEATURED_PACKAGES, shippingFee, shippingMethodLabels: SHIPPING_METHOD_LABELS, transportTypes: TRANSPORT_TYPES, transportCommissionRate: TRANSPORT_COMMISSION_RATE, noAuctionCategories: NO_AUCTION_CATEGORIES, auctionEnabled: false, storePricePerMonth, freeListingLimit, storeListingLimit, maxImages: null, maxImageBytes: MAX_IMAGE_BYTES, googleEnabled, passwordResetEnabled: !!(brevoApiKey && isValidEmail(mailFrom) && fetchImpl), persistenceMode: persistence.mode,
       specFields: SPEC_FIELDS, carMakes: CAR_MAKES, preModeration: !!store.settings.preModeration, version: APP_VERSION, demo: true });
 
     // ---- الحسابات ----
@@ -2871,7 +2864,7 @@ function createApp(options = {}) {
         const disputeRate = store.orders.length ? Math.round(disputedEver / store.orders.length * 1000) / 10 : null;
         const completionRate = decidedOrders ? Math.round(completed.length / decidedOrders * 1000) / 10 : null;
         return send(res, 200, {
-          commissionRate, commissionTiers: COMMISSION_TIERS, protectionFeeRate: PROTECTION_FEE_RATE, carDepositRate: CAR_DEPOSIT_RATE, carDepositCap: CAR_DEPOSIT_CAP, carDepositDays: CAR_DEPOSIT_DAYS, contactOnlyCategories: CONTACT_ONLY_CATEGORIES, featuredPackages: FEATURED_PACKAGES, shippingFee, storePricePerMonth,
+          commissionRate, commissionMin: COMMISSION_MIN, protectionFeeRate: PROTECTION_FEE_RATE, carDepositRate: CAR_DEPOSIT_RATE, carDepositCap: CAR_DEPOSIT_CAP, carDepositDays: CAR_DEPOSIT_DAYS, contactOnlyCategories: CONTACT_ONLY_CATEGORIES, featuredPackages: FEATURED_PACKAGES, shippingFee, storePricePerMonth,
           totalProtectionFees: round2(completed.reduce((s, o) => s + (o.protectionFee || 0), 0)),
           totalSales: completed.reduce((s, o) => s + o.amount, 0),
           totalCommission, featuredRevenue, storeRevenue,

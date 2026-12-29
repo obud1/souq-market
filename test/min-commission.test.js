@@ -6,8 +6,8 @@ const os = require('os');
 const path = require('path');
 const { createApp } = require('../src/server');
 
-test('v60: عمولة بشرائح + رسوم حماية/دفع منفصلة على المشتري', async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ghali-commission-tiers-'));
+test('v64: عمولة 2% بحد أدنى 5 + رسوم حماية/دفع منفصلة على المشتري', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ghali-commission-min-'));
   const app = createApp({ dataFile: path.join(dir, 'store.json'), adminToken: 'test-admin', commissionRate: 0.02 });
   await app.ready;
   await new Promise(r => app.server.listen(0, r));
@@ -28,11 +28,11 @@ test('v60: عمولة بشرائح + رسوم حماية/دفع منفصلة ع�
   try {
     const meta = (await req('/api/meta')).data;
     assert.equal(meta.commissionRate, 0.02);
-    assert.deepEqual(meta.commissionTiers, [{ maxExclusive: 200, fee: 5 }, { maxInclusive: 500, fee: 10 }]);
+    assert.equal(meta.commissionTiers, undefined);
     assert.equal(meta.protectionFeeRate, 0.01);
-    assert.equal(meta.commissionMin, undefined);
-    const seller = await makeUser('tier-seller@example.com', 'بائع الشرائح');
-    const buyer = await makeUser('tier-buyer@example.com', 'شاري الشرائح');
+    assert.equal(meta.commissionMin, 5);
+    const seller = await makeUser('min-seller@example.com', 'بائع العمولة');
+    const buyer = await makeUser('min-buyer@example.com', 'شاري العمولة');
     const buyAt = async (price, shippingMethod) => {
       const ad = await req('/api/listings', { method: 'POST', token: seller, body: {
         title: 'سلعة اختبار عمولة ' + price, category: 'electronics', city: 'الرياض', price, description: 'اختبار' } });
@@ -42,8 +42,8 @@ test('v60: عمولة بشرائح + رسوم حماية/دفع منفصلة ع�
       assert.equal(order.status, 201, JSON.stringify(order.data));
       return order.data.order;
     };
-    const cases = [[150, 5], [300, 10], [500, 10], [1000, 20], [5000, 100],
-      [199, 5], [200, 10], [501, 10.02]];
+    const cases = [[50, 5], [150, 5], [250, 5], [300, 6], [500, 10], [1000, 20], [5000, 100],
+      [199, 5], [200, 5], [251, 5.02], [501, 10.02]];
     for (const [price, commission] of cases) {
       const o = await buyAt(price);
       assert.equal(o.commission, commission, 'commission @' + price);
@@ -64,35 +64,38 @@ test('v60: عمولة بشرائح + رسوم حماية/دفع منفصلة ع�
     assert.equal(shipped.sellerAmount, 980);
     assert.equal(shipped.sellerPayout, 1010);
     const ad = await req('/api/listings', { method: 'POST', token: seller, body: {
-      title: 'سلعة عرض شرائح', category: 'electronics', city: 'الرياض', price: 1000, description: 'اختبار' } });
+      title: 'سلعة عرض عمولة', category: 'electronics', city: 'الرياض', price: 1000, description: 'اختبار' } });
     assert.equal(ad.status, 201);
     const offer = await req('/api/offers', { method: 'POST', token: buyer,
       body: { listingId: ad.data.listing.id, amount: 300, shippingMethod: 'platform' } });
     assert.equal(offer.status, 201, JSON.stringify(offer.data));
-    assert.equal(offer.data.offer.commission, 10);
-    assert.equal(offer.data.offer.sellerNet, 290);
+    assert.equal(offer.data.offer.commission, 6);
+    assert.equal(offer.data.offer.sellerNet, 294);
     assert.equal(offer.data.offer.protectionFee, 3);
     assert.equal(offer.data.offer.buyerTotal, 333);
     const sellerOffers = (await req('/api/my/offers', { token: seller })).data.offers;
     const seen = sellerOffers.find(o => o.id === offer.data.offer.id);
-    assert.equal(seen.commission, 10);
-    assert.equal(seen.sellerNet, 290);
+    assert.equal(seen.commission, 6);
+    assert.equal(seen.sellerNet, 294);
     for (const p of ['/terms', '/escrow-policy', '/faq']) {
       const text = (await req(p)).text;
-      assert.match(text, /أقل من 200 ريال/, p);
+      assert.match(text, /2%.*بحد أدنى 5 ريالات/, p);
+      assert.match(text, /بـ300 ريال عمولته 6 ريالات/, p);
+      assert.doesNotMatch(text, /أقل من 200 ريال/, p);
       assert.match(text, /رسوم الحماية والدفع/, p);
       assert.doesNotMatch(text, /بحد أدنى 10/, p);
     }
     const home = await (await fetch(base + '/')).text();
-    assert.match(home, /app\.js\?v=63/);
-    assert.match(home, /styles\.css\?v=63/);
-    assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v63/);
-    const js = await (await fetch(base + '/app.js?v=63')).text();
+    assert.match(home, /app\.js\?v=64/);
+    assert.match(home, /styles\.css\?v=64/);
+    assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v64/);
+    const js = await (await fetch(base + '/app.js?v=64')).text();
     assert.match(js, /protectionFeeRate: 0\.01/);
     assert.match(js, /commissionFor = \(price\)/);
     assert.match(js, /رسوم الحماية والدفع/);
     assert.match(js, /قبل القبول: سعر البيعة/);
     assert.match(js, /حساب المشتري/);
-    assert.doesNotMatch(js, /commissionMin/);
+    assert.match(js, /commissionMin: 5/);
+    assert.doesNotMatch(js, /commissionTiers/);
   } finally { app.server.close(); }
 });
