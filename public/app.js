@@ -17,6 +17,9 @@ let submittingPost = false;
 let sendingChat = false;
 let readingPostPhotos = 0;
 let readingChatPhotos = 0;
+let readingEditPhotos = 0;
+let postPhotoSeq = 0;
+let editPhotoSeq = 0;
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const money = (n) => Number(n).toLocaleString('ar-SA') + ' ر.س';
 // v37: باقات التمييز تأتي من السيرفر (/api/meta) والسعر النهائي يُحسب هناك.
@@ -769,6 +772,81 @@ window.deleteAd = async (id) => {
   try { await api('/api/listings/' + id, { method: 'DELETE' }); alert('🗑️ تم حذف الإعلان.'); show('my'); }
   catch (e) { alert(e.message); }
 };
+
+// v42: ضغط صور الإعلان تلقائيًا قبل الرفع — صور الجوال غالبًا أكبر من حد 2MB في السيرفر،
+// فبدل رفضها نصغّرها في المتصفح (أقصى بُعد 1920px وجودة JPEG متدرجة) حتى تنزل تحت الحد.
+// الصورة التي حجمها أصلًا ضمن الحد تُرفع كما هي بجودتها الكاملة، وعدد الصور يبقى مفتوحًا.
+const MAX_PHOTO_BYTES = 2 * 1024 * 1024;
+const PHOTO_TARGET_BYTES = 1900 * 1024;
+const PHOTO_MAX_DIMENSION = 1920;
+function readFileDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(new Error('read'));
+    reader.readAsDataURL(file);
+  });
+}
+function loadPhotoImage(file) {
+  const viaImg = () => new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => resolve({ source: img, width: img.naturalWidth, height: img.naturalHeight,
+      close: () => URL.revokeObjectURL(url) });
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('decode')); };
+    img.src = url;
+  });
+  if (window.createImageBitmap) {
+    try {
+      const bmp = createImageBitmap(file, { imageOrientation: 'from-image' });
+      if (bmp && bmp.then) return bmp.then((b) => ({ source: b, width: b.width, height: b.height,
+        close: () => { if (b.close) b.close(); } }), viaImg);
+    } catch (e) { /* متصفح لا يدعم الخيارات — نكمل بالطريقة العادية */ }
+  }
+  return viaImg();
+}
+function canvasToJpeg(canvas, quality) {
+  return new Promise((resolve, reject) => {
+    if (canvas.toBlob) {
+      canvas.toBlob((blob) => {
+        if (!blob) return reject(new Error('encode'));
+        readFileDataUrl(blob).then((dataUrl) => resolve({ dataUrl: dataUrl, bytes: blob.size }), reject);
+      }, 'image/jpeg', quality);
+    } else {
+      const dataUrl = canvas.toDataURL('image/jpeg', quality);
+      resolve({ dataUrl: dataUrl, bytes: Math.floor((dataUrl.length - dataUrl.indexOf(',') - 1) * 3 / 4) });
+    }
+  });
+}
+async function compressPhoto(file) {
+  if (!file || !/^image\//.test(file.type || '')) throw new Error('type');
+  if (file.size <= MAX_PHOTO_BYTES) return readFileDataUrl(file);
+  const loaded = await loadPhotoImage(file);
+  try {
+    if (!loaded.width || !loaded.height) throw new Error('decode');
+    let scale = Math.min(1, PHOTO_MAX_DIMENSION / Math.max(loaded.width, loaded.height));
+    const qualities = [0.85, 0.8, 0.75, 0.7, 0.62, 0.55];
+    let last = null;
+    for (;;) {
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(loaded.width * scale));
+      canvas.height = Math.max(1, Math.round(loaded.height * scale));
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(loaded.source, 0, 0, canvas.width, canvas.height);
+      for (const q of qualities) {
+        last = await canvasToJpeg(canvas, q);
+        if (last.bytes <= PHOTO_TARGET_BYTES) return last.dataUrl;
+      }
+      if (Math.max(canvas.width, canvas.height) <= 800) break;
+      scale *= 0.8;
+    }
+    if (last && last.bytes <= MAX_PHOTO_BYTES) return last.dataUrl;
+    throw new Error('too-big');
+  } finally { loaded.close(); }
+}
+
 let editImages = [], editKeepImages = [];
 window.editAd = async (id) => {
   const { listing: l } = await api('/api/listings/' + id);
@@ -782,27 +860,44 @@ window.editAd = async (id) => {
     <div id="especs">${specInputsHtml(l.category, l.specs || {}, 'espec_')}</div>
     <label>${catUi(l.category).descLabel}</label><textarea id="ed" rows="4" placeholder="${catUi(l.category).descPh}">${esc(l.description)}</textarea>
     <label>الصور الحالية</label><div class="previews">${editKeepImages.map(src => `<img src="${esc(src)}">`).join('') || '<span class="meta">لا صور</span>'}</div>
-    <label>استبدال الصور بصور جديدة (اختياري، عدد مفتوح، كل صورة 2MB)</label>
+    <label>استبدال الصور بصور جديدة (اختياري، عدد مفتوح — الصور الكبيرة تُصغّر تلقائيًا قبل الرفع)</label>
     <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple onchange="pickEditPhotos(this)">
     <div id="epreviews" class="previews"></div>
     <div id="m"></div>
-    <button class="btn" onclick="submitEdit('${l.id}','${l.category}')">حفظ التعديلات</button>
+    <button id="submitEditBtn" class="btn" onclick="submitEdit('${l.id}','${l.category}')">حفظ التعديلات</button>
     <button class="btn gray" onclick="detail('${l.id}')">إلغاء</button></div>`;
   loadSuggestion(l.category, l.city, (l.specs && l.specs.brand) || '', l.id, 'suggestionBox');
 };
-window.pickEditPhotos = (input) => {
-  editImages = []; $('#epreviews').innerHTML = '';
-  for (const f of [...input.files]) {
-    if (f.size > 2 * 1024 * 1024) { alert('الصورة ' + f.name + ' أكبر من 2MB'); continue; }
-    const r = new FileReader();
-    r.onload = () => { editImages.push(r.result); $('#epreviews').innerHTML += `<img src="${r.result}">`; };
-    r.readAsDataURL(f);
+window.pickEditPhotos = async (input) => {
+  const files = [...input.files];
+  const seq = ++editPhotoSeq;
+  editImages = new Array(files.length);
+  $('#epreviews').innerHTML = '';
+  readingEditPhotos = files.length;
+  const btn = $('#submitEditBtn');
+  if (btn && readingEditPhotos) { btn.disabled = true; btn.textContent = 'جاري تصغير وتجهيز الصور...'; }
+  for (let i = 0; i < files.length; i++) {
+    try {
+      const dataUrl = await compressPhoto(files[i]);
+      if (seq !== editPhotoSeq) return;
+      editImages[i] = dataUrl;
+      const box = $('#epreviews'); if (box) box.innerHTML += `<img src="${dataUrl}" alt="معاينة صورة الإعلان">`;
+    } catch (e) {
+      if (seq !== editPhotoSeq) return;
+      editImages[i] = null;
+      alert('تعذّر تجهيز الصورة ' + files[i].name + ' — جرّب صورة ثانية');
+    }
+    readingEditPhotos--;
   }
+  const b = $('#submitEditBtn');
+  if (b) { b.disabled = false; b.textContent = 'حفظ التعديلات'; }
 };
 window.submitEdit = async (id, category) => {
+  if (readingEditPhotos) return;
   try { const body = { title: $('#et').value, city: $('#ecity').value, price: $('#eprice').value,
       description: $('#ed').value, specs: collectSpecs(category, 'espec_') };
-    if (editImages.length) body.images = editImages;
+    const newImages = editImages.filter(Boolean);
+    if (newImages.length) body.images = newImages;
     const d = await api('/api/listings/' + id, { method: 'PATCH', body: JSON.stringify(body) });
     alert('✅ تم حفظ التعديلات' + (d.priceDropNotified ? ' ونبّهنا ' + d.priceDropNotified + ' مهتم بانخفاض السعر 📉' : '') + '.');
     detail(id);
@@ -942,7 +1037,7 @@ function post() {
     <label id="priceLabel">السعر (ريال)</label><input id="price" type="number" min="1">
     <label id="descLabel">الوصف</label><textarea id="d" rows="4" placeholder="اكتب حالة السلعة ومواصفاتها بصدق"></textarea>
     <div class="step-head"><span>3</span> <span id="step3Head">الصور — عدد مفتوح</span></div>
-    <label id="photosLabel">صور الإعلان (عدد مفتوح، كل صورة 2MB كحد أقصى — صوّر من كل الزوايا)</label>
+    <label id="photosLabel">صور الإعلان (عدد مفتوح — الصور الكبيرة تُصغّر تلقائيًا قبل الرفع، صوّر من كل الزوايا)</label>
     <input id="photos" type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple onchange="pickPhotos(this)">
     <div id="previews" class="previews"></div>
     <div id="m"></div><button id="submitPostBtn" class="btn btn-big" onclick="submitPost()">نشر الإعلان الآن</button></div>`;
@@ -966,7 +1061,7 @@ window.postCatChanged = () => { const catEl = $('#c'); if (!catEl) return; const
   setText('step3Head', jobs ? 'الصور — اختيارية' : 'الصور — عدد مفتوح');
   setText('priceLabel', ui.price);
   setText('descLabel', ui.descLabel);
-  setText('photosLabel', jobs ? 'صور اختيارية (شعار الشركة أو مقر العمل، عدد مفتوح، كل صورة 2MB كحد أقصى)' : 'صور الإعلان (عدد مفتوح، كل صورة 2MB كحد أقصى — صوّر من كل الزوايا)');
+  setText('photosLabel', jobs ? 'صور اختيارية (شعار الشركة أو مقر العمل، عدد مفتوح — الصور الكبيرة تُصغّر تلقائيًا قبل الرفع)' : 'صور الإعلان (عدد مفتوح — الصور الكبيرة تُصغّر تلقائيًا قبل الرفع، صوّر من كل الزوايا)');
   const title = document.getElementById('t');
   if (title) title.placeholder = ui.titlePh;
   const desc = document.getElementById('d');
@@ -981,22 +1076,28 @@ window.postCatChanged = () => { const catEl = $('#c'); if (!catEl) return; const
 window.postSuggestion = () => {
   loadSuggestion($('#c').value, $('#city').value, specValue('spec_', 'brand'), '', 'suggestionBox'); };
 const submitPostLabel = () => { const c = document.getElementById('c'); return (c && catUi(c.value).submit) || 'نشر الإعلان الآن'; };
-window.pickPhotos = (input) => {
-  const files = [...input.files].filter(f => {
-    if (f.size > 2 * 1024 * 1024) { alert('الصورة ' + f.name + ' أكبر من 2MB ولن تُرفع'); return false; } return true;
-  });
+window.pickPhotos = async (input) => {
+  const files = [...input.files];
+  const seq = ++postPhotoSeq;
   pendingImages = new Array(files.length);
   $('#previews').innerHTML = '';
   readingPostPhotos = files.length;
-  const btn = $('#submitPostBtn'); if (btn && readingPostPhotos) { btn.disabled = true; btn.textContent = 'جاري تجهيز الصور...'; }
-  files.forEach((f, i) => {
-    const reader = new FileReader();
-    reader.onload = () => { pendingImages[i] = reader.result; $('#previews').innerHTML += `<img src="${reader.result}" alt="معاينة صورة الإعلان">`;
-      readingPostPhotos--; const b = $('#submitPostBtn'); if (b && !readingPostPhotos && !submittingPost) { b.disabled = false; b.textContent = submitPostLabel(); } };
-    reader.onerror = () => { pendingImages[i] = null; readingPostPhotos--;
-      const b = $('#submitPostBtn'); if (b && !readingPostPhotos && !submittingPost) { b.disabled = false; b.textContent = submitPostLabel(); } };
-    reader.readAsDataURL(f);
-  });
+  const btn = $('#submitPostBtn'); if (btn && readingPostPhotos) { btn.disabled = true; btn.textContent = 'جاري تصغير وتجهيز الصور...'; }
+  for (let i = 0; i < files.length; i++) {
+    try {
+      const dataUrl = await compressPhoto(files[i]);
+      if (seq !== postPhotoSeq) return;
+      pendingImages[i] = dataUrl;
+      const box = $('#previews'); if (box) box.innerHTML += `<img src="${dataUrl}" alt="معاينة صورة الإعلان">`;
+    } catch (e) {
+      if (seq !== postPhotoSeq) return;
+      pendingImages[i] = null;
+      alert('تعذّر تجهيز الصورة ' + files[i].name + ' — جرّب صورة ثانية');
+    }
+    readingPostPhotos--;
+  }
+  const b = $('#submitPostBtn');
+  if (b && !submittingPost) { b.disabled = false; b.textContent = submitPostLabel(); }
 };
 window.submitPost = async () => {
   if (submittingPost || readingPostPhotos) return;
