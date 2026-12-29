@@ -1,7 +1,7 @@
 'use strict';
 const $ = (s) => document.querySelector(s);
 const app = $('#app');
-let meta = { categories: [{id:'cars',name:'سيارات',icon:'🚗'},{id:'electronics',name:'أجهزة',icon:'📱'},{id:'animals',name:'حيوانات',icon:'🐾'},{id:'realestate',name:'عقارات',icon:'🏠'},{id:'furniture',name:'أثاث',icon:'🛋️'},{id:'cosmetics',name:'مستحضرات تجميل',icon:'💄'},{id:'equipment',name:'معدات',icon:'🏗️'},{id:'kitchenware',name:'أواني منزلية',icon:'🍳'},{id:'fashion',name:'ملابس وأزياء',icon:'👗'},{id:'watches',name:'ساعات ومجوهرات',icon:'⌚'},{id:'gaming',name:'ألعاب إلكترونية',icon:'🎮'},{id:'services',name:'خدمات',icon:'🛠️'},{id:'jobs',name:'وظائف',icon:'💼'}], cities: ['الرياض','جدة','مكة المكرمة','المدينة المنورة','الدمام','الخبر','الطائف','تبوك','أبها','حائل','القصيم','جازان','الدرعية','الخرج','الدوادمي','المجمعة','القويعية','وادي الدواسر','الأفلاج','الزلفي','شقراء','حوطة بني تميم','عفيف','السليل','ضرما','المزاحمية','رماح','ثادق','حريملاء','الحريق','الغاط','مرات','رابغ','القنفذة','الليث','الجموم','خليص','الكامل','الخرمة','رنية','تربة','المويه','ميسان','أضم','العرضيات','بحرة','ينبع','العلا','المهد','الحناكية','بدر','خيبر','العيص','وادي الفرع','بريدة','عنيزة','الرس','المذنب','البكيرية','البدائع','الأسياح','النبهانية','الشماسية','عيون الجواء','رياض الخبراء','عقلة الصقور','ضرية','الظهران','الأحساء','الهفوف','المبرز','القطيف','الجبيل','حفر الباطن','الخفجي','رأس تنورة','بقيق','النعيرية','قرية العليا','العديد','خميس مشيط','بيشة','النماص','محايل عسير','ظهران الجنوب','سراة عبيدة','رجال ألمع','بلقرن','أحد رفيدة','تثليث','البرك','بارق','المجاردة','تنومة','طريب','الحرجة','الفرشة','ضباء','الوجه','أملج','حقل','تيماء','البدع','بقعاء','الغزالة','الشنان','الحائط','السليمي','الشملي','موقق','سميراء','عرعر','رفحاء','طريف','العويقيلة','صبيا','أبو عريش','صامطة','بيش','الدرب','الحرث','ضمد','الريث','الدائر','العيدابي','العارضة','أحد المسارحة','فرسان','فيفا','هروب','الطوال','نجران','شرورة','حبونا','بدر الجنوب','يدمة','ثار','خباش','الخرخير','الباحة','بلجرشي','المندق','المخواة','قلوة','العقيق','القرى','غامد الزناد','الحجرة','بني حسن','سكاكا','القريات','دومة الجندل','طبرجل'], commissionRate: 0.02, commissionMin: 10, featuredPackages: [{id:'day',days:1,price:9,label:'يوم واحد'},{id:'week',days:7,price:29,label:'أسبوع (7 أيام)'},{id:'month',days:30,price:49,label:'شهر (30 يومًا)'},{id:'year',days:365,price:299,label:'سنة (365 يومًا)'}], shippingFee: 30, transportTypes: [{id:'car_carrier',name:'سطحة نقل سيارات',icon:'🚛'},{id:'furniture',name:'سيارة نقل عفش',icon:'🚚'},{id:'animals',name:'نقل حيوانات',icon:'🐾'},{id:'general',name:'نقل عام',icon:'📦'}], transportCommissionRate: 0, noAuctionCategories: ['cars','electronics','animals','realestate','furniture','cosmetics','equipment','kitchenware','fashion','watches','gaming','services','jobs'], storePricePerMonth: 49, freeListingLimit: 5, storeListingLimit: 50, maxImages: null, maxImageBytes: 2097152, googleEnabled: false, passwordResetEnabled: false, specFields: {}, carMakes: {}, preModeration: false };
+let meta = { categories: [{id:'cars',name:'سيارات',icon:'🚗'},{id:'electronics',name:'أجهزة',icon:'📱'},{id:'animals',name:'حيوانات',icon:'🐾'},{id:'realestate',name:'عقارات',icon:'🏠'},{id:'furniture',name:'أثاث',icon:'🛋️'},{id:'cosmetics',name:'مستحضرات تجميل',icon:'💄'},{id:'equipment',name:'معدات',icon:'🏗️'},{id:'kitchenware',name:'أواني منزلية',icon:'🍳'},{id:'fashion',name:'ملابس وأزياء',icon:'👗'},{id:'watches',name:'ساعات ومجوهرات',icon:'⌚'},{id:'gaming',name:'ألعاب إلكترونية',icon:'🎮'},{id:'services',name:'خدمات',icon:'🛠️'},{id:'jobs',name:'وظائف',icon:'💼'}], cities: ['الرياض','جدة','مكة المكرمة','المدينة المنورة','الدمام','الخبر','الطائف','تبوك','أبها','حائل','القصيم','جازان','الدرعية','الخرج','الدوادمي','المجمعة','القويعية','وادي الدواسر','الأفلاج','الزلفي','شقراء','حوطة بني تميم','عفيف','السليل','ضرما','المزاحمية','رماح','ثادق','حريملاء','الحريق','الغاط','مرات','رابغ','القنفذة','الليث','الجموم','خليص','الكامل','الخرمة','رنية','تربة','المويه','ميسان','أضم','العرضيات','بحرة','ينبع','العلا','المهد','الحناكية','بدر','خيبر','العيص','وادي الفرع','بريدة','عنيزة','الرس','المذنب','البكيرية','البدائع','الأسياح','النبهانية','الشماسية','عيون الجواء','رياض الخبراء','عقلة الصقور','ضرية','الظهران','الأحساء','الهفوف','المبرز','القطيف','الجبيل','حفر الباطن','الخفجي','رأس تنورة','بقيق','النعيرية','قرية العليا','العديد','خميس مشيط','بيشة','النماص','محايل عسير','ظهران الجنوب','سراة عبيدة','رجال ألمع','بلقرن','أحد رفيدة','تثليث','البرك','بارق','المجاردة','تنومة','طريب','الحرجة','الفرشة','ضباء','الوجه','أملج','حقل','تيماء','البدع','بقعاء','الغزالة','الشنان','الحائط','السليمي','الشملي','موقق','سميراء','عرعر','رفحاء','طريف','العويقيلة','صبيا','أبو عريش','صامطة','بيش','الدرب','الحرث','ضمد','الريث','الدائر','العيدابي','العارضة','أحد المسارحة','فرسان','فيفا','هروب','الطوال','نجران','شرورة','حبونا','بدر الجنوب','يدمة','ثار','خباش','الخرخير','الباحة','بلجرشي','المندق','المخواة','قلوة','العقيق','القرى','غامد الزناد','الحجرة','بني حسن','سكاكا','القريات','دومة الجندل','طبرجل'], commissionRate: 0.02, commissionTiers: [{maxExclusive:200,fee:5},{maxInclusive:500,fee:10}], protectionFeeRate: 0.01, featuredPackages: [{id:'day',days:1,price:9,label:'يوم واحد'},{id:'week',days:7,price:29,label:'أسبوع (7 أيام)'},{id:'month',days:30,price:49,label:'شهر (30 يومًا)'},{id:'year',days:365,price:299,label:'سنة (365 يومًا)'}], shippingFee: 30, transportTypes: [{id:'car_carrier',name:'سطحة نقل سيارات',icon:'🚛'},{id:'furniture',name:'سيارة نقل عفش',icon:'🚚'},{id:'animals',name:'نقل حيوانات',icon:'🐾'},{id:'general',name:'نقل عام',icon:'📦'}], transportCommissionRate: 0, noAuctionCategories: ['cars','electronics','animals','realestate','furniture','cosmetics','equipment','kitchenware','fashion','watches','gaming','services','jobs'], storePricePerMonth: 49, freeListingLimit: 5, storeListingLimit: 50, maxImages: null, maxImageBytes: 2097152, googleEnabled: false, passwordResetEnabled: false, specFields: {}, carMakes: {}, preModeration: false };
 function storageGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
 function storageSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
 function storageRemove(k) { try { localStorage.removeItem(k); } catch (e) {} }
@@ -29,6 +29,12 @@ function featuredPackageOptions(selectedId) {
   return featuredPackages().map(p => '<option value="' + p.id + '"' + (p.id === (selectedId || 'week') ? ' selected' : '') + '>⭐ ' + esc(p.label) + ' — ' + money(p.price) + '</option>').join('');
 }
 const pctText = (rate) => String(Math.round((Number(rate) || 0) * 10000) / 100);
+// v59: عمولة المنصة بشرائح على سعر السلعة فقط، ورسوم حماية/دفع منفصلة على المشتري (محاكاة 1%).
+const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
+const commissionFor = (price) => { const amt = Math.max(0, Number(price) || 0);
+  return round2(Math.min(amt, amt < 200 ? 5 : amt <= 500 ? 10 : amt * (meta.commissionRate || 0.02))); };
+const protectionFeeFor = (price) => round2(Math.max(0, Number(price) || 0) * (meta.protectionFeeRate == null ? 0.01 : meta.protectionFeeRate));
+const commissionTiersText = () => 'أقل من 200 ر.س: 5 ر.س، من 200 إلى 500 ر.س: 10 ر.س، أكثر من 500 ر.س: ' + pctText(meta.commissionRate) + '%';
 const LEGACY_CAT_NAMES = { other: 'أخرى' };
 const catName = (id) => (meta.categories.find(c => c.id === id) || {}).name || LEGACY_CAT_NAMES[id] || id;
 // تسميات كل قسم (v28): لا مزاد رسمي في أي قسم — البائع يعرض بسعر، والناس تزايد/تسوم في التعليقات،
@@ -649,7 +655,7 @@ function escrowGuide() {
     ['💰', 'ادفع للمنصة', 'يُحجز مبلغ الشراء عند «غالي» ولا يصل للبائع فورًا.'],
     ['📦', 'البائع يجهّز ويشحن', 'البائع مطمئن أن المبلغ موجود، فيسلّم أو يشحن السلعة.'],
     ['🔎', 'استلم وافحص', 'عند وصول السلعة تأكد أنها مطابقة للوصف قبل التأكيد.'],
-    ['✅', 'أكّد الاستلام', 'بعد تأكيدك تُخصم عمولة المنصة ' + pctText(meta.commissionRate) + '% بحد أدنى ' + money(meta.commissionMin == null ? 10 : meta.commissionMin) + ' ولا تتجاوز سعر السلعة، من المحجوز ويُحوَّل الباقي للبائع.'],
+    ['✅', 'أكّد الاستلام', 'بعد تأكيدك تُخصم عمولة المنصة على سعر السلعة فقط (' + commissionTiersText() + ') من المحجوز ويُحوَّل صافي البائع. رسوم الحماية والدفع بند منفصل على المشتري (محاكاة ' + pctText(meta.protectionFeeRate) + '% من سعر السلعة) لا تُخصم من العمولة ولا من البائع.'],
     ['⚖️', 'لو فيه مشكلة', 'افتح نزاعًا وارفع الأدلة؛ يبقى المبلغ محجوزًا حتى تحسمه الإدارة.'],
   ];
   app.innerHTML = `<section class="escrow-guide"><button class="btn gray small" onclick="show('home')">→ رجوع للرئيسية</button>
@@ -659,9 +665,23 @@ function escrowGuide() {
     <div class="msg err">⚠️ لا تحوّل أي مبلغ خارج «غالي». الدفع الآمن يكون داخل نظام الضمان فقط، والنسخة الحالية تجريبية بالمحاكاة.</div>
     <div class="row"><button class="btn" onclick="show('home')">تصفح الإعلانات</button><button class="btn blue" onclick="show('post')">انشر إعلانك</button></div></section>`;
 }
-const deliveryPaymentHtml = () => `<label for="shippingMethod">اختيار الشحن</label><div class="row">
-  <select id="shippingMethod"><option value="agree">🤝 اتفاق مع البائع على الشحن/الاستلام (بدون رسوم شحن في التطبيق)</option><option value="platform">🚚 شحن عن طريق التطبيق (+${money(meta.shippingFee)})</option></select>
+const buyerBreakdownHtml = (price, shippingMethod) => {
+  const ship = shippingMethod === 'platform' ? round2(meta.shippingFee) : 0;
+  const fee = protectionFeeFor(price);
+  return '🧾 <b>حساب المشتري:</b> سعر السلعة <b>' + money(price) + '</b> + الشحن <b>' + money(ship) + '</b>'
+    + ' + رسوم الحماية والدفع <b>' + money(fee) + '</b> (محاكاة ' + pctText(meta.protectionFeeRate) + '% من سعر السلعة، بند منفصل لا يُخصم من البائع)'
+    + ' = الإجمالي المحجوز <b>' + money(round2(price + ship + fee)) + '</b>'
+    + '<br><span class="meta">الكوبون الصالح يخصم من رسوم الشحن فقط عند تأكيد الشراء.</span>';
+};
+window.updateBuyerTotal = (price) => {
+  const el = document.getElementById('buyerBreakdown');
+  const sel = document.getElementById('shippingMethod');
+  if (el && sel) el.innerHTML = buyerBreakdownHtml(price, sel.value);
+};
+const deliveryPaymentHtml = (price) => `<label for="shippingMethod">اختيار الشحن</label><div class="row">
+  <select id="shippingMethod" onchange="updateBuyerTotal(${Number(price) || 0})"><option value="agree">🤝 اتفاق مع البائع على الشحن/الاستلام (بدون رسوم شحن في التطبيق)</option><option value="platform">🚚 شحن عن طريق التطبيق (+${money(meta.shippingFee)})</option></select>
   <select id="paymentMethod" aria-label="طريقة الدفع"><option value="direct">💳 دفع مباشر بالمحاكاة</option><option value="wallet">👛 من محفظتي التجريبية</option></select></div>
+  <div id="buyerBreakdown" class="steps" style="margin-top:8px">${buyerBreakdownHtml(price, 'agree')}</div>
   <input id="couponCode" aria-label="كوبون خصم على رسوم الشحن فقط (اختياري)" placeholder="🎟️ كوبون خصم على رسوم الشحن فقط (اختياري — لا يخصم من سعر البائع)" style="margin-top:8px">`;
 
 // v43: شرح الضمان في صفحة الإعلان مختصر في زر يفتح عند الضغط بدل أخذ مساحة كبيرة
@@ -681,9 +701,8 @@ window.detail = async (id) => {
   const sellerFollowers = detailData.sellerFollowers || 0;
   const isFollowingSeller = !!detailData.isFollowingSeller;
   currentListing = l;
-  const pct = pctText(meta.commissionRate);
-  const commissionMin = meta.commissionMin == null ? 10 : meta.commissionMin;
-  const commission = Math.round(Math.min(l.price, Math.max(l.price * meta.commissionRate, commissionMin)) * 100) / 100;
+  const commission = commissionFor(l.price);
+  const protectionFee = protectionFeeFor(l.price);
   const mine = me && me.id === l.sellerId;
   app.innerHTML = `<div class="panel">
     <button type="button" class="back-btn" aria-label="رجوع" onclick="show('home')"><span class="back-arrow" aria-hidden="true">→</span><span>رجوع</span></button>
@@ -727,17 +746,17 @@ window.detail = async (id) => {
     ${DETAIL_PRICE_SUGGESTION ? '<div id="suggestionBox" class="steps" style="display:none"></div>' : ''}
     ${l.category === 'jobs' ? '' : `<button type="button" class="escrow-toggle-btn" aria-expanded="false" aria-controls="escrowDetailSteps" onclick="toggleEscrowDetail(this)"><span>🛡️ كيف يعمل الضمان؟</span><span class="escrow-toggle-arrow" aria-hidden="true">▾</span></button>
     <div id="escrowDetailSteps" class="steps escrow-detail-steps" hidden><b>🛡️ الشراء بالضمان — كيف يحميك ويحمي البائع؟</b><br>
-    1️⃣ تدفع <b>${money(l.price)}</b> للمنصة، والمبلغ يُحجز عندها ولا يصل للبائع فورًا.<br>
+    1️⃣ تدفع سعر السلعة <b>${money(l.price)}</b> + الشحن حسب اختيارك + رسوم الحماية والدفع <b>${money(protectionFee)}</b> (محاكاة ${pctText(meta.protectionFeeRate)}% من سعر السلعة، بند منفصل لا يُخصم من البائع)، والمبلغ يُحجز عند المنصة ولا يصل للبائع فورًا.<br>
     2️⃣ البائع يشحن السلعة أو يسلّمها وهو مطمئن أن المبلغ موجود فعلًا.<br>
     3️⃣ تستلم وتتأكد من سلامتها، ثم تؤكد الاستلام من صفحة «صفقاتي» (مهلة التأكيد 3 أيام بعد الشحن، وبعدها تكتمل الصفقة تلقائيًا).<br>
-    4️⃣ عند التأكيد تُخصم عمولة المنصة <b>${pct}% بحد أدنى ${money(commissionMin)} ولا تتجاوز سعر السلعة = ${money(commission)}</b> من المبلغ المحجوز، ويُحوَّل الباقي <b>${money(l.price - commission)}</b> للبائع — فحق المنصة مضمون لأن المبلغ عندها أصلًا.<br>
+    4️⃣ عند التأكيد تُخصم عمولة المنصة على سعر السلعة فقط (${commissionTiersText()}) = <b>${money(commission)}</b>، وصافي البائع قبل الشحن: سعر السلعة − العمولة = <b>${money(l.price - commission)}</b> — فحق المنصة مضمون لأن المبلغ عندها أصلًا.<br>
     5️⃣ لو السلعة لم تصلك أو لم تكن كما وُصفت، افتح نزاعًا ويبقى المبلغ محجوزًا حتى تحسمه إدارة المنصة لصالحك أو لصالح البائع.</div>`}
     <div id="m"></div>
     ${l.sellerOnVacation && !mine ? `<div class="msg err">🏖️ البائع في إجازة مؤقتًا${l.vacationMessage ? ': ' + esc(l.vacationMessage) : ''} — الشراء والعروض موقوفة حتى يعود.</div>` : ''}
     ${l.status === 'scheduled' && mine ? `<div class="msg ok">📅 إعلانك مجدول للنشر في ${new Date(l.scheduledAt).toLocaleString('ar-SA')} ولن يظهر قبلها.</div>` : ''}
     ${l.status === 'active' && !mine && !l.sellerOnVacation ? (l.category === 'jobs' ? `
       <button class="btn gray" onclick="startChat('${l.id}')">✉️ راسل المعلن داخل التطبيق</button>
-      <button class="btn red small" onclick="reportAd('${l.id}')">🚩 إبلاغ عن الإعلان</button>` : `${deliveryPaymentHtml()}
+      <button class="btn red small" onclick="reportAd('${l.id}')">🚩 إبلاغ عن الإعلان</button>` : `${deliveryPaymentHtml(l.price)}
       <button class="btn" onclick="buy('${l.id}')">${catUi(l.category).buyLabel || '🛡️ اشترِ الآن بالضمان (دفع تجريبي)'}</button>
       <div class="row"><input id="offerAmount" type="number" min="1" aria-label="مبلغ عرضك بالريال" placeholder="مبلغ عرضك بالريال">
       <button class="btn blue" style="margin:0" onclick="makeOffer('${l.id}')">💬 قدّم عرض سعر</button></div>
@@ -1050,7 +1069,10 @@ async function offers() {
     <b>${esc(o.icon || '📦')} ${esc(o.listingTitle)}</b> <span class="badge b-held">${OFFER_STATUS[o.status]}</span><br>
     ${o.role === 'buyer' ? 'عرضك على البائع ' + esc(o.sellerName) : 'عرض من ' + esc(o.buyerName)} •
     السعر المعلن: ${money(o.listPrice)} • مبلغ العرض: <b>${money(o.amount)}</b><br>
-    اختيار الشحن: <b>${shippingMethodLabel(o)}</b>${shippingMethodOf(o) === 'platform' ? ' (+' + money(meta.shippingFee) + ')' : ' — بدون رسوم شحن في التطبيق'}
+    اختيار الشحن: <b>${shippingMethodLabel(o)}</b>${shippingMethodOf(o) === 'platform' ? ' (+' + money(meta.shippingFee) + ')' : ' — بدون رسوم شحن في التطبيق'}<br>
+    ${o.role === 'seller'
+      ? '🧾 قبل القبول: سعر البيعة <b>' + money(o.amount) + '</b> − عمولة المنصة <b>' + money(o.commission == null ? commissionFor(o.amount) : o.commission) + '</b> = صافيك <b>' + money(o.sellerNet == null ? o.amount - commissionFor(o.amount) : o.sellerNet) + '</b> (قبل أي رسوم شحن منصة)'
+      : '🧾 إجمالي المشتري: سعر السلعة <b>' + money(o.amount) + '</b> + الشحن <b>' + money(o.shippingFee || 0) + '</b> + رسوم الحماية والدفع <b>' + money(o.protectionFee == null ? protectionFeeFor(o.amount) : o.protectionFee) + '</b> = <b>' + money(o.buyerTotal == null ? o.amount + (o.shippingFee || 0) + protectionFeeFor(o.amount) : o.buyerTotal) + '</b>'}
     ${o.role === 'seller' && o.status === 'pending' ? `<div>
       <button class="btn small" onclick="offerAct('${o.id}','accept')">✅ قبول — يبدأ الضمان بسعر العرض</button>
       <button class="btn red small" onclick="offerAct('${o.id}','reject')">❌ رفض</button></div>` : ''}
@@ -1186,7 +1208,8 @@ async function orders() {
     ${o.role === 'buyer' ? 'أنت الشاري' : 'أنت البائع'} • الطرف الآخر: ${esc(o.role === 'buyer' ? o.sellerName : o.buyerName)}<br>
     اختيار الشحن: <b>${shippingMethodLabel(o)}</b>${shippingMethodOf(o) === 'agree' ? ' — تتفقان على من يتكفل بالشحن أو الاستلام، بدون رسوم شحن في التطبيق' : ''} • الدفع: ${o.paymentMethod === 'wallet' ? '👛 من محفظة الشاري' : '💳 مباشر بالمحاكاة'}<br>
     حالة الشحن: <b>${SHIP_STATUS[o.shippingStatus] || o.shippingStatus}</b><br>
-    سعر السلعة: <b>${money(o.amount)}</b>${o.shippingFee ? ' + شحن ' + money(o.shippingFee) : ''}${o.couponDiscount ? ' − خصم كوبون ' + esc(o.couponCode || '') + ' على الشحن ' + money(o.couponDiscount) : ''} = المحجوز <b>${money(o.totalHeld)}</b> • عمولة المنصة ${pctText(o.commissionRate)}% بحد أدنى ${money(o.commissionMin == null ? (meta.commissionMin == null ? 10 : meta.commissionMin) : o.commissionMin)}: <b>${money(o.commission)}</b> • صافي البائع لمحفظته: <b>${money(o.sellerPayout)}</b>
+    🧾 حساب المشتري: سعر السلعة <b>${money(o.amount)}</b> + الشحن <b>${money(o.shippingFee || 0)}</b> + رسوم الحماية والدفع <b>${money(o.protectionFee || 0)}</b> (محاكاة، منفصلة لا تُخصم من البائع)${o.couponDiscount ? ' − خصم كوبون ' + esc(o.couponCode || '') + ' على الشحن ' + money(o.couponDiscount) : ''} = المحجوز <b>${money(o.totalHeld)}</b><br>
+    🧾 حساب البائع: سعر السلعة <b>${money(o.amount)}</b> − عمولة المنصة (${commissionTiersText()}) <b>${money(o.commission)}</b> = صافي البائع <b>${money(o.sellerAmount == null ? o.amount - o.commission : o.sellerAmount)}</b>${o.shippingFee ? ' + رسوم شحن المنصة ' + money(o.shippingFee) + ' = المحوَّل لمحفظته <b>' + money(o.sellerPayout) + '</b>' : ''}
     ${o.role === 'seller' ? '<br>🏦 بعد تأكيد المشتري الاستلام يصل صافي مبلغك إلى حسابك البنكي خلال 1 إلى 3 أيام عمل (بعد تفعيل الدفع الحقيقي؛ حاليًا الدفع محاكاة).' : ''}
     ${o.confirmDeadline && o.status === 'shipped' ? `<br>⏰ مهلة تأكيد الاستلام حتى: ${new Date(o.confirmDeadline).toLocaleString('ar-SA')}` : ''}
     ${o.disputeReason ? `<br>سبب النزاع: ${esc(o.disputeReason)}` : ''}
@@ -1665,7 +1688,7 @@ window.toggleTransactionsLog = (btn) => {
   if (open) {
     const rows = window._transactionsRows || [];
     box.innerHTML = rows.length ? `<table><tr><th>النوع</th><th>المبلغ</th><th>ملاحظة</th><th>الوقت</th></tr>
-        ${rows.map(tx => `<tr><td>${{ hold: 'حجز', commission: 'عمولة', payout: 'تحويل بائع', refund: 'استرداد', featured_fee: 'تمييز إعلان', store_fee: 'اشتراك متجر', coupon_discount: 'خصم كوبون' }[tx.type] || esc(tx.type)}</td><td>${money(tx.amount)}</td><td>${esc(tx.note)}</td><td>${new Date(tx.at).toLocaleString('ar-SA')}</td></tr>`).join('')}</table>`
+        ${rows.map(tx => `<tr><td>${{ hold: 'حجز', commission: 'عمولة', payout: 'تحويل بائع', refund: 'استرداد', featured_fee: 'تمييز إعلان', store_fee: 'اشتراك متجر', coupon_discount: 'خصم كوبون', protection_fee: 'رسوم حماية/دفع' }[tx.type] || esc(tx.type)}</td><td>${money(tx.amount)}</td><td>${esc(tx.note)}</td><td>${new Date(tx.at).toLocaleString('ar-SA')}</td></tr>`).join('')}</table>`
       : '<div class="empty">لا معاملات بعد</div>';
   } else {
     box.innerHTML = '';
@@ -1708,7 +1731,8 @@ window.loadAdmin = async () => {
     </div>
     <div class="stats">
       <div class="stat"><b>${money(d.totalSales)}</b>إجمالي المبيعات المكتملة</div>
-      <div class="stat"><b>${money(d.totalCommission)}</b>عمولات المنصة (${pctText(d.commissionRate)}% بحد أدنى ${money(d.commissionMin == null ? 10 : d.commissionMin)})</div>
+      <div class="stat"><b>${money(d.totalCommission)}</b>عمولات المنصة (${commissionTiersText()})</div>
+      <div class="stat"><b>${money(d.totalProtectionFees || 0)}</b>رسوم حماية/دفع محصّلة (محاكاة، منفصلة عن إيراد المنصة)</div>
       <div class="stat"><b>${money(d.featuredRevenue)}</b>إيراد الإعلانات المميزة (محاكاة)</div>
       <div class="stat"><b>${money(d.storeRevenue)}</b>إيراد اشتراكات المتاجر (محاكاة)</div>
       <div class="stat"><b>${money(d.totalRevenue)}</b>إجمالي إيراد المنصة</div>
