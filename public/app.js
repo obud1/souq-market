@@ -1632,12 +1632,21 @@ window.toggleAllListings = (btn) => {
   const label = btn.querySelector('.listings-toggle-label');
   if (label) label.textContent = open ? 'إخفاء ▴' : 'إظهار ▾';
 };
-// v55: سجل تدقيق إجراءات الأدمن — العنوان يبقى ظاهرًا والجدول المحدد تحته يختفي/يظهر
-// الحالة من aria-expanded + class صريحة، مع تفويض نقر احتياطي حتى يعمل الزر على الجوال دائمًا
+// v56: سجل تدقيق إجراءات الأدمن — العنوان يبقى ظاهرًا، والجدول لا يُبنى في الصفحة إلا عند الإظهار
+// ويُحذف منها تمامًا عند الإخفاء، فلا يظهر الإجراء/التفاصيل/الوقت مهما كان الكاش أو تنسيق الجدول
+window._auditLogRows = [];
 window.toggleAuditLog = (btn) => {
   const box = document.getElementById('auditLogList');
   if (!box || !btn) return;
   const open = btn.getAttribute('aria-expanded') !== 'true';
+  if (open) {
+    const rows = window._auditLogRows || [];
+    box.innerHTML = rows.length ? `<table><tr><th>الإجراء</th><th>التفاصيل</th><th>الوقت</th></tr>
+        ${rows.map(a => `<tr><td>${esc(a.action)}</td><td>${esc(a.detail)}</td><td>${new Date(a.at).toLocaleString('ar-SA')}</td></tr>`).join('')}</table>`
+      : '<div class="empty">لا إجراءات أدمن مسجلة بعد</div>';
+  } else {
+    box.innerHTML = '';
+  }
   box.hidden = !open;
   box.classList.toggle('open', open);
   box.style.display = open ? 'block' : 'none';
@@ -1660,6 +1669,7 @@ window.loadAdmin = async () => {
   const t = $('#at').value; adminTokenMemory = t;
   try {
     const d = await api('/api/admin/stats', { headers: { 'x-admin-token': t } });
+    window._auditLogRows = d.auditLog || [];
     $('#adminOut').innerHTML = `
     <div class="stat users-count"><b>👥 ${d.usersCount}</b>عدد المستخدمين المسجلين</div>
     <div class="panel users-list">
@@ -1797,11 +1807,7 @@ window.loadAdmin = async () => {
     </div>
     <div class="panel audit-list" style="margin-bottom:14px">
       <button type="button" class="users-toggle-btn audit-toggle-btn" data-audit-toggle aria-expanded="false" aria-controls="auditLogList"><span>📜 سجل تدقيق إجراءات الأدمن (${(d.auditLog || []).length})</span><span class="users-toggle-label audit-toggle-label">إظهار ▾</span></button>
-      <div id="auditLogList" hidden style="display:none">
-      ${(d.auditLog || []).length ? `<table><tr><th>الإجراء</th><th>التفاصيل</th><th>الوقت</th></tr>
-        ${d.auditLog.map(a => `<tr><td>${esc(a.action)}</td><td>${esc(a.detail)}</td><td>${new Date(a.at).toLocaleString('ar-SA')}</td></tr>`).join('')}</table>`
-        : '<div class="empty">لا إجراءات أدمن مسجلة بعد</div>'}
-      </div>
+      <div id="auditLogList" hidden style="display:none"></div>
     </div>
     <h3>🧾 سجل المعاملات</h3>
     <table><tr><th>النوع</th><th>المبلغ</th><th>ملاحظة</th><th>الوقت</th></tr>
@@ -1966,7 +1972,19 @@ window.initApp = async function () {
   if (me) { try { const d = await api('/api/favorites'); favIds = new Set(d.listings.map(l => l.id)); } catch (e) { /* جلسة منتهية */ } }
   renderAuth(); refreshBadges();
   try {
-    if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(function () {});
+    if ('serviceWorker' in navigator) {
+      // v56: عند وصول تحديث جديد أعد تحميل الصفحة المفتوحة مرة واحدة حتى لا تبقى نسخة قديمة على الجوال
+      var hadController = !!navigator.serviceWorker.controller;
+      var swReloaded = false;
+      navigator.serviceWorker.addEventListener('controllerchange', function () {
+        if (hadController && !swReloaded) { swReloaded = true; location.reload(); }
+      });
+      navigator.serviceWorker.register('/sw.js').then(function (reg) {
+        document.addEventListener('visibilitychange', function () {
+          if (document.visibilityState === 'visible') reg.update().catch(function () {});
+        });
+      }).catch(function () {});
+    }
   } catch (e) {}
   if (userNavigated) { show(currentView); return; }
   userNavigated = false;
