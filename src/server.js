@@ -127,6 +127,8 @@ const TRANSPORT_TYPES = [
   { id: 'general', name: 'نقل عام', icon: '📦' },
 ];
 const TRANSPORT_COMMISSION_RATE = 0;
+// عمولة البيع: النسبة (2% افتراضيًا) بحد أدنى 10 ريالات للبيعات الصغيرة، ولا تتجاوز سعر السلعة أبدًا.
+const COMMISSION_MIN = 10;
 const transportTypeOf = (type) => TRANSPORT_TYPES.find(t => t.id === type) || null;
 // مواصفات حسب القسم (v4): تُحفظ في الإعلان وتُعرض ويُصفّى بها
 const SPEC_FIELDS = {
@@ -424,6 +426,7 @@ function createApp(options = {}) {
     catch (e) { return ''; }
   })();
   const commissionPctText = () => String(Math.round(commissionRate * 10000) / 100);
+  const commissionFor = (amount) => round2(Math.min(Math.max(0, amount), Math.max(amount * commissionRate, COMMISSION_MIN)));
   // اختيار الشحن في الصفقة: platform = شحن عن طريق التطبيق برسوم ثابتة،
   // agree = اتفاق الشاري والبائع على من يتكفل بالشحن/الاستلام بدون رسوم في التطبيق.
   // deliveryMethod القديم (shipping/pickup) يبقى للتوافق الخلفي ويُشتق منه الاختيار عند غيابه.
@@ -714,7 +717,7 @@ function createApp(options = {}) {
     order.status = 'completed'; order.completedAt = nowFn(); order.completedVia = via;
     const payout = round2(order.sellerAmount + (order.shippingFee || 0));
     order.sellerPayout = payout;
-    ledger({ orderId: order.id, listingId: order.listingId, type: 'commission', amount: order.commission, note: 'عمولة المنصة ' + commissionPctText() + '%' });
+    ledger({ orderId: order.id, listingId: order.listingId, type: 'commission', amount: order.commission, note: 'عمولة المنصة ' + commissionPctText() + '% بحد أدنى ' + COMMISSION_MIN + ' ر.س' });
     ledger({ orderId: order.id, listingId: order.listingId, type: 'payout', amount: payout, note: 'تحويل صافي البائع لمحفظته بعد خصم العمولة' + (order.shippingFee ? ' شاملًا رسوم الشحن' : '') });
     const seller = store.users.find(u => u.id === order.sellerId);
     if (seller) walletTx(seller, 'payout_credit', payout, 'صافي صفقة «' + order.listingTitle + '» بعد خصم عمولة ' + order.commission + ' ر.س (محاكاة)', order.id);
@@ -757,12 +760,12 @@ function createApp(options = {}) {
       walletTx(buyer, 'hold_debit', -totalHeld, 'حجز ضمان «' + listing.title + '» من المحفظة (محاكاة)', listing.id);
       walletCharged = true;
     } else if (opts.prepaidWallet) walletCharged = true;
-    const commission = round2(amount * commissionRate);
+    const commission = commissionFor(amount);
     const order = {
       id: id('order'), listingId: listing.id, listingTitle: listing.title, icon: listing.icon,
       images: listing.images || [], offerId: opts.offerId || null, auctionId: opts.auctionId || null,
       buyerId: buyer.id, buyerName: buyer.name, sellerId: listing.sellerId, sellerName: listing.sellerName,
-      amount, commissionRate, commission, sellerAmount: round2(amount - commission),
+      amount, commissionRate, commissionMin: COMMISSION_MIN, commission, sellerAmount: round2(amount - commission),
       shippingMethod, deliveryMethod, shippingFee: shipFee, couponCode: coupon ? coupon.code : null, couponDiscount,
       disputeEvidence: [], disputeComments: [], totalHeld, paymentMethod, walletCharged,
       sellerPayout: round2(amount - commission + shipFee), shippingStatus: 'pending',
@@ -1252,7 +1255,7 @@ function createApp(options = {}) {
     }
     if (method === 'GET' && p === '/sw.js') {
       res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Service-Worker-Allowed': '/', 'Cache-Control': 'no-cache', ...res._secHeaders });
-      return res.end("const C='ghali-v57';self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(['/','/app.js?v=57','/styles.css?v=57','/manifest.webmanifest','/icon-192.png','/icon-512.png','/favicon.png'])).then(()=>self.skipWaiting()))});"
+      return res.end("const C='ghali-v58';self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(['/','/app.js?v=58','/styles.css?v=58','/manifest.webmanifest','/icon-192.png','/icon-512.png','/favicon.png'])).then(()=>self.skipWaiting()))});"
         + "self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});"
         + "self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||e.request.url.includes('/api/'))return;e.respondWith(fetch(e.request).then(r=>{const cp=r.clone();caches.open(C).then(c=>c.put(e.request,cp));return r}).catch(()=>caches.match(e.request)))})");
     }
@@ -1283,7 +1286,7 @@ function createApp(options = {}) {
         + '<meta property="og:image" content="' + escHtml(img) + '">'
         + '<meta name="twitter:card" content="summary_large_image">'
         + '<link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/favicon.png" type="image/png"><link rel="apple-touch-icon" href="/apple-touch-icon.png">'
-        + '<link rel="stylesheet" href="/styles.css?v=57"></head><body>'
+        + '<link rel="stylesheet" href="/styles.css?v=58"></head><body>'
         + '<header><div class="header-inner"><div class="brand-row"><img class="brand-mark brand-logo" src="/icon-192.png" alt="شعار غالي" width="62" height="62"><div><div class="logo">غالي<span class="logo-dot">.</span></div><div class="tagline">بيع واشترِ بضمان</div></div></div></div></header>'
         + '<main><div class="panel"><div class="big-icon">' + escHtml(l.icon) + '</div>'
         + '<h2>' + escHtml(l.title) + '</h2><div class="price" style="font-size:26px">' + l.price + ' ر.س</div>'
@@ -1321,13 +1324,13 @@ function createApp(options = {}) {
       return send(res, 404, { error: 'الصورة غير موجودة' });
     }
     const legalPages = {
-      '/terms': ['شروط الاستخدام', ['باستخدامك «غالي» توافق على أن المنصة وسيط إعلانات وضمان بين الشاري والبائع، وأن البائع مسؤول عن صدق إعلانه وسلامة سلعته.', 'يُمنع نشر سلع ممنوعة أو مسروقة أو مضللة، ويحق للإدارة إخفاء أي إعلان مخالف وإيقاف الحسابات المسيئة.', 'عمولة المنصة 2% من سعر السلعة، تُخصم من المبلغ المحجوز قبل تحويل صافي البائع، ورسوم التمييز والمتجر والشحن تظهر قبل تأكيد أي عملية.', 'في بيع السيارات والعقارات، لا يُفرج عن المبلغ المحجوز للبائع إلا بعد تقديم إثبات نقل ملكية السيارة أو إفراغ صك العقار باسم المشتري، حتى لو أكّد الطرفان البيع والاستلام.']],
-      '/escrow-policy': ['سياسة الضمان والاسترداد والنزاعات', ['يُحجز مبلغ الشاري عند المنصة ولا يُحوَّل للبائع إلا بعد تأكيد الاستلام أو انتهاء مهلة التأكيد (3 أيام بعد الشحن) دون نزاع، وعند الإفراج تُخصم عمولة المنصة البالغة 2% من سعر السلعة قبل تحويل صافي البائع. وبعد تأكيد المشتري الاستلام يصل صافي مبلغ البائع إلى حسابه البنكي خلال 1 إلى 3 أيام عمل (بعد تفعيل الدفع الحقيقي؛ حاليًا الدفع محاكاة).', 'قبل الشحن يستطيع الشاري الإلغاء واسترداد كامل المبلغ. بعد الشحن يكون الطريق هو فتح نزاع مع رفع الأدلة والتعليقات.', 'في النزاع يبقى المبلغ محجوزًا حتى تحسمه الإدارة: إفراج للبائع بعد خصم عمولة المنصة البالغة 2% من سعر السلعة، أو استرداد كامل للشاري. قرار الإدارة مبني على الأدلة المقدمة من الطرفين.', 'الكوبونات تخصم من رسوم الشحن/التمييز فقط ولا تمس سعر البائع، والكوبون المستهلك في صفقة مستردة يبقى مستهلكًا.', 'في صفقات السيارات والعقارات، تقديم إثبات نقل ملكية السيارة أو إفراغ صك العقار باسم المشتري شرط قبل الإفراج عن المبلغ المحجوز للبائع، ولا يكفي تأكيد الطرفين البيع والاستلام وحده للإفراج عنه.']],
+      '/terms': ['شروط الاستخدام', ['باستخدامك «غالي» توافق على أن المنصة وسيط إعلانات وضمان بين الشاري والبائع، وأن البائع مسؤول عن صدق إعلانه وسلامة سلعته.', 'يُمنع نشر سلع ممنوعة أو مسروقة أو مضللة، ويحق للإدارة إخفاء أي إعلان مخالف وإيقاف الحسابات المسيئة.', 'عمولة المنصة 2% من سعر السلعة بحد أدنى 10 ريالات ولا تتجاوز سعر السلعة (بيع بـ100 ريال عمولته 10 ريالات، وبيع بـ1000 ريال عمولته 20 ريالًا)، تُخصم من المبلغ المحجوز قبل تحويل صافي البائع، ورسوم التمييز والمتجر والشحن تظهر قبل تأكيد أي عملية.', 'في بيع السيارات والعقارات، لا يُفرج عن المبلغ المحجوز للبائع إلا بعد تقديم إثبات نقل ملكية السيارة أو إفراغ صك العقار باسم المشتري، حتى لو أكّد الطرفان البيع والاستلام.']],
+      '/escrow-policy': ['سياسة الضمان والاسترداد والنزاعات', ['يُحجز مبلغ الشاري عند المنصة ولا يُحوَّل للبائع إلا بعد تأكيد الاستلام أو انتهاء مهلة التأكيد (3 أيام بعد الشحن) دون نزاع، وعند الإفراج تُخصم عمولة المنصة البالغة 2% من سعر السلعة بحد أدنى 10 ريالات ولا تتجاوز سعر السلعة قبل تحويل صافي البائع. وبعد تأكيد المشتري الاستلام يصل صافي مبلغ البائع إلى حسابه البنكي خلال 1 إلى 3 أيام عمل (بعد تفعيل الدفع الحقيقي؛ حاليًا الدفع محاكاة).', 'قبل الشحن يستطيع الشاري الإلغاء واسترداد كامل المبلغ. بعد الشحن يكون الطريق هو فتح نزاع مع رفع الأدلة والتعليقات.', 'في النزاع يبقى المبلغ محجوزًا حتى تحسمه الإدارة: إفراج للبائع بعد خصم عمولة المنصة البالغة 2% من سعر السلعة بحد أدنى 10 ريالات ولا تتجاوز سعر السلعة، أو استرداد كامل للشاري. قرار الإدارة مبني على الأدلة المقدمة من الطرفين.', 'الكوبونات تخصم من رسوم الشحن/التمييز فقط ولا تمس سعر البائع، والكوبون المستهلك في صفقة مستردة يبقى مستهلكًا.', 'في صفقات السيارات والعقارات، تقديم إثبات نقل ملكية السيارة أو إفراغ صك العقار باسم المشتري شرط قبل الإفراج عن المبلغ المحجوز للبائع، ولا يكفي تأكيد الطرفين البيع والاستلام وحده للإفراج عنه.']],
       '/privacy': ['سياسة الخصوصية', ['نجمع الحد الأدنى لتشغيل الخدمة: بيانات الحساب والإعلانات والمحادثات والصفقات وسجل المعاملات.', 'لا نبيع بيانات المستخدمين، ولا تظهر بيانات التواصل الخاصة للطرف الآخر؛ التواصل داخل التطبيق.', 'أدلة النزاع والصور تُستخدم لمراجعة الإدارة وحسم النزاعات فقط، ويجب تحديد مدة احتفاظ بها قبل الإنتاج.']],
       '/faq': ['الأسئلة الشائعة', [
         'هل نشر الإعلان مجاني؟ نعم، النشر مجاني ضمن الحد المجاني. تمييز الإعلان اختياري بباقات: يوم واحد 9 ريالات، أسبوع (7 أيام) 29 ريالًا، شهر (30 يومًا) 49 ريالًا، سنة (365 يومًا) 299 ريالًا (دفع محاكاة حاليًا)، واشتراك المتجر اختياري بـ49 ريالًا شهريًا.',
         'كيف يحميني الضمان؟ فلوسك محجوزة عند المنصة ولا تصل للبائع حتى تؤكد الاستلام أو تنتهي المهلة دون نزاع.',
-        'كم عمولة المنصة؟ 2% من سعر السلعة، تُخصم من المبلغ المحجوز قبل تحويل صافي البائع؛ فبيع بـ1000 ريال عمولته 20 ريالًا.',
+        'كم عمولة المنصة؟ 2% من سعر السلعة بحد أدنى 10 ريالات ولا تتجاوز سعر السلعة، تُخصم من المبلغ المحجوز قبل تحويل صافي البائع؛ فبيع بـ100 ريال عمولته 10 ريالات، وبيع بـ1000 ريال عمولته 20 ريالًا.',
         'متى يصل المبلغ للبائع؟ بعد تأكيد المشتري الاستلام من صفحة «صفقاتي»، ومهلة التأكيد 3 أيام بعد الشحن؛ فإن انتهت دون تأكيد أو نزاع اكتملت الصفقة تلقائيًا. وبعد تأكيد المشتري الاستلام يصل صافي مبلغ البائع إلى حسابه البنكي خلال 1 إلى 3 أيام عمل (بعد تفعيل الدفع الحقيقي؛ حاليًا الدفع محاكاة).',
         'ماذا لو لم تصلني السلعة أو وصلت مختلفة عن الوصف؟ افتح نزاعًا من صفحة «صفقاتي» وارفع الأدلة، ويبقى المبلغ محجوزًا حتى تحسمه الإدارة: استرداد للمشتري أو إفراج للبائع.',
         'كيف يتم بيع السيارات والعقارات بالضمان؟ يبقى المبلغ محجوزًا عند المنصة ولا يُفرج عنه للبائع إلا بعد تقديم إثبات نقل ملكية السيارة أو إفراغ صك العقار باسم المشتري، حتى لو أكّد الطرفان البيع والاستلام.',
@@ -1345,7 +1348,7 @@ function createApp(options = {}) {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', ...res._secHeaders });
       return res.end('<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">'
         + '<meta name="viewport" content="width=device-width, initial-scale=1"><title>' + escHtml(title) + ' — غالي</title>'
-        + '<link rel="stylesheet" href="/styles.css?v=57"></head><body>'
+        + '<link rel="stylesheet" href="/styles.css?v=58"></head><body>'
         + '<header><div class="header-inner"><div class="brand-row"><img class="brand-mark brand-logo" src="/icon-192.png" alt="شعار غالي" width="62" height="62"><div><div class="logo">غالي<span class="logo-dot">.</span></div><div class="tagline">بيع واشترِ بضمان</div></div></div></div></header>'
         + '<main><div class="panel"><h2>' + escHtml(title) + '</h2>'
         + '<div class="msg err">⚠️ مسودة للنسخة التجريبية — تحتاج مراجعة واعتمادًا قانونيًا قبل الإنتاج الحقيقي، والدفع حاليًا محاكاة بدون فلوس حقيقية.</div>'
@@ -1356,7 +1359,7 @@ function createApp(options = {}) {
     }
     if (p === '/health') return send(res, 200, { ok: true, app: 'ghali-market', version: APP_VERSION,
       persistence: { mode: persistence.mode, ready: persistence.ready, degraded: !!persistence.lastError } });
-    if (p === '/api/meta') return send(res, 200, { categories: CATEGORIES, cities: CITIES, commissionRate, featuredPackages: FEATURED_PACKAGES, shippingFee, shippingMethodLabels: SHIPPING_METHOD_LABELS, transportTypes: TRANSPORT_TYPES, transportCommissionRate: TRANSPORT_COMMISSION_RATE, noAuctionCategories: NO_AUCTION_CATEGORIES, auctionEnabled: false, storePricePerMonth, freeListingLimit, storeListingLimit, maxImages: null, maxImageBytes: MAX_IMAGE_BYTES, googleEnabled, passwordResetEnabled: !!(brevoApiKey && isValidEmail(mailFrom) && fetchImpl), persistenceMode: persistence.mode,
+    if (p === '/api/meta') return send(res, 200, { categories: CATEGORIES, cities: CITIES, commissionRate, commissionMin: COMMISSION_MIN, featuredPackages: FEATURED_PACKAGES, shippingFee, shippingMethodLabels: SHIPPING_METHOD_LABELS, transportTypes: TRANSPORT_TYPES, transportCommissionRate: TRANSPORT_COMMISSION_RATE, noAuctionCategories: NO_AUCTION_CATEGORIES, auctionEnabled: false, storePricePerMonth, freeListingLimit, storeListingLimit, maxImages: null, maxImageBytes: MAX_IMAGE_BYTES, googleEnabled, passwordResetEnabled: !!(brevoApiKey && isValidEmail(mailFrom) && fetchImpl), persistenceMode: persistence.mode,
       specFields: SPEC_FIELDS, carMakes: CAR_MAKES, preModeration: !!store.settings.preModeration, version: APP_VERSION, demo: true });
 
     // ---- الحسابات ----
@@ -2703,7 +2706,7 @@ function createApp(options = {}) {
         const disputeRate = store.orders.length ? Math.round(disputedEver / store.orders.length * 1000) / 10 : null;
         const completionRate = decidedOrders ? Math.round(completed.length / decidedOrders * 1000) / 10 : null;
         return send(res, 200, {
-          commissionRate, featuredPackages: FEATURED_PACKAGES, shippingFee, storePricePerMonth,
+          commissionRate, commissionMin: COMMISSION_MIN, featuredPackages: FEATURED_PACKAGES, shippingFee, storePricePerMonth,
           totalSales: completed.reduce((s, o) => s + o.amount, 0),
           totalCommission, featuredRevenue, storeRevenue,
           totalRevenue: round2(totalCommission + featuredRevenue + storeRevenue),
