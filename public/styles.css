@@ -560,3 +560,45 @@ html[data-theme="dark"] .transport-request-form label,html[data-theme="dark"] .t
   .filters .btn.search-action-btn,.filters .btn.notify-action-btn{min-height:44px;padding:8px 10px;font-size:14px;line-height:1.35;border-radius:13px;box-shadow:0 6px 16px rgba(255,77,109,.2)}
   .filters .btn.notify-action-btn{font-size:13px;box-shadow:0 6px 16px rgba(109,40,217,.2)}
 }
+
+/* ===== v46: وضع سهولة الوصول للصم وضعاف السمع — خط/أزرار أكبر وإشارات بصرية بسيطة ===== */
+.access-banner{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 12px;background:linear-gradient(90deg,#ecfdf5,#e0f2fe);color:#064e3b;padding:12px 14px;text-align:center;font-size:16px;font-weight:800;border-bottom:2px solid #6ee7b7}
+.access-banner[hidden]{display:none}
+.access-cues{display:flex;flex-wrap:wrap;justify-content:center;gap:7px}
+.access-cues span{background:#fff;border:1.5px solid #6ee7b7;border-radius:999px;padding:5px 13px;font-size:14.5px}
+.text-only-badge{display:inline-block;background:#047857;color:#fff;font-size:13px;font-weight:900;padding:4px 12px;border-radius:999px;white-space:nowrap;vertical-align:middle}
+.access-panel{border:2px solid #6ee7b7}
+.header-controls button#accessToggle[aria-pressed="true"]{background:#047857;border-color:#6ee7b7}
+html[data-theme="dark"] .access-banner{background:linear-gradient(90deg,#052e22,#082f3a);color:#a7f3d0;border-bottom-color:#047857}
+html[data-theme="dark"] .access-cues span{background:#0b3b2e;border-color:#047857;color:#d1fae5}
+html[data-access="on"] body{font-size:18px;line-height:1.75}
+html[data-access="on"] .btn,html[data-access="on"] button{min-height:56px;font-size:17px}
+html[data-access="on"] .btn{padding:14px 22px;border-radius:16px}
+html[data-access="on"] .btn.small{min-height:52px;font-size:16px;padding:11px 18px}
+html[data-access="on"] input,html[data-access="on"] select,html[data-access="on"] textarea{min-height:56px;font-size:18px;padding:13px 15px;border-width:2px}
+html[data-access="on"] label{font-size:17px;font-weight:800}
+html[data-access="on"] .meta{font-size:15.5px;color:#4c4470}
+html[data-access="on"] .card h3{font-size:20px}
+html[data-access="on"] .price{font-size:24px}
+html[data-access="on"] .section-head h2{font-size:26px}
+html[data-access="on"] .cat-tile{min-height:118px;font-size:16.5px;border-width:2.5px}
+html[data-access="on"] .cat-tile-icon{font-size:50px}
+html[data-access="on"] .chip{min-height:52px;font-size:16px;padding:11px 18px}
+html[data-access="on"] .account-link{min-height:62px;font-size:17px}
+html[data-access="on"] .ad-actions button{min-height:58px;font-size:16.5px}
+html[data-access="on"] .text-only-badge{font-size:15px;padding:6px 15px}
+html[data-access="on"] :focus-visible{outline:4px solid #f59e0b;outline-offset:2px}
+html[data-access="on"] button{transition:none}
+@media(max-width:767px){
+  header#siteHeader .header-controls{flex-wrap:wrap}
+  header#siteHeader .header-controls button#accessToggle{flex:1 1 100%;margin-inline-start:0;margin-top:8px;min-height:52px;font-size:16px}
+  html[data-access="on"] #bottomNav button{min-height:66px;font-size:13.5px}
+  html[data-access="on"] #bottomNav button .bn-icon{font-size:27px}
+  html[data-access="on"] #bottomNav button.bn-post{min-height:78px;font-size:14.5px}
+  html[data-access="on"] #bottomNav button.bn-post .bn-icon{font-size:30px}
+  html[data-access="on"] .cat-tiles{grid-template-columns:repeat(3,1fr)}
+  html[data-access="on"] .filters .btn.search-action-btn,html[data-access="on"] .filters .btn.notify-action-btn{min-height:58px;font-size:17px;padding:13px 12px}
+  html[data-access="on"] .mobile-topbar-note{min-height:48px;font-size:15px}
+}
+.sr-only{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+:focus-visible{outline:3px solid #f59e0b;outline-offset:2px}

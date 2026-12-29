@@ -474,6 +474,7 @@ function createApp(options = {}) {
     u.logo = typeof u.logo === 'string' && /^\/uploads\/[a-f0-9]{32}\.(?:png|jpg|webp|gif)$/.test(u.logo) ? u.logo : null;
     u.phone = canonicalPhone(u.phone) || null;
     u.showPhone = !!(u.showPhone && u.phone);
+    u.textOnlyContact = u.textOnlyContact === true;
   }
   for (const l of store.listings) {
     if (!Array.isArray(l.images)) l.images = [];
@@ -868,6 +869,7 @@ function createApp(options = {}) {
       sellerVerified: !!(seller && seller.verified),
       sellerLogo: safeLogo(seller),
       sellerPhone: publicSellerPhone(seller),
+      sellerTextOnlyContact: !!(seller && seller.textOnlyContact),
       storeName: seller && seller.store ? seller.store.name : null,
       storeLogo: seller && seller.store ? seller.store.logo : null,
       storeBadge: storeActive(seller),
@@ -1250,7 +1252,7 @@ function createApp(options = {}) {
     }
     if (method === 'GET' && p === '/sw.js') {
       res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Service-Worker-Allowed': '/', 'Cache-Control': 'no-cache', ...res._secHeaders });
-      return res.end("const C='ghali-v45';self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(['/','/app.js?v=45','/styles.css?v=45','/manifest.webmanifest','/icon-192.png','/icon-512.png','/favicon.png'])).then(()=>self.skipWaiting()))});"
+      return res.end("const C='ghali-v46';self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(['/','/app.js?v=46','/styles.css?v=46','/manifest.webmanifest','/icon-192.png','/icon-512.png','/favicon.png'])).then(()=>self.skipWaiting()))});"
         + "self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});"
         + "self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||e.request.url.includes('/api/'))return;e.respondWith(fetch(e.request).then(r=>{const cp=r.clone();caches.open(C).then(c=>c.put(e.request,cp));return r}).catch(()=>caches.match(e.request)))})");
     }
@@ -1281,7 +1283,7 @@ function createApp(options = {}) {
         + '<meta property="og:image" content="' + escHtml(img) + '">'
         + '<meta name="twitter:card" content="summary_large_image">'
         + '<link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/favicon.png" type="image/png"><link rel="apple-touch-icon" href="/apple-touch-icon.png">'
-        + '<link rel="stylesheet" href="/styles.css?v=45"></head><body>'
+        + '<link rel="stylesheet" href="/styles.css?v=46"></head><body>'
         + '<header><div class="header-inner"><div class="brand-row"><img class="brand-mark brand-logo" src="/icon-192.png" alt="شعار غالي" width="62" height="62"><div><div class="logo">غالي<span class="logo-dot">.</span></div><div class="tagline">بيع واشترِ بضمان</div></div></div></div></header>'
         + '<main><div class="panel"><div class="big-icon">' + escHtml(l.icon) + '</div>'
         + '<h2>' + escHtml(l.title) + '</h2><div class="price" style="font-size:26px">' + l.price + ' ر.س</div>'
@@ -1343,7 +1345,7 @@ function createApp(options = {}) {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', ...res._secHeaders });
       return res.end('<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">'
         + '<meta name="viewport" content="width=device-width, initial-scale=1"><title>' + escHtml(title) + ' — غالي</title>'
-        + '<link rel="stylesheet" href="/styles.css?v=45"></head><body>'
+        + '<link rel="stylesheet" href="/styles.css?v=46"></head><body>'
         + '<header><div class="header-inner"><div class="brand-row"><img class="brand-mark brand-logo" src="/icon-192.png" alt="شعار غالي" width="62" height="62"><div><div class="logo">غالي<span class="logo-dot">.</span></div><div class="tagline">بيع واشترِ بضمان</div></div></div></div></header>'
         + '<main><div class="panel"><h2>' + escHtml(title) + '</h2>'
         + '<div class="msg err">⚠️ مسودة للنسخة التجريبية — تحتاج مراجعة واعتمادًا قانونيًا قبل الإنتاج الحقيقي، والدفع حاليًا محاكاة بدون فلوس حقيقية.</div>'
@@ -1446,7 +1448,7 @@ function createApp(options = {}) {
           user = { id: id('user'), name: clean(info.name || claims.name || email.split('@')[0], 60) || 'مستخدم غالي',
             username: usernameFromEmail(email), email, googleSub: claims.sub,
             salt: null, pwHash: null, pwVersion: 0, createdAt: nowFn(),
-            walletBalance: 0, verified: false, store: null, phone: null, showPhone: false, vacation: { active: false, message: '', until: null } };
+            walletBalance: 0, verified: false, store: null, phone: null, showPhone: false, textOnlyContact: false, vacation: { active: false, message: '', until: null } };
           store.users.push(user);
         }
         const token = createSession(user);
@@ -1482,7 +1484,7 @@ function createApp(options = {}) {
       if (password.length < 8 || password.length > 200) return send(res, 400, { error: 'كلمة المرور 8 أحرف على الأقل' });
       const salt = crypto.randomBytes(16).toString('hex');
       const user = { id: id('user'), name, username, email: email || null, salt, pwHash: hashPw(password, salt), pwVersion: 2, createdAt: nowFn(),
-        walletBalance: 0, verified: false, store: null, phone: null, showPhone: false };
+        walletBalance: 0, verified: false, store: null, phone: null, showPhone: false, textOnlyContact: false };
       store.users.push(user); persist();
       return send(res, 201, { ok: true, user: { id: user.id, name: user.name, username: user.username, email: user.email } });
     }
@@ -1629,7 +1631,7 @@ function createApp(options = {}) {
     if (p === '/api/me') {
       const u = authUser(req); if (!u) return send(res, 401, { error: 'سجل الدخول أولًا' });
       return send(res, 200, { id: u.id, name: u.name, username: u.username, email: u.email || null, isAdmin: !!(process.env.ADMIN_EMAIL && u.email && u.email.toLowerCase() === String(process.env.ADMIN_EMAIL).trim().toLowerCase()), ...ratingSummary(u.id),
-        walletBalance: u.walletBalance || 0, verified: !!u.verified, logo: safeLogo(u), phone: canonicalPhone(u.phone) || null, showPhone: !!(u.showPhone && u.phone),
+        walletBalance: u.walletBalance || 0, verified: !!u.verified, logo: safeLogo(u), phone: canonicalPhone(u.phone) || null, showPhone: !!(u.showPhone && u.phone), textOnlyContact: u.textOnlyContact === true,
         store: u.store, storeActive: storeActive(u), vacation: u.vacation || { active: false, message: '', until: null },
         verificationStatus: (store.verificationRequests.filter(v => v.userId === u.id).sort((a, b) => b.at - a.at)[0] || {}).status || null,
         unreadMessages: store.messages.filter(m => m.toId === u.id && !m.readAt).length,
@@ -1673,8 +1675,10 @@ function createApp(options = {}) {
       if (showPhone && !phone && !clearing) return send(res, 400, { error: 'اكتب رقم جوالك أولًا ثم فعّل إظهاره في إعلاناتك' });
       u.phone = phone;
       u.showPhone = !!(showPhone && phone);
+      // v46: تفضيل التواصل الكتابي فقط (بدون مكالمات) — غياب الحقل يبقي الاختيار الحالي
+      if (Object.prototype.hasOwnProperty.call(b, 'textOnlyContact')) u.textOnlyContact = b.textOnlyContact === true;
       persist();
-      return send(res, 200, { ok: true, phone: u.phone, showPhone: u.showPhone });
+      return send(res, 200, { ok: true, phone: u.phone, showPhone: u.showPhone, textOnlyContact: u.textOnlyContact === true });
     }
 
     // ---- خدمات النقل: سطحات ونقل عفش وحيوانات ونقل عام ----
@@ -2095,6 +2099,7 @@ function createApp(options = {}) {
         comments: listingComments(l.id), sellerFollowers: followersCount(l.sellerId),
         sellerLogo: safeLogo(store.users.find(x => x.id === l.sellerId)),
         sellerPhone: publicSellerPhone(store.users.find(x => x.id === l.sellerId)),
+        sellerTextOnlyContact: !!((store.users.find(x => x.id === l.sellerId) || {}).textOnlyContact),
         isFollowingSeller: viewer ? isFollowing(viewer.id, l.sellerId) : false });
     }
     if (p === '/api/listings' && method === 'POST') {
@@ -2330,7 +2335,7 @@ function createApp(options = {}) {
       const anyListing = store.listings.find(l => l.sellerId === sid);
       if (!user && !anyListing) return send(res, 404, { error: 'البائع غير موجود' });
       return send(res, 200, {
-        seller: { id: sid, name: user ? user.name : anyListing.sellerName, logo: safeLogo(user), sellerLogo: safeLogo(user), sellerPhone: publicSellerPhone(user),
+        seller: { id: sid, name: user ? user.name : anyListing.sellerName, logo: safeLogo(user), sellerLogo: safeLogo(user), sellerPhone: publicSellerPhone(user), textOnlyContact: !!(user && user.textOnlyContact),
           verified: !!(user && user.verified),
           store: user ? user.store : null, storeBadge: storeActive(user),
           memberSince: user ? user.createdAt : null, ...ratingSummary(sid),

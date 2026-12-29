@@ -73,10 +73,13 @@ const waNumber = (phone) => {
   else if (d.length === 9 && d.charAt(0) === '5') d = '966' + d;
   return d;
 };
-// أزرار الاتصال تظهر فقط لو البائع فعّل إظهار رقمه (sellerPhone موجود في الحمولة)
-const phoneButtonsHtml = (phone) => isSellerPhone(phone)
-  ? '<a class="btn small call-btn" href="tel:' + esc(phone) + '">📞 اتصال <span dir="ltr">' + esc(phone) + '</span></a>'
-    + ' <a class="btn small whatsapp-call-btn" target="_blank" rel="noopener" href="https://wa.me/' + waNumber(phone) + '">💬 واتساب</a>'
+// v46: شارة تفضيل التواصل الكتابي — تظهر للناس حتى يراسلوا البائع كتابة بدل الاتصال صوتيًا
+const textOnlyBadgeHtml = '<span class="text-only-badge">💬 تواصل كتابي فقط — بدون مكالمات</span>';
+// أزرار الاتصال تظهر فقط لو البائع فعّل إظهار رقمه (sellerPhone موجود في الحمولة).
+// لو البائع مفضّل التواصل الكتابي، يختفي زر الاتصال الصوتي ويبقى واتساب للكتابة فقط.
+const phoneButtonsHtml = (phone, textOnly) => isSellerPhone(phone)
+  ? (textOnly ? '' : '<a class="btn small call-btn" href="tel:' + esc(phone) + '">📞 اتصال <span dir="ltr">' + esc(phone) + '</span></a>')
+    + ' <a class="btn small whatsapp-call-btn" target="_blank" rel="noopener" href="https://wa.me/' + waNumber(phone) + '">' + (textOnly ? '💬 واتساب كتابة' : '💬 واتساب') + '</a>'
   : '';
 window.followSeller = async (sellerId, btn) => {
   if (!me) return needLogin();
@@ -109,7 +112,7 @@ const relativeTime = (at) => {
   const mo = Math.floor(d / 30);
   return 'منذ ' + mo + (mo === 1 ? ' شهر' : mo === 2 ? ' شهرين' : ' أشهر');
 };
-const badges = (l) => `${l.sellerVerified ? '<span class="vbadge">✔ موثق</span>' : ''} ${l.storeBadge ? `<span class="sbadge">${esc(l.storeLogo || '🏪')} ${esc(l.storeName || 'متجر موثق')}</span>` : ''}`;
+const badges = (l) => `${l.sellerVerified ? '<span class="vbadge">✔ موثق</span>' : ''} ${l.storeBadge ? `<span class="sbadge">${esc(l.storeLogo || '🏪')} ${esc(l.storeName || 'متجر موثق')}</span>` : ''} ${l.sellerTextOnlyContact ? textOnlyBadgeHtml : ''}`;
 const specFields = (cat) => (meta.specFields || {})[cat] || [];
 const specsHtml = (l) => { const rows = specFields(l.category).filter(f => l.specs && l.specs[f.key] != null);
   return rows.length ? `<table class="specs">${rows.map(f => `<tr><th>${esc(f.label)}</th><td>${esc(l.specs[f.key])}</td></tr>`).join('')}</table>` : ''; };
@@ -125,13 +128,13 @@ const carBrandSelectHtml = (prefix, value, onchange) => { const makes = Object.k
   return `<select id="${prefix}brand" onchange="${onchange}"><option value="">— اختر شركة السيارة —</option>`
     + makes.map(m => `<option value="${esc(m)}" ${value === m ? 'selected' : ''}>${esc(m)}</option>`).join('')
     + `<option value="${OTHER}" ${value && !known ? 'selected' : ''}>أخرى (اكتبها بنفسك)</option></select>`
-    + `<input id="${prefix}brand_other" placeholder="اكتب اسم الشركة" value="${esc(value && !known ? value : '')}" style="display:${value && !known ? 'block' : 'none'}">`; };
+    + `<input id="${prefix}brand_other" aria-label="اكتب اسم شركة السيارة" placeholder="اكتب اسم الشركة" value="${esc(value && !known ? value : '')}" style="display:${value && !known ? 'block' : 'none'}">`; };
 const carModelSelectHtml = (prefix, brand, value, onchange) => { const models = carModels(brand);
   const known = models.indexOf(value) >= 0;
   return `<select id="${prefix}model" onchange="${onchange}"><option value="">${brand ? '— اختر اسم السيارة —' : 'اختر الشركة أولًا'}</option>`
     + models.map(m => `<option value="${esc(m)}" ${value === m ? 'selected' : ''}>${esc(m)}</option>`).join('')
     + `<option value="${OTHER}" ${value && !known ? 'selected' : ''}>موديل آخر (اكتبه بنفسك)</option></select>`
-    + `<input id="${prefix}model_other" placeholder="اكتب اسم السيارة" value="${esc(value && !known ? value : '')}" style="display:${value && !known ? 'block' : 'none'}">`; };
+    + `<input id="${prefix}model_other" aria-label="اكتب اسم موديل السيارة" placeholder="اكتب اسم السيارة" value="${esc(value && !known ? value : '')}" style="display:${value && !known ? 'block' : 'none'}">`; };
 // عند تغيير الشركة/الموديل في نموذج النشر أو التعديل: حدّث الموديلات وأظهر الكتابة اليدوية عند الحاجة
 window.carSpecChanged = (prefix) => {
   const brandEl = document.getElementById(prefix + 'brand');
@@ -155,13 +158,13 @@ const specInputsHtml = (cat, values, prefix) => {
   if (cat === 'cars') window['_carBrand_' + prefix] = values.brand && carMakes()[values.brand] ? values.brand : (values.brand ? OTHER : '');
   return specFields(cat).map(f => {
     if (cat === 'cars' && f.key === 'brand')
-      return `<label>🚗 ${esc(f.label)}</label>` + carBrandSelectHtml(prefix, values.brand || '', "carSpecChanged('" + prefix + "')");
+      return `<label for="${prefix}brand">🚗 ${esc(f.label)}</label>` + carBrandSelectHtml(prefix, values.brand || '', "carSpecChanged('" + prefix + "')");
     if (cat === 'cars' && f.key === 'model')
-      return `<label>🏷️ ${esc(f.label)}</label><div id="${prefix}model_wrap">`
+      return `<label for="${prefix}model">🏷️ ${esc(f.label)}</label><div id="${prefix}model_wrap">`
         + carModelSelectHtml(prefix, values.brand || '', values.model || '', "carSpecChanged('" + prefix + "')") + '</div>';
     return f.type === 'select'
-      ? `<label>${esc(f.label)}</label><select id="${prefix}${f.key}"><option value="">— اختر —</option>${f.options.map(o => `<option ${values[f.key] === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`
-      : `<label>${esc(f.label)}</label><input id="${prefix}${f.key}" type="${f.type}" value="${esc(values[f.key] == null ? '' : values[f.key])}" placeholder="${esc(f.placeholder || '')}">`;
+      ? `<label for="${prefix}${f.key}">${esc(f.label)}</label><select id="${prefix}${f.key}" aria-label="${esc(f.label)}"><option value="">— اختر —</option>${f.options.map(o => `<option ${values[f.key] === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`
+      : `<label for="${prefix}${f.key}">${esc(f.label)}</label><input id="${prefix}${f.key}" aria-label="${esc(f.label)}" type="${f.type}" value="${esc(values[f.key] == null ? '' : values[f.key])}" placeholder="${esc(f.placeholder || '')}">`;
   }).join('');
 };
 const collectSpecs = (cat, prefix) => { prefix = prefix || 'spec_'; const out = {};
@@ -186,6 +189,8 @@ const suggestionHtml = (d) => d && d.count
 // ---- v5: عربي/إنجليزي للواجهة الرئيسية + وضع ليلي (يُحفظ الاختيار) ----
 let lang = storageGet('souqLang') || 'ar';
 let theme = storageGet('souqTheme') || 'light';
+// v46: وضع سهولة الوصول للصم وضعاف السمع — خط/أزرار أكبر وإشارات بصرية بسيطة، يُحفظ على الجهاز
+let accessMode = storageGet('souqAccess') === 'on';
 let currentView = 'home';
 const I18N = {
   ar: { skip: 'تخطَّ إلى المحتوى', brand: 'غالي', tagline: 'بيع واشترِ بضمان — فلوسك محجوزة لحد ما تستلم',
@@ -222,6 +227,20 @@ function applyLangTheme() {
 }
 window.toggleLang = () => { lang = lang === 'en' ? 'ar' : 'en'; storageSet('souqLang', lang); applyLangTheme(); renderAuth(); refreshBadges(); show(currentView); };
 window.toggleTheme = () => { theme = theme === 'dark' ? 'light' : 'dark'; storageSet('souqTheme', theme); applyLangTheme(); };
+function applyAccess() {
+  document.documentElement.dataset.access = accessMode ? 'on' : 'off';
+  const at = document.getElementById('accessToggle');
+  if (at) { at.textContent = accessMode ? '🤟 سهولة الوصول: شغال ✔' : '🤟 سهولة الوصول'; at.setAttribute('aria-pressed', accessMode ? 'true' : 'false'); }
+  const banner = document.getElementById('accessBanner');
+  if (banner) banner.hidden = !accessMode;
+}
+window.toggleAccess = () => {
+  accessMode = !accessMode;
+  storageSet('souqAccess', accessMode ? 'on' : 'off');
+  applyAccess();
+  announce(accessMode ? 'تم تشغيل وضع سهولة الوصول: خط وأزرار أكبر، وتواصل كتابي فقط بدون مكالمات' : 'تم إيقاف وضع سهولة الوصول');
+  if (currentView === 'categories') show('categories');
+};
 const downloadFile = async (path, filename, headers = {}) => {
   const r = await fetch(path, { credentials: 'same-origin', headers: { 'X-Ghali-Request': '1', ...headers } });
   if (!r.ok) { const d = await r.json().catch(() => ({})); throw new Error(d.error || 'فشل التنزيل'); }
@@ -236,7 +255,9 @@ async function api(path, opts = {}) {
   if (!r.ok) throw new Error(data.error || 'حدث خطأ');
   return data;
 }
-function msg(text, ok = true) { return `<div class="msg ${ok ? 'ok' : 'err'}">${esc(text)}</div>`; }
+function msg(text, ok = true) { return `<div class="msg ${ok ? 'ok' : 'err'}" role="${ok ? 'status' : 'alert'}">${esc(text)}</div>`; }
+// v46: إعلانات صوتية لقارئ الشاشة (للمكفوفين) دون تغيير شكل الصفحة
+function announce(text) { const el = document.getElementById('srAnnouncer'); if (!el) return; el.textContent = ''; setTimeout(function () { el.textContent = text; }, 50); }
 
 // ---- عارض الصور بملء الشاشة ----
 let lightboxState = null;
@@ -510,6 +531,8 @@ function categoriesView() {
     ['wallet', '👛 محفظتي'], ['dashboard', '📊 لوحة البائع'], ['store', '🏪 متجري'], ['transport', '🚛 خدمات النقل'], ['saved', '🔎 بحثي المحفوظ']];
   if (me && me.isAdmin) links.push(['admin', '👑 الأدمن']);
   app.innerHTML = '<div class="section-head"><h2>كل الأقسام</h2><span>اختر قسمًا لتصفح إعلاناته</span></div>'
+    + '<div class="panel access-panel"><h2>🤟 سهولة الوصول</h2><p>للصم وضعاف السمع والمكفوفين: خط وأزرار أكبر، إشارات بصرية بسيطة، تسميات واضحة لقارئ الشاشة، وتواصل بالكتابة بدون مكالمات.</p>'
+    + '<button type="button" class="btn blue" aria-pressed="' + (accessMode ? 'true' : 'false') + '" onclick="toggleAccess()">' + (accessMode ? '✔ وضع سهولة الوصول شغال — اضغط للإيقاف' : '🤟 تشغيل وضع سهولة الوصول') + '</button></div>'
     + catTilesHtml()
     + '<div class="section-head"><h2>حسابي</h2></div><div class="account-links">'
     + links.map(x => '<button type="button" class="account-link" onclick="show(\'' + x[0] + '\')">' + x[1] + '</button>').join('') + '</div>';
@@ -525,10 +548,10 @@ function advFiltersHtml() {
     if (activeCat === 'cars' && f.key === 'model')
       return '<div id="f_model_wrap">' + carModelSelectHtml('f_', '', '', 'filterCarChanged()') + '</div>';
     return f.type === 'number'
-      ? `<input id="f_${f.key}_min" type="number" placeholder="${esc(f.label)} من"><input id="f_${f.key}_max" type="number" placeholder="${esc(f.label)} إلى">`
+      ? `<input id="f_${f.key}_min" type="number" aria-label="${esc(f.label)} من" placeholder="${esc(f.label)} من"><input id="f_${f.key}_max" type="number" aria-label="${esc(f.label)} إلى" placeholder="${esc(f.label)} إلى">`
       : f.type === 'select'
-        ? `<select id="f_${f.key}"><option value="">${esc(f.label)}: الكل</option>${f.options.map(o => `<option>${esc(o)}</option>`).join('')}</select>`
-        : `<input id="f_${f.key}" placeholder="${esc(f.label)}">`;
+        ? `<select id="f_${f.key}" aria-label="${esc(f.label)}"><option value="">${esc(f.label)}: الكل</option>${f.options.map(o => `<option>${esc(o)}</option>`).join('')}</select>`
+        : `<input id="f_${f.key}" aria-label="${esc(f.label)}" placeholder="${esc(f.label)}">`;
   }).join('') + '</div>';
 }
 window.filterCarChanged = () => {
@@ -576,6 +599,7 @@ window.search = async () => {
   try {
     const d = await api('/api/listings?' + params);
     if (!$('#results')) return;
+    announce(d.listings.length ? 'وجدنا ' + d.listings.length + ' إعلانًا' : 'لا توجد إعلانات مطابقة');
     $('#results').innerHTML = d.listings.length
       ? `<div class="listing-list">${d.listings.map(l => card(l)).join('')}</div>`
       : `<div class="empty">${t('noResults')}<br><button class="btn blue small" onclick="saveSearch()">🔔 نبهني عند نزول إعلان مشابه</button></div>`;
@@ -621,8 +645,8 @@ function escrowGuide() {
 }
 const deliveryPaymentHtml = () => `<label for="shippingMethod">اختيار الشحن</label><div class="row">
   <select id="shippingMethod"><option value="agree">🤝 اتفاق مع البائع على الشحن/الاستلام (بدون رسوم شحن في التطبيق)</option><option value="platform">🚚 شحن عن طريق التطبيق (+${money(meta.shippingFee)})</option></select>
-  <select id="paymentMethod"><option value="direct">💳 دفع مباشر بالمحاكاة</option><option value="wallet">👛 من محفظتي التجريبية</option></select></div>
-  <input id="couponCode" placeholder="🎟️ كوبون خصم على رسوم الشحن فقط (اختياري — لا يخصم من سعر البائع)" style="margin-top:8px">`;
+  <select id="paymentMethod" aria-label="طريقة الدفع"><option value="direct">💳 دفع مباشر بالمحاكاة</option><option value="wallet">👛 من محفظتي التجريبية</option></select></div>
+  <input id="couponCode" aria-label="كوبون خصم على رسوم الشحن فقط (اختياري)" placeholder="🎟️ كوبون خصم على رسوم الشحن فقط (اختياري — لا يخصم من سعر البائع)" style="margin-top:8px">`;
 
 // v43: شرح الضمان في صفحة الإعلان مختصر في زر يفتح عند الضغط بدل أخذ مساحة كبيرة
 window.toggleEscrowDetail = (btn) => {
@@ -663,7 +687,7 @@ window.detail = async (id) => {
       <div class="seller-card-body">
         <a href="#" onclick="event.preventDefault();sellerPage('${l.sellerId}')">${esc(l.sellerName)}</a> ${badges(l)}
         <div>${starsVisual(l.ratingAvg, l.ratingCount)}</div>
-        <div class="seller-card-actions">${mine ? '<span class="meta">هذا إعلانك</span>' : followBtnHtml(l.sellerId, isFollowingSeller, sellerFollowers) + ' <button type="button" class="btn small" onclick="startChat(\'' + l.id + '\')">✉️ محادثة</button>' + phoneButtonsHtml(l.sellerPhone || detailData.sellerPhone)}</div>
+        <div class="seller-card-actions">${mine ? '<span class="meta">هذا إعلانك</span>' : followBtnHtml(l.sellerId, isFollowingSeller, sellerFollowers) + ' <button type="button" class="btn small" onclick="startChat(\'' + l.id + '\')">✉️ محادثة</button>' + phoneButtonsHtml(l.sellerPhone || detailData.sellerPhone, l.sellerTextOnlyContact || detailData.sellerTextOnlyContact)}</div>
       </div>
     </div>
     <div class="ad-actions">
@@ -698,12 +722,12 @@ window.detail = async (id) => {
       <button class="btn gray" onclick="startChat('${l.id}')">✉️ راسل المعلن داخل التطبيق</button>
       <button class="btn red small" onclick="reportAd('${l.id}')">🚩 إبلاغ عن الإعلان</button>` : `${deliveryPaymentHtml()}
       <button class="btn" onclick="buy('${l.id}')">${catUi(l.category).buyLabel || '🛡️ اشترِ الآن بالضمان (دفع تجريبي)'}</button>
-      <div class="row"><input id="offerAmount" type="number" min="1" placeholder="مبلغ عرضك بالريال">
+      <div class="row"><input id="offerAmount" type="number" min="1" aria-label="مبلغ عرضك بالريال" placeholder="مبلغ عرضك بالريال">
       <button class="btn blue" style="margin:0" onclick="makeOffer('${l.id}')">💬 قدّم عرض سعر</button></div>
       <button class="btn gray" onclick="startChat('${l.id}')">✉️ راسل البائع داخل التطبيق</button>
       <button class="btn red small" onclick="reportAd('${l.id}')">🚩 إبلاغ عن الإعلان</button>`)
       : mine ? `<div class="msg ok">هذا إعلانك${l.featured ? ' وهو مميز حتى ' + new Date(l.featuredUntil).toLocaleDateString('ar-SA') : ''}${l.status === 'paused' ? ' وهو موقوف مؤقتًا' : ''}${l.status === 'pending_review' ? ' وهو بانتظار مراجعة الإدارة' : ''}.</div>
-      ${l.status === 'active' ? `<label for="featuredPackage">⭐ باقة تمييز إعلانك (دفع تجريبي بالمحاكاة)</label><select id="featuredPackage">${featuredPackageOptions('week')}</select><input id="couponCode" placeholder="🎟️ كوبون خصم على رسوم التمييز (اختياري)"><button class="btn blue" onclick="featureAd('${l.id}')">⭐ ميّز إعلانك بالباقة المختارة</button>` : ''}
+      ${l.status === 'active' ? `<label for="featuredPackage">⭐ باقة تمييز إعلانك (دفع تجريبي بالمحاكاة)</label><select id="featuredPackage">${featuredPackageOptions('week')}</select><input id="couponCode" aria-label="كوبون خصم على رسوم التمييز (اختياري)" placeholder="🎟️ كوبون خصم على رسوم التمييز (اختياري)"><button class="btn blue" onclick="featureAd('${l.id}')">⭐ ميّز إعلانك بالباقة المختارة</button>` : ''}
       <button class="btn gray" onclick="editAd('${l.id}')">✏️ تعديل الإعلان (سعر/وصف/صور/مواصفات)</button>
       ${l.status === 'active' ? `<button class="btn gray" onclick="pauseAd('${l.id}','pause')">⏸️ إيقاف الإعلان مؤقتًا</button>` : ''}
       ${l.status === 'paused' ? `<button class="btn" onclick="pauseAd('${l.id}','resume')">▶️ إعادة تفعيل الإعلان</button>` : ''}
@@ -866,16 +890,16 @@ window.editAd = async (id) => {
   const { listing: l } = await api('/api/listings/' + id);
   editImages = []; editKeepImages = [...(l.images || [])];
   app.innerHTML = `<div class="panel"><h2>✏️ تعديل إعلانك</h2>
-    <label>العنوان</label><input id="et" value="${esc(l.title)}">
-    <label>المدينة</label><select id="ecity">${meta.cities.map(c => `<option ${c === l.city ? 'selected' : ''}>${c}</option>`).join('')}</select>
-    <label>${catUi(l.category).editPrice}</label><input id="eprice" type="number" min="1" value="${l.price}">
+    <label for="et">العنوان</label><input id="et" value="${esc(l.title)}">
+    <label for="ecity">المدينة</label><select id="ecity">${meta.cities.map(c => `<option ${c === l.city ? 'selected' : ''}>${c}</option>`).join('')}</select>
+    <label for="eprice">${catUi(l.category).editPrice}</label><input id="eprice" type="number" min="1" value="${l.price}">
     ${catUi(l.category).noSuggestion ? '' : '<div class="meta">لو خفّضت السعر سننبّه من وضع إعلانك في المفضلة أو بحثه المحفوظ 📉</div>'}
     <div id="suggestionBox" class="steps"></div>
     <div id="especs">${specInputsHtml(l.category, l.specs || {}, 'espec_')}</div>
-    <label>${catUi(l.category).descLabel}</label><textarea id="ed" rows="4" placeholder="${catUi(l.category).descPh}">${esc(l.description)}</textarea>
+    <label for="ed">${catUi(l.category).descLabel}</label><textarea id="ed" rows="4" placeholder="${catUi(l.category).descPh}">${esc(l.description)}</textarea>
     <label>الصور الحالية</label><div class="previews">${editKeepImages.map(src => `<img src="${esc(src)}">`).join('') || '<span class="meta">لا صور</span>'}</div>
     <label>استبدال الصور بصور جديدة (اختياري، عدد مفتوح — الصور الكبيرة تُصغّر تلقائيًا قبل الرفع)</label>
-    <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple onchange="pickEditPhotos(this)">
+    <input type="file" aria-label="استبدال صور الإعلان بصور جديدة" accept="image/png,image/jpeg,image/webp,image/gif" multiple onchange="pickEditPhotos(this)">
     <div id="epreviews" class="previews"></div>
     <div id="m"></div>
     <button id="submitEditBtn" class="btn" onclick="submitEdit('${l.id}','${l.category}')">حفظ التعديلات</button>
@@ -926,12 +950,12 @@ window.sellerPage = async (sellerId) => {
     <button type="button" class="back-btn" aria-label="رجوع" onclick="show('home')"><span class="back-arrow" aria-hidden="true">→</span><span>رجوع</span></button>
     <div class="seller-hero">
       <div class="seller-avatar big">${avatarInner(s.name, s.logo || s.sellerLogo)}</div>
-      <h2>${esc(s.name)} ${s.verified ? '<span class="vbadge">✔ بائع موثق</span>' : ''} ${s.storeBadge && s.store ? `<span class="sbadge">${esc(s.store.logo)} ${esc(s.store.name)}</span>` : ''}</h2>
+      <h2>${esc(s.name)} ${s.verified ? '<span class="vbadge">✔ بائع موثق</span>' : ''} ${s.textOnlyContact ? textOnlyBadgeHtml : ''} ${s.storeBadge && s.store ? `<span class="sbadge">${esc(s.store.logo)} ${esc(s.store.name)}</span>` : ''}</h2>
       <div>${starsVisual(s.ratingAvg, s.ratingCount)}</div>
       <div class="meta">👥 ${s.followersCount || 0} متابِع • صفقات مكتملة كبائع: ${s.completedDeals}${s.memberSince ? ' • عضو منذ ' + new Date(s.memberSince).toLocaleDateString('ar-SA') : ''}</div>
       ${s.store ? `<div class="steps"><b>${esc(s.store.logo)} ${esc(s.store.name)}</b>${s.storeBadge ? ' — متجر موثق بالاشتراك' : ''}<br>${esc(s.store.description || '')}</div>` : ''}
       <div class="seller-hero-actions">${mine ? '<span class="meta">هذه صفحتك</span>' : followBtnHtml(s.id, !!s.isFollowing, s.followersCount || 0)}
-      ${!mine && firstListing ? `<button type="button" class="btn small" onclick="startChat('${firstListing.id}')">✉️ محادثة</button>` : ''}${!mine ? phoneButtonsHtml(s.sellerPhone) : ''}</div>
+      ${!mine && firstListing ? `<button type="button" class="btn small" onclick="startChat('${firstListing.id}')">✉️ محادثة</button>` : ''}${!mine ? phoneButtonsHtml(s.sellerPhone, s.textOnlyContact) : ''}</div>
     </div>
     <h3>إعلاناته النشطة</h3>
     ${d.listings.length ? `<div class="listing-list">${d.listings.map(l => card(l)).join('')}</div>` : '<div class="empty">لا إعلانات نشطة</div>'}
@@ -967,7 +991,7 @@ window.openChat = async (id) => {
     <label class="chat-photo-label" for="chatPhotos">📷 أرفق صورًا (حتى 3، كل صورة 2MB)</label>
     <input id="chatPhotos" type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple onchange="pickChatPhotos(this)">
     <div id="chatPreviews" class="previews"></div>
-    <div class="row"><input id="chatText" placeholder="اكتب رسالتك..." onkeydown="if(event.key==='Enter')sendChat('${c.id}')">
+    <div class="row"><input id="chatText" aria-label="اكتب رسالتك" placeholder="اكتب رسالتك..." onkeydown="if(event.key==='Enter')sendChat('${c.id}')">
     <button id="sendChatBtn" class="btn" style="margin:0" onclick="sendChat('${c.id}')">إرسال</button></div>
   </div>`;
   refreshBadges();
@@ -1041,17 +1065,17 @@ function post() {
     : (meta.categories.some(c => c.id === activeCat) ? activeCat : 'cars');
   app.innerHTML = `<div class="panel post-panel"><div class="panel-kicker" id="postKicker">بيع بثقة، والمشتري يدفع بالضمان</div><h2 id="postTitle">➕ انشر إعلانك مجانًا</h2>
     <div class="step-head"><span>1</span> <span id="step1Head">وش تبيع؟</span></div>
-    <label>العنوان</label><input id="t" placeholder="مثال: آيفون 14 نظيف">
-    <label>القسم</label><select id="c" onchange="postCatChanged()" oninput="postCatChanged()">${meta.categories.map(c => `<option value="${c.id}"${c.id === initialCat ? ' selected' : ''}>${esc(c.icon || '📦')} ${c.name}</option>`).join('')}</select>
-    <label>المدينة</label><select id="city" onchange="postSuggestion()">${meta.cities.map(c => `<option>${c}</option>`).join('')}</select>
+    <label for="t">العنوان</label><input id="t" placeholder="مثال: آيفون 14 نظيف">
+    <label for="c">القسم</label><select id="c" onchange="postCatChanged()" oninput="postCatChanged()">${meta.categories.map(c => `<option value="${c.id}"${c.id === initialCat ? ' selected' : ''}>${esc(c.icon || '📦')} ${c.name}</option>`).join('')}</select>
+    <label for="city">المدينة</label><select id="city" onchange="postSuggestion()">${meta.cities.map(c => `<option>${c}</option>`).join('')}</select>
     <div id="postSpecs">${specInputsHtml(initialCat)}</div>
     <div id="suggestionBox" class="steps"></div>
     <div class="step-head"><span>2</span> <span id="step2Head">السعر والوصف</span></div>
     <div class="meta">💬 انشر بسعرك، والناس تزايد/تسوم في التعليقات — والشراء أو قبول العرض يتم بالضمان داخل التطبيق.</div>
-    <label id="priceLabel">السعر (ريال)</label><input id="price" type="number" min="1">
-    <label id="descLabel">الوصف</label><textarea id="d" rows="4" placeholder="اكتب حالة السلعة ومواصفاتها بصدق"></textarea>
+    <label id="priceLabel" for="price">السعر (ريال)</label><input id="price" type="number" min="1">
+    <label id="descLabel" for="d">الوصف</label><textarea id="d" rows="4" placeholder="اكتب حالة السلعة ومواصفاتها بصدق"></textarea>
     <div class="step-head"><span>3</span> <span id="step3Head">الصور — عدد مفتوح</span></div>
-    <label id="photosLabel">صور الإعلان (عدد مفتوح — الصور الكبيرة تُصغّر تلقائيًا قبل الرفع، صوّر من كل الزوايا)</label>
+    <label id="photosLabel" for="photos">صور الإعلان (عدد مفتوح — الصور الكبيرة تُصغّر تلقائيًا قبل الرفع، صوّر من كل الزوايا)</label>
     <input id="photos" type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple onchange="pickPhotos(this)">
     <div id="previews" class="previews"></div>
     <div id="m"></div><button id="submitPostBtn" class="btn btn-big" onclick="submitPost()">نشر الإعلان الآن</button></div>`;
@@ -1285,12 +1309,14 @@ async function store() {
     <label for="sellerPhone">رقم جوالك</label>
     <input id="sellerPhone" type="tel" inputmode="tel" autocomplete="tel" dir="ltr" maxlength="20" placeholder="05xxxxxxxx" value="${esc(d.phone || '')}">
     <label class="phone-toggle" for="showPhone"><input id="showPhone" type="checkbox" ${d.showPhone ? 'checked' : ''}> إظهار رقمي في إعلاناتي</label>
+    <label class="phone-toggle" for="textOnlyContact"><input id="textOnlyContact" type="checkbox" ${d.textOnlyContact ? 'checked' : ''}> 💬 أفضل التواصل الكتابي فقط (بدون مكالمات)</label>
+    <div class="meta">لو فعّلتها، تظهر في إعلاناتك وصفحتك شارة «💬 تواصل كتابي فقط — بدون مكالمات»، ويختفي زر الاتصال الصوتي ويبقى واتساب والرسائل للكتابة.</div>
     <div class="meta">لو الإظهار مقفول، رقمك مش هيظهر لأي حد والتواصل يكون بالرسائل داخل «غالي» بس. ولو مفعّله، هيظهر في إعلاناتك وصفحتك زر اتصال وزر واتساب برقمك. سيب الخانة فاضية واحفظ عشان تحذف الرقم.</div>
     <div id="phoneMsg"></div>
     <button type="button" class="btn blue" onclick="savePhone()">حفظ رقم التواصل</button>
-    <label>اسم المتجر</label><input id="storeName" value="${esc(s.name || '')}" placeholder="مثال: متجر النخبة">
-    <label>شعار رمزي (إيموجي)</label><input id="storeLogo" value="${esc(s.logo || '🏪')}" maxlength="8">
-    <label>وصف المتجر</label><textarea id="storeDesc" rows="3">${esc(s.description || '')}</textarea>
+    <label for="storeName">اسم المتجر</label><input id="storeName" value="${esc(s.name || '')}" placeholder="مثال: متجر النخبة">
+    <label for="storeLogo">شعار رمزي (إيموجي)</label><input id="storeLogo" value="${esc(s.logo || '🏪')}" maxlength="8">
+    <label for="storeDesc">وصف المتجر</label><textarea id="storeDesc" rows="3">${esc(s.description || '')}</textarea>
     <div id="m"></div>
     <button class="btn blue" onclick="saveStore()">حفظ المتجر</button>
     <button class="btn" onclick="subscribeStore()">اشترك شهرًا بـ${money(meta.storePricePerMonth)} من محفظتي التجريبية</button>
@@ -1303,14 +1329,14 @@ async function store() {
     ${d.vacation && d.vacation.active
       ? `<div class="msg err">أنت في إجازة: إعلاناتك لا تظهر في البحث ولا يمكن الشراء أو تقديم عروض عليها${d.vacation.until ? ' حتى ' + new Date(d.vacation.until).toLocaleString('ar-SA') : ''}.</div>
          <button class="btn" onclick="setVacation(false)">▶️ إنهاء الإجازة وإعادة إعلاناتي</button>`
-      : `<label>رسالة للزوار أثناء الإجازة</label><input id="vacMsg" placeholder="مثال: مسافر وأعود الأحد">
-         <label>مدة الإجازة (أيام، اتركها فارغة لإجازة مفتوحة)</label><input id="vacDays" type="number" min="1">
+      : `<label for="vacMsg">رسالة للزوار أثناء الإجازة</label><input id="vacMsg" placeholder="مثال: مسافر وأعود الأحد">
+         <label for="vacDays">مدة الإجازة (أيام، اتركها فارغة لإجازة مفتوحة)</label><input id="vacDays" type="number" min="1">
          <button class="btn blue" onclick="setVacation(true)">🏖️ تفعيل وضع الإجازة</button>`}
     <hr><h3>⬆️ استيراد إعلانات جماعي CSV</h3>
     <div class="meta">العناوين: title,category,city,price,description — حتى 50 إعلانًا. عاين الأخطاء أولًا ثم أكّد.
     مثال:<br><code>title,category,city,price,description<br>جوال نظيف,electronics,الرياض,900,حالة ممتازة</code></div>
     <input type="file" id="csvFile" accept=".csv,text/csv" aria-label="ملف CSV">
-    <textarea id="csvText" rows="5" placeholder="أو الصق محتوى CSV هنا"></textarea>
+    <textarea id="csvText" rows="5" aria-label="الصق محتوى CSV هنا" placeholder="أو الصق محتوى CSV هنا"></textarea>
     <div id="csvOut"></div>
     <div class="row"><button class="btn gray" style="margin:0" onclick="importCsv(true)">👁️ معاينة الأخطاء</button>
     <button class="btn" style="margin:0" onclick="importCsv(false)">✅ تأكيد الاستيراد</button></div>
@@ -1363,10 +1389,11 @@ window.removeLogo = async () => {
 window.savePhone = async () => {
   const phoneEl = document.getElementById('sellerPhone');
   const showEl = document.getElementById('showPhone');
+  const textOnlyEl = document.getElementById('textOnlyContact');
   try {
     const d = await api('/api/me/phone', { method: 'POST', body: JSON.stringify({
-      phone: phoneEl ? phoneEl.value.trim() : '', showPhone: !!(showEl && showEl.checked) }) });
-    if (me) { me.phone = d.phone; me.showPhone = d.showPhone; }
+      phone: phoneEl ? phoneEl.value.trim() : '', showPhone: !!(showEl && showEl.checked), textOnlyContact: !!(textOnlyEl && textOnlyEl.checked) }) });
+    if (me) { me.phone = d.phone; me.showPhone = d.showPhone; me.textOnlyContact = d.textOnlyContact; }
     alert(d.phone ? (d.showPhone ? '📞 تم الحفظ — رقمك ظاهر دلوقتي في إعلاناتك وصفحتك.' : '📞 تم الحفظ — رقمك مخفي ومش هيظهر لأي حد.') : 'تم حذف رقم التواصل.');
     store();
   } catch (e) { const box = document.getElementById('phoneMsg'); if (box) box.innerHTML = msg(e.message, false); else alert(e.message); }
@@ -1413,10 +1440,10 @@ const transportProviderCard = (p) => {
       : '<button type="button" class="btn small blue" onclick="toggleTransportRequest(\'' + p.id + '\')">🚛 اطلب النقل</button>')
     + '</div>'
     + (mine ? '' : '<div id="transportForm-' + p.id + '" class="transport-request-form" style="display:none">'
-      + '<label>من مدينة</label><select id="trFrom-' + p.id + '">' + transportCityOptions(p.city) + '</select>'
-      + '<label>إلى مدينة</label><select id="trTo-' + p.id + '">' + transportCityOptions(p.city) + '</select>'
-      + '<label>وش تبي تنقل؟</label><input id="trWhat-' + p.id + '" maxlength="200" placeholder="مثال: سيارة كامري / عفش شقة غرفتين / حصان">'
-      + '<label>ملاحظات (اختياري)</label><textarea id="trNotes-' + p.id + '" rows="2" maxlength="1000" placeholder="الموعد المناسب، الدور، وجود مصعد..."></textarea>'
+      + '<label for="trFrom-' + p.id + '">من مدينة</label><select id="trFrom-' + p.id + '">' + transportCityOptions(p.city) + '</select>'
+      + '<label for="trTo-' + p.id + '">إلى مدينة</label><select id="trTo-' + p.id + '">' + transportCityOptions(p.city) + '</select>'
+      + '<label for="trWhat-' + p.id + '">وش تبي تنقل؟</label><input id="trWhat-' + p.id + '" maxlength="200" placeholder="مثال: سيارة كامري / عفش شقة غرفتين / حصان">'
+      + '<label for="trNotes-' + p.id + '">ملاحظات (اختياري)</label><textarea id="trNotes-' + p.id + '" rows="2" maxlength="1000" placeholder="الموعد المناسب، الدور، وجود مصعد..."></textarea>'
       + '<div id="trMsg-' + p.id + '"></div>'
       + '<button type="button" class="btn" onclick="submitTransportRequest(\'' + p.id + '\')">إرسال طلب النقل</button></div>')
     + '</article>';
@@ -1846,6 +1873,7 @@ window.closeDrawer = closeDrawer;
   });
 })();
 applyLangTheme();
+applyAccess();
 renderAuth();
 
 let metaLoaded = false;
