@@ -6,7 +6,7 @@ const os = require('os');
 const path = require('path');
 const { createApp } = require('../src/server');
 
-test('v61: عربون السيارات 2% بسقف 5000 والعقارات تواصل فقط', async () => {
+test('v65: عربون السيارات 2% بحد أدنى 200 وسقف 5000 والعقارات تواصل فقط', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ghali-car-deposit-'));
   let now = Date.now();
   const app = createApp({ dataFile: path.join(dir, 'store.json'), adminToken: 'test-admin', commissionRate: 0.02, now: () => now });
@@ -31,6 +31,7 @@ test('v61: عربون السيارات 2% بسقف 5000 والعقارات تو�
   try {
     const meta = (await req('/api/meta')).data;
     assert.equal(meta.carDepositRate, 0.02);
+    assert.equal(meta.carDepositMin, 200);
     assert.equal(meta.carDepositCap, 5000);
     assert.equal(meta.carDepositDays, 3);
     assert.deepEqual(meta.contactOnlyCategories, ['jobs', 'realestate']);
@@ -175,6 +176,23 @@ test('v61: عربون السيارات 2% بسقف 5000 والعقارات تو�
     assert.equal(edgeOffer.data.offer.sellerNet, 245000);
     assert.equal(edgeOffer.data.offer.depositCap, 5000);
 
+    // 8ب) حد أدنى للعربون: سيارة 5000 ← 200 لا 100، و10000 ← 200، وعرض 8000 ← 200
+    const cheapListing = await makeAd2('cars', 5000, 'سيارة اختبار حد أدنى للعربون');
+    const cheapOrder = await req('/api/orders', { method: 'POST', token: buyer, body: { listingId: cheapListing.id } });
+    assert.equal(cheapOrder.status, 201, JSON.stringify(cheapOrder.data));
+    assert.equal(cheapOrder.data.order.depositAmount, 200);
+    assert.equal(cheapOrder.data.order.commission, 200);
+    assert.equal(cheapOrder.data.order.totalHeld, 200);
+    assert.equal(cheapOrder.data.order.sellerAmount, 4800);
+    assert.equal(cheapOrder.data.order.depositMin, 200);
+    const cheap2Listing = await makeAd2('cars', 12000, 'سيارة اختبار عرض حد أدنى');
+    const cheapOffer = await req('/api/offers', { method: 'POST', token: buyer,
+      body: { listingId: cheap2Listing.id, amount: 8000 } });
+    assert.equal(cheapOffer.status, 201, JSON.stringify(cheapOffer.data));
+    assert.equal(cheapOffer.data.offer.depositAmount, 200);
+    assert.equal(cheapOffer.data.offer.sellerNet, 7800);
+    assert.equal(cheapOffer.data.offer.depositMin, 200);
+
     // 9) العقارات تواصل فقط: لا شراء/ضمان ولا عروض سعر
     const villa = { data: { listing: await makeAd2('realestate', 1000000, 'فيلا اختبار تواصل فقط') } };
     const villaBuy = await req('/api/orders', { method: 'POST', token: buyer, body: { listingId: villa.data.listing.id } });
@@ -190,7 +208,8 @@ test('v61: عربون السيارات 2% بسقف 5000 والعقارات تو�
     for (const p of ['/terms', '/escrow-policy', '/faq']) {
       const text = (await req(p)).text;
       assert.match(text, /عربون/, p);
-      assert.match(text, /2% من سعر السيارة بحد أقصى 5000 ريال/, p);
+      assert.match(text, /2% من سعر السيارة بحد أدنى 200 ريال وبحد أقصى 5000 ريال/, p);
+      assert.match(text, /5000 ريال.*عربون(ها)? 200 ريال/, p);
       assert.match(text, /50000/, p);
       assert.match(text, /400000/, p);
       assert.match(text, /العقارات.*للإعلانات والتواصل فقط/, p);
@@ -199,17 +218,24 @@ test('v61: عربون السيارات 2% بسقف 5000 والعقارات تو�
       assert.match(text, /انسح[اب].*دون سبب/, p);
     }
     const home = await (await fetch(base + '/')).text();
-    assert.match(home, /app\.js\?v=64/);
-    assert.match(home, /styles\.css\?v=64/);
-    assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v64/);
-    const js = await (await fetch(base + '/app.js?v=64')).text();
+    assert.match(home, /app\.js\?v=65/);
+    assert.match(home, /styles\.css\?v=65/);
+    assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v65/);
+    const js = await (await fetch(base + '/app.js?v=65')).text();
     assert.match(js, /carDepositFor/);
-    assert.match(js, /احجز بعربون 2% بحد أقصى 5,000 ر\.س/);
+    assert.match(js, /احجز بعربون 2% بحد أدنى 200 وبحد أقصى 5,000 ر\.س/);
+    assert.match(js, /carDepositMin/);
     assert.match(js, /carDepositCap/);
     assert.match(js, /العقارات للإعلانات والتواصل فقط/);
     assert.match(js, /عقار — تواصل فقط/);
     assert.match(js, /تمت البيعة/);
     assert.match(js, /العربون للبائع/);
     assert.match(js, /حساب عربون السيارة/);
+    // v65: روابط التذييل فوق الشريط السفلي، وزر الأدمن مخفي افتراضيًا تمامًا
+    const css = await (await fetch(base + '/styles.css?v=65')).text();
+    assert.match(css, /footer\{padding-bottom:calc\(112px \+ env\(safe-area-inset-bottom\)\)\}/);
+    assert.match(css, /\.legal-links\{display:block;padding-bottom:10px\}/);
+    assert.match(home, /id="adminBottomBtn"[^>]*hidden style="display:none"/);
+    assert.match(js, /adminBottomBtn\.style\.display = isAdminUser \? '' : 'none'/);
   } finally { app.server.close(); }
 });

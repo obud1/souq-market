@@ -642,3 +642,11 @@ html[data-theme="dark"] .users-toggle-label{color:#c4b5fd;background:#3b2d5c}
 .user-row a{color:#6d28d9;text-decoration:none}
 html[data-theme="dark"] .user-row{border-bottom-color:#3b2d5c}
 html[data-theme="dark"] .user-row a{color:#c4b5fd}
+
+/* v65: روابط التذييل فوق الشريط السفلي الثابت — مسافة آمنة داخل التذييل نفسه */
+@media(max-width:767px){
+  body{padding-bottom:0}
+  footer{padding-bottom:calc(112px + env(safe-area-inset-bottom))}
+  .legal-links{display:block;padding-bottom:10px}
+  html[data-access="on"] footer{padding-bottom:calc(132px + env(safe-area-inset-bottom))}
+}
