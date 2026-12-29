@@ -1632,12 +1632,13 @@ window.toggleAllListings = (btn) => {
   const label = btn.querySelector('.listings-toggle-label');
   if (label) label.textContent = open ? 'إخفاء ▴' : 'إظهار ▾';
 };
-// v53: سجل تدقيق إجراءات الأدمن مخفي افتراضيًا خلف زر إظهار/إخفاء عشان ما ياخذش مساحة
+// v54: سجل تدقيق إجراءات الأدمن — إخفاء صريح لحاوية الجدول كلها (hidden + display) حتى لا يبقى الجدول ظاهرًا
 window.toggleAuditLog = (btn) => {
   const box = document.getElementById('auditLogList');
   if (!box || !btn) return;
   const open = box.hidden;
   box.hidden = !open;
+  box.style.display = open ? 'block' : 'none';
   btn.setAttribute('aria-expanded', open ? 'true' : 'false');
   btn.classList.toggle('open', open);
   const label = btn.querySelector('.audit-toggle-label');
@@ -1790,7 +1791,7 @@ window.loadAdmin = async () => {
     </div>
     <div class="panel audit-list" style="margin-bottom:14px">
       <button type="button" class="users-toggle-btn audit-toggle-btn" aria-expanded="false" aria-controls="auditLogList" onclick="toggleAuditLog(this)"><span>📜 سجل تدقيق إجراءات الأدمن (${(d.auditLog || []).length})</span><span class="users-toggle-label audit-toggle-label">إظهار ▾</span></button>
-      <div id="auditLogList" hidden>
+      <div id="auditLogList" hidden style="display:none">
       ${(d.auditLog || []).length ? `<table><tr><th>الإجراء</th><th>التفاصيل</th><th>الوقت</th></tr>
         ${d.auditLog.map(a => `<tr><td>${esc(a.action)}</td><td>${esc(a.detail)}</td><td>${new Date(a.at).toLocaleString('ar-SA')}</td></tr>`).join('')}</table>`
         : '<div class="empty">لا إجراءات أدمن مسجلة بعد</div>'}
