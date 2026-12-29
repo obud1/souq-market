@@ -1655,9 +1655,34 @@ window.toggleAuditLog = (btn) => {
   const label = btn.querySelector('.audit-toggle-label');
   if (label) label.textContent = open ? 'إخفاء ▴' : 'إظهار ▾';
 };
+// v57: سجل المعاملات — نفس أسلوب سجل التدقيق: العنوان ظاهر، والجدول لا يُبنى إلا عند الإظهار ويُحذف عند الإخفاء
+window._transactionsRows = [];
+window.toggleTransactionsLog = (btn) => {
+  const box = document.getElementById('transactionsLogList');
+  if (!box || !btn) return;
+  const open = btn.getAttribute('aria-expanded') !== 'true';
+  if (open) {
+    const rows = window._transactionsRows || [];
+    box.innerHTML = rows.length ? `<table><tr><th>النوع</th><th>المبلغ</th><th>ملاحظة</th><th>الوقت</th></tr>
+        ${rows.map(tx => `<tr><td>${{ hold: 'حجز', commission: 'عمولة', payout: 'تحويل بائع', refund: 'استرداد', featured_fee: 'تمييز إعلان', store_fee: 'اشتراك متجر', coupon_discount: 'خصم كوبون' }[tx.type] || esc(tx.type)}</td><td>${money(tx.amount)}</td><td>${esc(tx.note)}</td><td>${new Date(tx.at).toLocaleString('ar-SA')}</td></tr>`).join('')}</table>`
+      : '<div class="empty">لا معاملات بعد</div>';
+  } else {
+    box.innerHTML = '';
+  }
+  box.hidden = !open;
+  box.classList.toggle('open', open);
+  box.style.display = open ? 'block' : 'none';
+  btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  btn.classList.toggle('open', open);
+  const label = btn.querySelector('.transactions-toggle-label');
+  if (label) label.textContent = open ? 'إخفاء ▴' : 'إظهار ▾';
+};
 document.addEventListener('click', (e) => {
-  const btn = e.target && e.target.closest ? e.target.closest('[data-audit-toggle]') : null;
-  if (btn) window.toggleAuditLog(btn);
+  if (!e.target || !e.target.closest) return;
+  const auditBtn = e.target.closest('[data-audit-toggle]');
+  if (auditBtn) { window.toggleAuditLog(auditBtn); return; }
+  const txBtn = e.target.closest('[data-transactions-toggle]');
+  if (txBtn) window.toggleTransactionsLog(txBtn);
 });
 function admin() {
   app.innerHTML = `<div class="panel"><h2>👑 لوحة الأدمن</h2>
@@ -1670,6 +1695,7 @@ window.loadAdmin = async () => {
   try {
     const d = await api('/api/admin/stats', { headers: { 'x-admin-token': t } });
     window._auditLogRows = d.auditLog || [];
+    window._transactionsRows = d.transactions || [];
     $('#adminOut').innerHTML = `
     <div class="stat users-count"><b>👥 ${d.usersCount}</b>عدد المستخدمين المسجلين</div>
     <div class="panel users-list">
@@ -1809,10 +1835,10 @@ window.loadAdmin = async () => {
       <button type="button" class="users-toggle-btn audit-toggle-btn" data-audit-toggle aria-expanded="false" aria-controls="auditLogList"><span>📜 سجل تدقيق إجراءات الأدمن (${(d.auditLog || []).length})</span><span class="users-toggle-label audit-toggle-label">إظهار ▾</span></button>
       <div id="auditLogList" hidden style="display:none"></div>
     </div>
-    <h3>🧾 سجل المعاملات</h3>
-    <table><tr><th>النوع</th><th>المبلغ</th><th>ملاحظة</th><th>الوقت</th></tr>
-    ${d.transactions.map(tx => `<tr><td>${{ hold: 'حجز', commission: 'عمولة', payout: 'تحويل بائع', refund: 'استرداد', featured_fee: 'تمييز إعلان', store_fee: 'اشتراك متجر', coupon_discount: 'خصم كوبون' }[tx.type] || tx.type}</td><td>${money(tx.amount)}</td><td>${esc(tx.note)}</td><td>${new Date(tx.at).toLocaleString('ar-SA')}</td></tr>`).join('')}
-    </table>`;
+    <div class="panel transactions-list" style="margin-bottom:14px">
+      <button type="button" class="users-toggle-btn transactions-toggle-btn" data-transactions-toggle aria-expanded="false" aria-controls="transactionsLogList"><span>🧾 سجل المعاملات (${(d.transactions || []).length})</span><span class="users-toggle-label transactions-toggle-label">إظهار ▾</span></button>
+      <div id="transactionsLogList" hidden style="display:none"></div>
+    </div>`;
   } catch (e) { $('#adminOut').innerHTML = msg(e.message, false); }
 };
 window.resolveDispute = async (id, decision) => {

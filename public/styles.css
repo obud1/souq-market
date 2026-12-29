@@ -622,6 +622,11 @@ html[data-theme="dark"] .users-toggle-label{color:#c4b5fd;background:#3b2d5c}
 #auditLogList.open{display:block!important}
 .audit-toggle-btn{font-size:16px}
 .audit-toggle-label{flex:none}
+.transactions-list{padding:12px 14px}
+#transactionsLogList{display:none!important}
+#transactionsLogList.open{display:block!important}
+.transactions-toggle-btn{font-size:16px}
+.transactions-toggle-label{flex:none}
 .user-row{font-size:13px;line-height:1.55;padding:6px 2px;border-bottom:1px solid #eee7ff;word-break:break-word}
 .user-row:last-child{border-bottom:0}
 .user-row a{color:#6d28d9;text-decoration:none}
