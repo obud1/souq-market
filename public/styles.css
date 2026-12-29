@@ -126,6 +126,14 @@ input:focus,select:focus,textarea:focus{border-color:#7c3aed;outline:3px solid r
 .btn.small{width:auto;padding:9px 15px;font-size:14px;margin:5px 2px;min-height:42px}
 .big-icon{font-size:104px;text-align:center;background:radial-gradient(circle at 82% 10%,rgba(255,255,255,.9),rgba(255,255,255,0) 32%),linear-gradient(145deg,#ede9fe,#ffe4d6);border-radius:24px;padding:38px 0;margin:12px 0}
 .steps{background:linear-gradient(135deg,#f5f0ff,#fff1e8);border:1px solid #ddd6fe;border-radius:18px;padding:17px;margin:15px 0;line-height:2}
+#suggestionBox{padding:10px 14px;margin:10px 0;line-height:1.6;font-size:14px}
+.escrow-toggle-btn{display:flex;align-items:center;justify-content:space-between;width:100%;margin:15px 0 0;padding:13px 17px;min-height:51px;border:1px solid #ddd6fe;border-radius:18px;background:linear-gradient(135deg,#f5f0ff,#fff1e8);color:#342a63;font-family:inherit;font-size:16px;font-weight:900;cursor:pointer;text-align:start}
+.escrow-toggle-btn:active{transform:scale(.99)}
+.escrow-toggle-arrow{font-size:20px;line-height:1;transition:transform .2s ease}
+.escrow-toggle-btn.open{border-radius:18px 18px 0 0}
+.escrow-toggle-btn.open .escrow-toggle-arrow{transform:rotate(180deg)}
+.escrow-detail-steps{margin-top:0;border-top:0;border-radius:0 0 18px 18px}
+.escrow-detail-steps[hidden]{display:none}
 .badge{display:inline-block;padding:4px 12px;border-radius:999px;font-size:13px;font-weight:900;color:#fff}
 .b-held{background:#d97706}.b-shipped{background:#0284c7}.b-completed{background:#6d28d9}.b-disputed{background:#e11d48}.b-refunded{background:#64748b}
 .order{background:#fff;border:1px solid #e7e0ff;border-radius:20px;padding:17px;margin-bottom:12px;box-shadow:0 9px 24px rgba(49,24,120,.08);line-height:1.9}
@@ -193,7 +201,7 @@ html[data-theme="dark"] .card h3{color:#f1edff}
 html[data-theme="dark"] .price{color:#ff8fab}
 html[data-theme="dark"] .meta,html[data-theme="dark"] .empty{color:#b8addd}
 html[data-theme="dark"] footer{background:linear-gradient(135deg,#07051b,#1d0b4d)}
-html[data-theme="dark"] .steps{background:linear-gradient(135deg,#1d1745,#2b173d);border-color:#3b2a78}
+html[data-theme="dark"] .steps,html[data-theme="dark"] .escrow-toggle-btn{background:linear-gradient(135deg,#1d1745,#2b173d);border-color:#3b2a78;color:#e9e4ff}
 html[data-theme="dark"] .bubble{background:#241a55}
 html[data-theme="dark"] .bubble.mine{background:#4a1f3d}
 html[data-theme="dark"] .demo-banner{background:#33162e;color:#ffd6c2;border-color:#5b2748}

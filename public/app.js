@@ -176,9 +176,12 @@ const collectSpecs = (cat, prefix) => { prefix = prefix || 'spec_'; const out = 
 const shareUrl = (id) => location.origin + '/ad/' + id;
 window.copyShare = async (id) => { try { if (!navigator.clipboard) throw new Error('no clipboard'); await navigator.clipboard.writeText(shareUrl(id)); alert('🔗 تم نسخ رابط الإعلان'); }
   catch (e) { prompt('انسخ رابط الإعلان:', shareUrl(id)); } };
+// v44: اقتراح السعر محذوف من صفحة الإعلان بطلب عبود (يأخذ مساحة) — للرجوع: اجعل العلم true فقط.
+// يبقى الاقتراح شغالًا في النشر والتعديل، وكود صفحة الإعلان محفوظ خلف هذا العلم.
+const DETAIL_PRICE_SUGGESTION = false;
 const suggestionHtml = (d) => d && d.count
-  ? `💡 <b>اقتراح سعر ذكي:</b> إعلانات مشابهة (${d.count}) متوسطها <b>${money(d.average)}</b> ووسيطها ${money(d.median)}، والنطاق المقترح <b>${money(d.suggestedLow)} – ${money(d.suggestedHigh)}</b>.<br><span class="meta">${esc(d.basis)}. ${esc(d.disclaimer)}</span>`
-  : `💡 لا توجد إعلانات مشابهة كافية لاقتراح سعر بعد. <span class="meta">${esc((d && d.disclaimer) || '')}</span>`;
+  ? `💡 <b>اقتراح سعر:</b> مشابهات (${d.count}) نطاقها <b>${money(d.suggestedLow)} – ${money(d.suggestedHigh)}</b> (تقدير تقريبي)`
+  : '💡 لا مشابهات كافية لاقتراح سعر بعد.';
 
 // ---- v5: عربي/إنجليزي للواجهة الرئيسية + وضع ليلي (يُحفظ الاختيار) ----
 let lang = storageGet('souqLang') || 'ar';
@@ -621,6 +624,16 @@ const deliveryPaymentHtml = () => `<label for="shippingMethod">اختيار ال
   <select id="paymentMethod"><option value="direct">💳 دفع مباشر بالمحاكاة</option><option value="wallet">👛 من محفظتي التجريبية</option></select></div>
   <input id="couponCode" placeholder="🎟️ كوبون خصم على رسوم الشحن فقط (اختياري — لا يخصم من سعر البائع)" style="margin-top:8px">`;
 
+// v43: شرح الضمان في صفحة الإعلان مختصر في زر يفتح عند الضغط بدل أخذ مساحة كبيرة
+window.toggleEscrowDetail = (btn) => {
+  const box = document.getElementById('escrowDetailSteps');
+  if (!box || !btn) return;
+  const open = box.hidden;
+  box.hidden = !open;
+  btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  btn.classList.toggle('open', open);
+};
+
 window.detail = async (id) => {
   const detailData = await api('/api/listings/' + id);
   const l = detailData.listing, similar = detailData.similar;
@@ -670,8 +683,9 @@ window.detail = async (id) => {
       href="https://wa.me/?text=${encodeURIComponent(l.title + ' — ' + money(l.price) + ' في ' + l.city + (l.category === 'jobs' ? ' | إعلان وظيفة في غالي: ' : ' | الشراء بالضمان في غالي: ') + shareUrl(l.id))}">💬 شارك الإعلان في واتساب</a>
     <div class="row"><button class="btn gray small" onclick="copyShare('${l.id}')">🔗 نسخ رابط الإعلان</button>
     <button class="btn blue small" onclick="alertSimilar()">🔔 متابعة العروض المشابهة</button></div></div>
-    <div id="suggestionBox" class="steps" style="display:none"></div>
-    ${l.category === 'jobs' ? '' : `<div class="steps"><b>🛡️ الشراء بالضمان — كيف يحميك ويحمي البائع؟</b><br>
+    ${DETAIL_PRICE_SUGGESTION ? '<div id="suggestionBox" class="steps" style="display:none"></div>' : ''}
+    ${l.category === 'jobs' ? '' : `<button type="button" class="escrow-toggle-btn" aria-expanded="false" aria-controls="escrowDetailSteps" onclick="toggleEscrowDetail(this)"><span>🛡️ كيف يعمل الضمان؟</span><span class="escrow-toggle-arrow" aria-hidden="true">▾</span></button>
+    <div id="escrowDetailSteps" class="steps escrow-detail-steps" hidden><b>🛡️ الشراء بالضمان — كيف يحميك ويحمي البائع؟</b><br>
     1️⃣ تدفع <b>${money(l.price)}</b> للمنصة، والمبلغ يُحجز عندها ولا يصل للبائع فورًا.<br>
     2️⃣ البائع يشحن السلعة أو يسلّمها وهو مطمئن أن المبلغ موجود فعلًا.<br>
     3️⃣ تستلم وتتأكد من سلامتها، ثم تؤكد الاستلام من صفحة «صفقاتي» (مهلة التأكيد 3 أيام بعد الشحن، وبعدها تكتمل الصفقة تلقائيًا).<br>
@@ -704,7 +718,7 @@ window.detail = async (id) => {
       : '<button type="button" class="btn blue" onclick="needLogin()">سجل الدخول للتعليق</button>'}
   </section>
   <section class="similar-section" aria-label="${catUi(l.category).similar}"><div class="section-head"><h2>${catUi(l.category).similar}</h2><button type="button" class="btn blue small" onclick="alertSimilar()">🔔 متابعة العروض المشابهة</button></div>${similar && similar.length ? `<div class="listing-list">${similar.map(x => card(x)).join('')}</div>` : '<div class="empty">' + ('لا توجد ' + catUi(l.category).similar + ' بعد.') + '</div>'}</section>`;
-  loadSuggestion(l.category, l.city, (l.specs && l.specs.brand) || '', l.id, 'suggestionBox');
+  if (DETAIL_PRICE_SUGGESTION) loadSuggestion(l.category, l.city, (l.specs && l.specs.brand) || '', l.id, 'suggestionBox');
 };
 function commentHtml(c) {
   return '<div class="comment"><span class="comment-avatar">' + avatarInitial(c.userName) + '</span><div class="comment-body"><b>' + esc(c.userName) + '</b> <span class="meta">' + relativeTime(c.at) + '</span><p>' + esc(c.text) + '</p></div></div>';
