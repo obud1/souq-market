@@ -1610,6 +1610,17 @@ window.deleteSaved = async (id) => {
 };
 
 // ---- الأدمن ----
+// v51: قائمة المستخدمين المسجلين مخفية افتراضيًا خلف زر إظهار/إخفاء عشان ما تاخذش مساحة
+window.toggleUsersList = (btn) => {
+  const box = document.getElementById('registeredUsersList');
+  if (!box || !btn) return;
+  const open = box.hidden;
+  box.hidden = !open;
+  btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  btn.classList.toggle('open', open);
+  const label = btn.querySelector('.users-toggle-label');
+  if (label) label.textContent = open ? 'إخفاء ▴' : 'إظهار ▾';
+};
 function admin() {
   app.innerHTML = `<div class="panel"><h2>👑 لوحة الأدمن</h2>
     <label>رمز الأدمن (ADMIN_TOKEN)</label><input id="at" type="password" value="" autocomplete="off">
@@ -1622,9 +1633,12 @@ window.loadAdmin = async () => {
     const d = await api('/api/admin/stats', { headers: { 'x-admin-token': t } });
     $('#adminOut').innerHTML = `
     <div class="stat users-count"><b>👥 ${d.usersCount}</b>عدد المستخدمين المسجلين</div>
-    <div class="panel users-list"><h3>👥 المستخدمون المسجلون</h3>
+    <div class="panel users-list">
+      <button type="button" class="users-toggle-btn" aria-expanded="false" aria-controls="registeredUsersList" onclick="toggleUsersList(this)"><span>👥 المستخدمون المسجلون (${d.usersCount})</span><span class="users-toggle-label">إظهار ▾</span></button>
+      <div id="registeredUsersList" hidden>
       ${(d.registeredUsers || []).length ? d.registeredUsers.map(u => `<div class="user-row"><b>${esc(u.name)}</b>${u.verified ? ' ✔' : ''} <span class="meta">@${esc(u.username || '')}</span><br>${u.email ? `<a href="mailto:${esc(u.email)}" dir="ltr">${esc(u.email)}</a>` : '<span class="meta">بدون إيميل</span>'}${u.phone ? ` • <span dir="ltr">${esc(u.phone)}</span>` : ''}${u.createdAt ? ` • <span class="meta">${new Date(u.createdAt).toLocaleDateString('ar-SA')}</span>` : ''}</div>`).join('')
         : '<div class="empty">لا مستخدمين مسجلين بعد</div>'}
+      </div>
     </div>
     <div class="stats">
       <div class="stat"><b>${money(d.totalSales)}</b>إجمالي المبيعات المكتملة</div>
