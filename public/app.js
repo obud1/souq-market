@@ -1621,7 +1621,8 @@ window.loadAdmin = async () => {
   try {
     const d = await api('/api/admin/stats', { headers: { 'x-admin-token': t } });
     $('#adminOut').innerHTML = `
-    <div class="stats" style="margin-top:14px">
+    <div class="stat users-count"><b>👥 ${d.usersCount}</b>عدد المستخدمين المسجلين</div>
+    <div class="stats">
       <div class="stat"><b>${money(d.totalSales)}</b>إجمالي المبيعات المكتملة</div>
       <div class="stat"><b>${money(d.totalCommission)}</b>عمولات المنصة (${pctText(d.commissionRate)}%)</div>
       <div class="stat"><b>${money(d.featuredRevenue)}</b>إيراد الإعلانات المميزة (محاكاة)</div>
@@ -1635,7 +1636,6 @@ window.loadAdmin = async () => {
       <div class="stat"><b>${d.listingsCount}</b>إعلان</div>
       <div class="stat"><b>${d.activeStores}</b>متجر مشترك من ${d.storesCount}</div>
       <div class="stat"><b>${d.verifiedCount}</b>بائع موثق (محاكاة)</div>
-      <div class="stat"><b>${d.usersCount}</b>مستخدم</div>
       <div class="stat"><b>${money(d.couponDiscounts || 0)}</b>خصومات كوبونات (شحن/تمييز)</div>
       <div class="stat"><b>${(d.moderationQueue || []).length}</b>إعلان بانتظار المراجعة</div>
     </div>

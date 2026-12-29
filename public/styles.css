@@ -605,3 +605,6 @@ html[data-access="on"] button{transition:none}
 .terms-agree{margin:14px 2px;line-height:1.7;font-weight:800}
 .terms-agree a{color:#6d28d9;text-decoration:underline}
 html[data-theme="dark"] .terms-agree a{color:#c4b5fd}
+.stat.users-count{margin:14px 0;background:linear-gradient(135deg,#6d28d9,#9333ea);border-color:#6d28d9;color:#fff;font-size:18px;font-weight:800}
+.stat.users-count b{color:#fff;font-size:38px}
+html[data-theme="dark"] .stat.users-count{background:linear-gradient(135deg,#6d28d9,#9333ea);border-color:#9333ea;color:#fff}
