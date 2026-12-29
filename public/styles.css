@@ -608,3 +608,10 @@ html[data-theme="dark"] .terms-agree a{color:#c4b5fd}
 .stat.users-count{margin:14px 0;background:linear-gradient(135deg,#6d28d9,#9333ea);border-color:#6d28d9;color:#fff;font-size:18px;font-weight:800}
 .stat.users-count b{color:#fff;font-size:38px}
 html[data-theme="dark"] .stat.users-count{background:linear-gradient(135deg,#6d28d9,#9333ea);border-color:#9333ea;color:#fff}
+.users-list{margin-bottom:14px;padding:12px 14px}
+.users-list h3{margin:0 0 6px;font-size:16px}
+.user-row{font-size:13px;line-height:1.55;padding:6px 2px;border-bottom:1px solid #eee7ff;word-break:break-word}
+.user-row:last-child{border-bottom:0}
+.user-row a{color:#6d28d9;text-decoration:none}
+html[data-theme="dark"] .user-row{border-bottom-color:#3b2d5c}
+html[data-theme="dark"] .user-row a{color:#c4b5fd}

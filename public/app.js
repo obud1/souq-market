@@ -1622,6 +1622,10 @@ window.loadAdmin = async () => {
     const d = await api('/api/admin/stats', { headers: { 'x-admin-token': t } });
     $('#adminOut').innerHTML = `
     <div class="stat users-count"><b>👥 ${d.usersCount}</b>عدد المستخدمين المسجلين</div>
+    <div class="panel users-list"><h3>👥 المستخدمون المسجلون</h3>
+      ${(d.registeredUsers || []).length ? d.registeredUsers.map(u => `<div class="user-row"><b>${esc(u.name)}</b>${u.verified ? ' ✔' : ''} <span class="meta">@${esc(u.username || '')}</span><br>${u.email ? `<a href="mailto:${esc(u.email)}" dir="ltr">${esc(u.email)}</a>` : '<span class="meta">بدون إيميل</span>'}${u.phone ? ` • <span dir="ltr">${esc(u.phone)}</span>` : ''}${u.createdAt ? ` • <span class="meta">${new Date(u.createdAt).toLocaleDateString('ar-SA')}</span>` : ''}</div>`).join('')
+        : '<div class="empty">لا مستخدمين مسجلين بعد</div>'}
+    </div>
     <div class="stats">
       <div class="stat"><b>${money(d.totalSales)}</b>إجمالي المبيعات المكتملة</div>
       <div class="stat"><b>${money(d.totalCommission)}</b>عمولات المنصة (${pctText(d.commissionRate)}%)</div>
