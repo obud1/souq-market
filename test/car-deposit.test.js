@@ -6,7 +6,7 @@ const os = require('os');
 const path = require('path');
 const { createApp } = require('../src/server');
 
-test('v60: عربون السيارات 2% بدل الحجز الكامل', async () => {
+test('v61: عربون السيارات 2% بسقف 5000 والعقارات تواصل فقط', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ghali-car-deposit-'));
   let now = Date.now();
   const app = createApp({ dataFile: path.join(dir, 'store.json'), adminToken: 'test-admin', commissionRate: 0.02, now: () => now });
@@ -31,7 +31,9 @@ test('v60: عربون السيارات 2% بدل الحجز الكامل', async
   try {
     const meta = (await req('/api/meta')).data;
     assert.equal(meta.carDepositRate, 0.02);
+    assert.equal(meta.carDepositCap, 5000);
     assert.equal(meta.carDepositDays, 3);
+    assert.deepEqual(meta.contactOnlyCategories, ['jobs', 'realestate']);
     const seller = await makeUser('car-seller@example.com', 'بائع سيارات');
     const buyer = await makeUser('car-buyer@example.com', 'مشتري سيارات');
     let seq = 0;
@@ -146,21 +148,66 @@ test('v60: عربون السيارات 2% بدل الحجز الكامل', async
     // صفقة العرض المقبولة أكملت أيضًا بالمهلة نفسها
     assert.equal((await myOrder(buyer, r.data.order.id)).status, 'completed');
 
-    // 8) السياسات والواجهة والإصدار
+    // 8) سقف العربون: 400000 ← 5000 فقط لا 8000، والحد 250000 ← 5000
+    // بائع ثانٍ حتى لا نصطدم بحد الإعلانات النشطة للبائع الأول
+    const seller2 = await makeUser('car-seller2@example.com', 'بائع ثانٍ');
+    const makeAd2 = async (category, price, title) => {
+      const ad = await req('/api/listings', { method: 'POST', token: seller2, body: {
+        title, category, city: 'الرياض', price, description: 'اختبار v61' } });
+      assert.equal(ad.status, 201, JSON.stringify(ad.data));
+      return ad.data.listing;
+    };
+    const capListing = await makeAd2('cars', 400000, 'سيارة اختبار سقف العربون');
+    const capOrder = await req('/api/orders', { method: 'POST', token: buyer, body: { listingId: capListing.id } });
+    assert.equal(capOrder.status, 201, JSON.stringify(capOrder.data));
+    const capCar = { listing: capListing, order: capOrder.data.order };
+    assert.equal(capCar.order.depositAmount, 5000);
+    assert.equal(capCar.order.commission, 5000);
+    assert.equal(capCar.order.totalHeld, 5000);
+    assert.equal(capCar.order.buyerTotal, 5000);
+    assert.equal(capCar.order.sellerAmount, 395000);
+    assert.equal(capCar.order.depositCap, 5000);
+    const edgeListing = await makeAd2('cars', 300000, 'سيارة اختبار حد السقف');
+    const edgeOffer = await req('/api/offers', { method: 'POST', token: buyer,
+      body: { listingId: edgeListing.id, amount: 250000 } });
+    assert.equal(edgeOffer.status, 201, JSON.stringify(edgeOffer.data));
+    assert.equal(edgeOffer.data.offer.depositAmount, 5000);
+    assert.equal(edgeOffer.data.offer.sellerNet, 245000);
+    assert.equal(edgeOffer.data.offer.depositCap, 5000);
+
+    // 9) العقارات تواصل فقط: لا شراء/ضمان ولا عروض سعر
+    const villa = { data: { listing: await makeAd2('realestate', 1000000, 'فيلا اختبار تواصل فقط') } };
+    const villaBuy = await req('/api/orders', { method: 'POST', token: buyer, body: { listingId: villa.data.listing.id } });
+    assert.equal(villaBuy.status, 400);
+    assert.match(villaBuy.data.error, /العقارات للإعلانات والتواصل فقط.*لا عروض سعر ولا عربون ولا عمولة ولا دفع ضمان/);
+    const villaOffer = await req('/api/offers', { method: 'POST', token: buyer,
+      body: { listingId: villa.data.listing.id, amount: 900000 } });
+    assert.equal(villaOffer.status, 400);
+    assert.match(villaOffer.data.error, /العقارات للإعلانات والتواصل فقط/);
+    assert.equal((await req('/api/my/orders', { token: buyer })).data.orders.some(o => o.listingId === villa.data.listing.id), false);
+
+    // 10) السياسات والواجهة والإصدار
     for (const p of ['/terms', '/escrow-policy', '/faq']) {
       const text = (await req(p)).text;
       assert.match(text, /عربون/, p);
-      assert.match(text, /2% من سعر السيارة/, p);
+      assert.match(text, /2% من سعر السيارة بحد أقصى 5000 ريال/, p);
       assert.match(text, /50000/, p);
+      assert.match(text, /400000/, p);
+      assert.match(text, /العقارات.*للإعلانات والتواصل فقط/, p);
+      assert.match(text, /(لا|بلا) عربون و(لا|بلا) عمولة/, p);
+      assert.doesNotMatch(text, /إفراغ صك/, p);
       assert.match(text, /انسح[اب].*دون سبب/, p);
     }
     const home = await (await fetch(base + '/')).text();
-    assert.match(home, /app\.js\?v=60/);
-    assert.match(home, /styles\.css\?v=60/);
-    assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v60/);
-    const js = await (await fetch(base + '/app.js?v=60')).text();
+    assert.match(home, /app\.js\?v=61/);
+    assert.match(home, /styles\.css\?v=61/);
+    assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v61/);
+    const js = await (await fetch(base + '/app.js?v=61')).text();
     assert.match(js, /carDepositFor/);
-    assert.match(js, /احجز بعربون 2%/);
+    assert.match(js, /احجز بعربون 2% بحد أقصى 5,000 ر\.س/);
+    assert.match(js, /carDepositCap/);
+    assert.match(js, /العقارات للإعلانات والتواصل فقط/);
+    assert.match(js, /عقار — تواصل فقط/);
     assert.match(js, /تمت البيعة/);
     assert.match(js, /العربون للبائع/);
     assert.match(js, /حساب عربون السيارة/);
