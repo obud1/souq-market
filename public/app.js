@@ -1,7 +1,7 @@
 'use strict';
 const $ = (s) => document.querySelector(s);
 const app = $('#app');
-let meta = { categories: [{id:'cars',name:'سيارات',icon:'🚗'},{id:'electronics',name:'أجهزة',icon:'📱'},{id:'animals',name:'حيوانات',icon:'🐾'},{id:'realestate',name:'عقارات',icon:'🏠'},{id:'furniture',name:'أثاث',icon:'🛋️'},{id:'cosmetics',name:'مستحضرات تجميل',icon:'💄'},{id:'equipment',name:'معدات',icon:'🏗️'},{id:'kitchenware',name:'أواني منزلية',icon:'🍳'},{id:'fashion',name:'ملابس وأزياء',icon:'👗'},{id:'watches',name:'ساعات ومجوهرات',icon:'⌚'},{id:'gaming',name:'ألعاب إلكترونية',icon:'🎮'},{id:'services',name:'خدمات',icon:'🛠️'},{id:'jobs',name:'وظائف',icon:'💼'}], cities: ['الرياض','جدة','مكة المكرمة','المدينة المنورة','الدمام','الخبر','الطائف','تبوك','أبها','حائل','القصيم','جازان','الدرعية','الخرج','الدوادمي','المجمعة','القويعية','وادي الدواسر','الأفلاج','الزلفي','شقراء','حوطة بني تميم','عفيف','السليل','ضرما','المزاحمية','رماح','ثادق','حريملاء','الحريق','الغاط','مرات','رابغ','القنفذة','الليث','الجموم','خليص','الكامل','الخرمة','رنية','تربة','المويه','ميسان','أضم','العرضيات','بحرة','ينبع','العلا','المهد','الحناكية','بدر','خيبر','العيص','وادي الفرع','بريدة','عنيزة','الرس','المذنب','البكيرية','البدائع','الأسياح','النبهانية','الشماسية','عيون الجواء','رياض الخبراء','عقلة الصقور','ضرية','الظهران','الأحساء','الهفوف','المبرز','القطيف','الجبيل','حفر الباطن','الخفجي','رأس تنورة','بقيق','النعيرية','قرية العليا','العديد','خميس مشيط','بيشة','النماص','محايل عسير','ظهران الجنوب','سراة عبيدة','رجال ألمع','بلقرن','أحد رفيدة','تثليث','البرك','بارق','المجاردة','تنومة','طريب','الحرجة','الفرشة','ضباء','الوجه','أملج','حقل','تيماء','البدع','بقعاء','الغزالة','الشنان','الحائط','السليمي','الشملي','موقق','سميراء','عرعر','رفحاء','طريف','العويقيلة','صبيا','أبو عريش','صامطة','بيش','الدرب','الحرث','ضمد','الريث','الدائر','العيدابي','العارضة','أحد المسارحة','فرسان','فيفا','هروب','الطوال','نجران','شرورة','حبونا','بدر الجنوب','يدمة','ثار','خباش','الخرخير','الباحة','بلجرشي','المندق','المخواة','قلوة','العقيق','القرى','غامد الزناد','الحجرة','بني حسن','سكاكا','القريات','دومة الجندل','طبرجل'], commissionRate: 0.02, commissionTiers: [{maxExclusive:200,fee:5},{maxInclusive:500,fee:10}], protectionFeeRate: 0.01, featuredPackages: [{id:'day',days:1,price:9,label:'يوم واحد'},{id:'week',days:7,price:29,label:'أسبوع (7 أيام)'},{id:'month',days:30,price:49,label:'شهر (30 يومًا)'},{id:'year',days:365,price:299,label:'سنة (365 يومًا)'}], shippingFee: 30, transportTypes: [{id:'car_carrier',name:'سطحة نقل سيارات',icon:'🚛'},{id:'furniture',name:'سيارة نقل عفش',icon:'🚚'},{id:'animals',name:'نقل حيوانات',icon:'🐾'},{id:'general',name:'نقل عام',icon:'📦'}], transportCommissionRate: 0, noAuctionCategories: ['cars','electronics','animals','realestate','furniture','cosmetics','equipment','kitchenware','fashion','watches','gaming','services','jobs'], storePricePerMonth: 49, freeListingLimit: 5, storeListingLimit: 50, maxImages: null, maxImageBytes: 2097152, googleEnabled: false, passwordResetEnabled: false, specFields: {}, carMakes: {}, preModeration: false };
+let meta = { categories: [{id:'cars',name:'سيارات',icon:'🚗'},{id:'electronics',name:'أجهزة',icon:'📱'},{id:'animals',name:'حيوانات',icon:'🐾'},{id:'realestate',name:'عقارات',icon:'🏠'},{id:'furniture',name:'أثاث',icon:'🛋️'},{id:'cosmetics',name:'مستحضرات تجميل',icon:'💄'},{id:'equipment',name:'معدات',icon:'🏗️'},{id:'kitchenware',name:'أواني منزلية',icon:'🍳'},{id:'fashion',name:'ملابس وأزياء',icon:'👗'},{id:'watches',name:'ساعات ومجوهرات',icon:'⌚'},{id:'gaming',name:'ألعاب إلكترونية',icon:'🎮'},{id:'services',name:'خدمات',icon:'🛠️'},{id:'jobs',name:'وظائف',icon:'💼'}], cities: ['الرياض','جدة','مكة المكرمة','المدينة المنورة','الدمام','الخبر','الطائف','تبوك','أبها','حائل','القصيم','جازان','الدرعية','الخرج','الدوادمي','المجمعة','القويعية','وادي الدواسر','الأفلاج','الزلفي','شقراء','حوطة بني تميم','عفيف','السليل','ضرما','المزاحمية','رماح','ثادق','حريملاء','الحريق','الغاط','مرات','رابغ','القنفذة','الليث','الجموم','خليص','الكامل','الخرمة','رنية','تربة','المويه','ميسان','أضم','العرضيات','بحرة','ينبع','العلا','المهد','الحناكية','بدر','خيبر','العيص','وادي الفرع','بريدة','عنيزة','الرس','المذنب','البكيرية','البدائع','الأسياح','النبهانية','الشماسية','عيون الجواء','رياض الخبراء','عقلة الصقور','ضرية','الظهران','الأحساء','الهفوف','المبرز','القطيف','الجبيل','حفر الباطن','الخفجي','رأس تنورة','بقيق','النعيرية','قرية العليا','العديد','خميس مشيط','بيشة','النماص','محايل عسير','ظهران الجنوب','سراة عبيدة','رجال ألمع','بلقرن','أحد رفيدة','تثليث','البرك','بارق','المجاردة','تنومة','طريب','الحرجة','الفرشة','ضباء','الوجه','أملج','حقل','تيماء','البدع','بقعاء','الغزالة','الشنان','الحائط','السليمي','الشملي','موقق','سميراء','عرعر','رفحاء','طريف','العويقيلة','صبيا','أبو عريش','صامطة','بيش','الدرب','الحرث','ضمد','الريث','الدائر','العيدابي','العارضة','أحد المسارحة','فرسان','فيفا','هروب','الطوال','نجران','شرورة','حبونا','بدر الجنوب','يدمة','ثار','خباش','الخرخير','الباحة','بلجرشي','المندق','المخواة','قلوة','العقيق','القرى','غامد الزناد','الحجرة','بني حسن','سكاكا','القريات','دومة الجندل','طبرجل'], commissionRate: 0.02, commissionTiers: [{maxExclusive:200,fee:5},{maxInclusive:500,fee:10}], protectionFeeRate: 0.01, carDepositRate: 0.02, carDepositDays: 3, featuredPackages: [{id:'day',days:1,price:9,label:'يوم واحد'},{id:'week',days:7,price:29,label:'أسبوع (7 أيام)'},{id:'month',days:30,price:49,label:'شهر (30 يومًا)'},{id:'year',days:365,price:299,label:'سنة (365 يومًا)'}], shippingFee: 30, transportTypes: [{id:'car_carrier',name:'سطحة نقل سيارات',icon:'🚛'},{id:'furniture',name:'سيارة نقل عفش',icon:'🚚'},{id:'animals',name:'نقل حيوانات',icon:'🐾'},{id:'general',name:'نقل عام',icon:'📦'}], transportCommissionRate: 0, noAuctionCategories: ['cars','electronics','animals','realestate','furniture','cosmetics','equipment','kitchenware','fashion','watches','gaming','services','jobs'], storePricePerMonth: 49, freeListingLimit: 5, storeListingLimit: 50, maxImages: null, maxImageBytes: 2097152, googleEnabled: false, passwordResetEnabled: false, specFields: {}, carMakes: {}, preModeration: false };
 function storageGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
 function storageSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
 function storageRemove(k) { try { localStorage.removeItem(k); } catch (e) {} }
@@ -34,13 +34,16 @@ const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 const commissionFor = (price) => { const amt = Math.max(0, Number(price) || 0);
   return round2(Math.min(amt, amt < 200 ? 5 : amt <= 500 ? 10 : amt * (meta.commissionRate || 0.02))); };
 const protectionFeeFor = (price) => round2(Math.max(0, Number(price) || 0) * (meta.protectionFeeRate == null ? 0.01 : meta.protectionFeeRate));
+// v60 عربون السيارات: 2% من سعر السيارة محجوزة (= عمولة المنصة)، باقي السعر ونقل الملكية خارج التطبيق
+const carDepositFor = (price) => round2(Math.max(0, Number(price) || 0) * (meta.carDepositRate == null ? 0.02 : meta.carDepositRate));
+const isCarDeposit = (o) => !!o && (o.kind === 'car_deposit' || o.category === 'cars');
 const commissionTiersText = () => 'أقل من 200 ر.س: 5 ر.س، من 200 إلى 500 ر.س: 10 ر.س، أكثر من 500 ر.س: ' + pctText(meta.commissionRate) + '%';
 const LEGACY_CAT_NAMES = { other: 'أخرى' };
 const catName = (id) => (meta.categories.find(c => c.id === id) || {}).name || LEGACY_CAT_NAMES[id] || id;
 // تسميات كل قسم (v28): لا مزاد رسمي في أي قسم — البائع يعرض بسعر، والناس تزايد/تسوم في التعليقات،
 // والشراء أو قبول العرض يتم بالضمان. الخدمات بسعر خدمة، والوظائف راتب/مقابل وتواصل فقط
 const CAT_UI = {
-  cars: { auction: false, step1: 'وش السيارة؟', step2: 'السعر والوصف', price: 'سعر السيارة (ريال)', editPrice: 'سعر السيارة (ريال)', titlePh: 'مثال: هيونداي النترا 2020 نظيفة', descLabel: 'وصف السيارة', descPh: 'اكتب حالة السيارة والممشى والصيانة والحوادث بصدق', similar: 'سيارات مشابهة', commentPh: 'زايد/سوم أو اسأل عن السيارة في التعليقات...' },
+  cars: { auction: false, step1: 'وش السيارة؟', step2: 'السعر والوصف', price: 'سعر السيارة (ريال)', editPrice: 'سعر السيارة (ريال)', titlePh: 'مثال: هيونداي النترا 2020 نظيفة', descLabel: 'وصف السيارة', descPh: 'اكتب حالة السيارة والممشى والصيانة والحوادث بصدق', similar: 'سيارات مشابهة', commentPh: 'زايد/سوم أو اسأل عن السيارة في التعليقات...', buyLabel: '🚗 احجز بعربون 2% (دفع تجريبي)' },
   electronics: { auction: false, step1: 'وش الجهاز؟', step2: 'السعر والوصف', price: 'سعر الجهاز (ريال)', editPrice: 'سعر الجهاز (ريال)', titlePh: 'مثال: آيفون 14 نظيف', descLabel: 'وصف الجهاز', descPh: 'اكتب حالة الجهاز والبطارية والملحقات والضمان بصدق', similar: 'أجهزة مشابهة', commentPh: 'زايد/سوم أو اسأل عن الجهاز في التعليقات...' },
   animals: { auction: false, step1: 'وش الحيوان؟', step2: 'السعر والوصف', price: 'سعر الحيوان (ريال)', editPrice: 'سعر الحيوان (ريال)', titlePh: 'مثال: قط شيرازي صغير للبيع', descLabel: 'وصف الحيوان', descPh: 'اكتب العمر والسلالة والصحة والتطعيمات بصدق', similar: 'حيوانات مشابهة', commentPh: 'زايد/سوم أو اسأل عن الحيوان في التعليقات...' },
   realestate: { auction: false, step1: 'وش العقار؟', step2: 'السعر/الإيجار والوصف', price: 'السعر/الإيجار (ريال)', editPrice: 'السعر/الإيجار (ريال)', pricePrefix: 'السعر/الإيجار: ', fixedOption: 'بيع/إيجار بسعر ثابت', titlePh: 'مثال: شقة للإيجار في حي النرجس', descLabel: 'وصف العقار', descPh: 'اكتب هل هو بيع أو إيجار، والمساحة والموقع وعدد الغرف ومدة الإيجار إن وجدت', similar: 'عقارات مشابهة', commentPh: 'زايد/سوم أو اسأل عن العقار في التعليقات...', buyLabel: '🛡️ احجز/اشترِ بالضمان (دفع تجريبي)' },
@@ -98,7 +101,8 @@ window.followSeller = async (sellerId, btn) => {
     document.querySelectorAll('[data-follow-count="' + sellerId + '"]').forEach(el => { el.textContent = '👥 ' + d.followersCount + ' متابِع'; });
   } catch (e) { alert(e.message); }
 };
-const STATUS = { held: '💰 المبلغ محجوز عند المنصة', shipped: '🚚 تم الشحن/التسليم — بانتظار تأكيد الاستلام', completed: '✅ مكتملة — تم خصم العمولة وتحويل البائع', disputed: '⚠️ نزاع مفتوح — المبلغ محجوز', refunded: '↩️ ملغية/مستردة للشاري' };
+const STATUS = { held: '💰 المبلغ محجوز عند المنصة', shipped: '🚚 تم الشحن/التسليم — بانتظار تأكيد الاستلام', completed: '✅ مكتملة — تم خصم العمولة وتحويل البائع', disputed: '⚠️ نزاع مفتوح — المبلغ محجوز', refunded: '↩️ ملغية/مستردة للشاري', deposit_forfeited: '🚗 انسحب المشتري — العربون للبائع' };
+const orderStatusLabel = (o) => isCarDeposit(o) ? ({ held: '🚗 عربون السيارة محجوز عند المنصة', completed: '✅ تمت البيعة — العربون عمولة المنصة', disputed: '⚠️ نزاع على العربون — محجوز', refunded: '↩️ رجع العربون للمشتري', deposit_forfeited: '🚗 انسحب المشتري دون سبب — العربون للبائع' }[o.status] || STATUS[o.status] || o.status) : (STATUS[o.status] || o.status);
 const OFFER_STATUS = { pending: '⏳ بانتظار رد البائع', accepted: '✅ مقبول — بدأ الضمان', rejected: '❌ مرفوض' };
 const SHIP_STATUS = { pending: '⏳ بانتظار تجهيز الطلب', prepared: '📦 تم تجهيز الطلب', shipped: '🚚 تم الشحن/التسليم', in_transit: '🛣️ في الطريق', delivered: '📬 تم التسليم — افحص وأكّد' };
 const shippingMethodOf = (o) => o && (o.shippingMethod === 'platform' || o.shippingMethod === 'agree')
@@ -657,6 +661,7 @@ function escrowGuide() {
     ['🔎', 'استلم وافحص', 'عند وصول السلعة تأكد أنها مطابقة للوصف قبل التأكيد.'],
     ['✅', 'أكّد الاستلام', 'بعد تأكيدك تُخصم عمولة المنصة على سعر السلعة فقط (' + commissionTiersText() + ') من المحجوز ويُحوَّل صافي البائع. رسوم الحماية والدفع بند منفصل على المشتري (محاكاة ' + pctText(meta.protectionFeeRate) + '% من سعر السلعة) لا تُخصم من العمولة ولا من البائع.'],
     ['⚖️', 'لو فيه مشكلة', 'افتح نزاعًا وارفع الأدلة؛ يبقى المبلغ محجوزًا حتى تحسمه الإدارة.'],
+    ['🚗', 'السيارات بالعربون', 'لا يُحجز سعر السيارة كاملًا: عربون محجوز = ' + pctText(meta.carDepositRate) + '% من السعر (= عمولة المنصة)، والمعاينة والفحص ودفع باقي السعر ونقل الملكية خارج التطبيق. أكّد الطرفان «تمت البيعة» أو مرت 3 أيام دون اعتراض فيصبح العربون عمولة؛ انسحاب المشتري دون سبب يجعل العربون للبائع، وانسحاب البائع أو مخالفة الوصف يعيده للمشتري.'],
   ];
   app.innerHTML = `<section class="escrow-guide"><button class="btn gray small" onclick="show('home')">→ رجوع للرئيسية</button>
     <div class="escrow-hero"><div class="escrow-shield">🛡️</div><h2>كيف يعمل الضمان؟</h2>
@@ -678,7 +683,10 @@ window.updateBuyerTotal = (price) => {
   const sel = document.getElementById('shippingMethod');
   if (el && sel) el.innerHTML = buyerBreakdownHtml(price, sel.value);
 };
-const deliveryPaymentHtml = (price) => `<label for="shippingMethod">اختيار الشحن</label><div class="row">
+const deliveryPaymentHtml = (price, category) => category === 'cars' ? `<div class="steps" style="margin-top:8px">🚗 <b>حساب عربون السيارة:</b> سعر السيارة <b>${money(price)}</b> × عربون ${pctText(meta.carDepositRate)}% = المحجوز عند المنصة <b>${money(carDepositFor(price))}</b> (وهو عمولة المنصة عند إتمام البيعة)<br>باقي السعر <b>${money(round2(price - carDepositFor(price)))}</b> تدفعه للبائع خارج التطبيق بعد المعاينة والفحص، ونقل الملكية رسميًا خارج التطبيق. لا شحن ولا رسوم حماية على العربون.<br><span class="meta">أكّد الطرفان «تمت البيعة» أو مرت 3 أيام دون اعتراض/نزاع فيصبح العربون عمولة؛ انسحابك دون سبب يجعل العربون للبائع، وانسحاب البائع أو مخالفة الوصف يعيده لك كاملًا.</span></div>
+  <select id="shippingMethod" aria-label="طريقة الاستلام" style="display:none"><option value="agree">معاينة واستلام خارج التطبيق</option></select>
+  <label for="paymentMethod">طريقة دفع العربون</label><select id="paymentMethod" aria-label="طريقة الدفع"><option value="direct">💳 دفع مباشر بالمحاكاة</option><option value="wallet">👛 من محفظتي التجريبية</option></select>
+  <input id="couponCode" type="hidden" value="">` : `<label for="shippingMethod">اختيار الشحن</label><div class="row">
   <select id="shippingMethod" onchange="updateBuyerTotal(${Number(price) || 0})"><option value="agree">🤝 اتفاق مع البائع على الشحن/الاستلام (بدون رسوم شحن في التطبيق)</option><option value="platform">🚚 شحن عن طريق التطبيق (+${money(meta.shippingFee)})</option></select>
   <select id="paymentMethod" aria-label="طريقة الدفع"><option value="direct">💳 دفع مباشر بالمحاكاة</option><option value="wallet">👛 من محفظتي التجريبية</option></select></div>
   <div id="buyerBreakdown" class="steps" style="margin-top:8px">${buyerBreakdownHtml(price, 'agree')}</div>
@@ -701,8 +709,8 @@ window.detail = async (id) => {
   const sellerFollowers = detailData.sellerFollowers || 0;
   const isFollowingSeller = !!detailData.isFollowingSeller;
   currentListing = l;
-  const commission = commissionFor(l.price);
-  const protectionFee = protectionFeeFor(l.price);
+  const commission = l.category === 'cars' ? carDepositFor(l.price) : commissionFor(l.price);
+  const protectionFee = l.category === 'cars' ? 0 : protectionFeeFor(l.price);
   const mine = me && me.id === l.sellerId;
   app.innerHTML = `<div class="panel">
     <button type="button" class="back-btn" aria-label="رجوع" onclick="show('home')"><span class="back-arrow" aria-hidden="true">→</span><span>رجوع</span></button>
@@ -745,21 +753,25 @@ window.detail = async (id) => {
     <button class="btn blue small" onclick="alertSimilar()">🔔 متابعة العروض المشابهة</button></div></div>
     ${DETAIL_PRICE_SUGGESTION ? '<div id="suggestionBox" class="steps" style="display:none"></div>' : ''}
     ${l.category === 'jobs' ? '' : `<button type="button" class="escrow-toggle-btn" aria-expanded="false" aria-controls="escrowDetailSteps" onclick="toggleEscrowDetail(this)"><span>🛡️ كيف يعمل الضمان؟</span><span class="escrow-toggle-arrow" aria-hidden="true">▾</span></button>
-    <div id="escrowDetailSteps" class="steps escrow-detail-steps" hidden><b>🛡️ الشراء بالضمان — كيف يحميك ويحمي البائع؟</b><br>
+    <div id="escrowDetailSteps" class="steps escrow-detail-steps" hidden>${l.category === 'cars' ? `<b>🚗 عربون السيارة — كيف يعمل؟</b><br>
+    1️⃣ تحجز عربونًا فقط = ${pctText(meta.carDepositRate)}% من سعر السيارة <b>${money(l.price)}</b> = <b>${money(commission)}</b> محجوزة عند المنصة، ولا يُحجز باقي السعر.<br>
+    2️⃣ تقابل البائع للمعاينة والفحص على الطبيعة، وتدفع باقي السعر <b>${money(round2(l.price - commission))}</b> خارج التطبيق وتنقل الملكية رسميًا خارج التطبيق.<br>
+    3️⃣ إذا أكّد الطرفان «تمت البيعة» من «صفقاتي» أو مرت 3 أيام من الحجز دون اعتراض أو نزاع، أصبح العربون عمولة المنصة — فحتى لو اتفقتما خارج التطبيق عمولتنا محجوزة من الأول.<br>
+    4️⃣ إذا انسحبت دون سبب ذهب العربون للبائع تعويضًا عن حجز السيارة، وإذا انسحب البائع أو خالفت السيارة الوصف رجع لك العربون كاملًا (افتح نزاعًا بالأدلة عند المخالفة).` : `<b>🛡️ الشراء بالضمان — كيف يحميك ويحمي البائع؟</b><br>
     1️⃣ تدفع سعر السلعة <b>${money(l.price)}</b> + الشحن حسب اختيارك + رسوم الحماية والدفع <b>${money(protectionFee)}</b> (محاكاة ${pctText(meta.protectionFeeRate)}% من سعر السلعة، بند منفصل لا يُخصم من البائع)، والمبلغ يُحجز عند المنصة ولا يصل للبائع فورًا.<br>
     2️⃣ البائع يشحن السلعة أو يسلّمها وهو مطمئن أن المبلغ موجود فعلًا.<br>
     3️⃣ تستلم وتتأكد من سلامتها، ثم تؤكد الاستلام من صفحة «صفقاتي» (مهلة التأكيد 3 أيام بعد الشحن، وبعدها تكتمل الصفقة تلقائيًا).<br>
     4️⃣ عند التأكيد تُخصم عمولة المنصة على سعر السلعة فقط (${commissionTiersText()}) = <b>${money(commission)}</b>، وصافي البائع قبل الشحن: سعر السلعة − العمولة = <b>${money(l.price - commission)}</b> — فحق المنصة مضمون لأن المبلغ عندها أصلًا.<br>
-    5️⃣ لو السلعة لم تصلك أو لم تكن كما وُصفت، افتح نزاعًا ويبقى المبلغ محجوزًا حتى تحسمه إدارة المنصة لصالحك أو لصالح البائع.</div>`}
+    5️⃣ لو السلعة لم تصلك أو لم تكن كما وُصفت، افتح نزاعًا ويبقى المبلغ محجوزًا حتى تحسمه إدارة المنصة لصالحك أو لصالح البائع.`}</div>`}
     <div id="m"></div>
     ${l.sellerOnVacation && !mine ? `<div class="msg err">🏖️ البائع في إجازة مؤقتًا${l.vacationMessage ? ': ' + esc(l.vacationMessage) : ''} — الشراء والعروض موقوفة حتى يعود.</div>` : ''}
     ${l.status === 'scheduled' && mine ? `<div class="msg ok">📅 إعلانك مجدول للنشر في ${new Date(l.scheduledAt).toLocaleString('ar-SA')} ولن يظهر قبلها.</div>` : ''}
     ${l.status === 'active' && !mine && !l.sellerOnVacation ? (l.category === 'jobs' ? `
       <button class="btn gray" onclick="startChat('${l.id}')">✉️ راسل المعلن داخل التطبيق</button>
-      <button class="btn red small" onclick="reportAd('${l.id}')">🚩 إبلاغ عن الإعلان</button>` : `${deliveryPaymentHtml(l.price)}
+      <button class="btn red small" onclick="reportAd('${l.id}')">🚩 إبلاغ عن الإعلان</button>` : `${deliveryPaymentHtml(l.price, l.category)}
       <button class="btn" onclick="buy('${l.id}')">${catUi(l.category).buyLabel || '🛡️ اشترِ الآن بالضمان (دفع تجريبي)'}</button>
       <div class="row"><input id="offerAmount" type="number" min="1" aria-label="مبلغ عرضك بالريال" placeholder="مبلغ عرضك بالريال">
-      <button class="btn blue" style="margin:0" onclick="makeOffer('${l.id}')">💬 قدّم عرض سعر</button></div>
+      <button class="btn blue" style="margin:0" onclick="makeOffer('${l.id}')">${l.category === 'cars' ? '💬 قدّم عرض سعر — العربون 2% من عرضك' : '💬 قدّم عرض سعر'}</button></div>
       <button class="btn gray" onclick="startChat('${l.id}')">✉️ راسل البائع داخل التطبيق</button>
       <button class="btn red small" onclick="reportAd('${l.id}')">🚩 إبلاغ عن الإعلان</button>`)
       : mine ? `<div class="msg ok">هذا إعلانك${l.featured ? ' وهو مميز حتى ' + new Date(l.featuredUntil).toLocaleDateString('ar-SA') : ''}${l.status === 'paused' ? ' وهو موقوف مؤقتًا' : ''}${l.status === 'pending_review' ? ' وهو بانتظار مراجعة الإدارة' : ''}.</div>
@@ -804,16 +816,17 @@ window.loadSuggestion = async (category, city, brand, excludeId, boxId) => {
 };
 window.buy = async (id) => {
   if (!me) return needLogin();
-  if (!confirm('سيُحجز المبلغ عند المنصة كمحاكاة تجريبية بدون فلوس حقيقية. متابعة؟')) return;
+  const isCar = currentListing && currentListing.category === 'cars';
+  if (!confirm(isCar ? 'سيُحجز عربون السيارة (2% من السعر) عند المنصة كمحاكاة تجريبية بدون فلوس حقيقية، وباقي السعر ونقل الملكية خارج التطبيق. متابعة؟' : 'سيُحجز المبلغ عند المنصة كمحاكاة تجريبية بدون فلوس حقيقية. متابعة؟')) return;
   try { await api('/api/orders', { method: 'POST', body: JSON.stringify({ listingId: id, shippingMethod: $('#shippingMethod').value, paymentMethod: $('#paymentMethod').value, couponCode: ($('#couponCode') || {}).value || '' }) });
-    alert('✅ تم حجز المبلغ عند المنصة. تابع صفقتك من «صفقاتي» وانتظر شحن البائع.');
+    alert(isCar ? '✅ تم حجز عربون السيارة عند المنصة. عاين وافحص، وبعد إتمام البيعة اضغط «تمت البيعة» من «صفقاتي».' : '✅ تم حجز المبلغ عند المنصة. تابع صفقتك من «صفقاتي» وانتظر شحن البائع.');
     show('orders');
   } catch (e) { $('#m').innerHTML = msg(e.message, false); }
 };
 window.makeOffer = async (id) => {
   if (!me) return needLogin();
   try { await api('/api/offers', { method: 'POST', body: JSON.stringify({ listingId: id, amount: $('#offerAmount').value, shippingMethod: $('#shippingMethod').value, paymentMethod: $('#paymentMethod').value, couponCode: ($('#couponCode') || {}).value || '' }) });
-    alert('✅ تم إرسال عرضك للبائع. لو قبله يبدأ الضمان بسعر عرضك تلقائيًا.');
+    alert(currentListing && currentListing.category === 'cars' ? '✅ تم إرسال عرضك للبائع. لو قبله يُحجز عربون 2% من عرضك عند المنصة تلقائيًا.' : '✅ تم إرسال عرضك للبائع. لو قبله يبدأ الضمان بسعر عرضك تلقائيًا.');
     show('offers');
   } catch (e) { $('#m').innerHTML = msg(e.message, false); }
 };
@@ -1069,18 +1082,22 @@ async function offers() {
     <b>${esc(o.icon || '📦')} ${esc(o.listingTitle)}</b> <span class="badge b-held">${OFFER_STATUS[o.status]}</span><br>
     ${o.role === 'buyer' ? 'عرضك على البائع ' + esc(o.sellerName) : 'عرض من ' + esc(o.buyerName)} •
     السعر المعلن: ${money(o.listPrice)} • مبلغ العرض: <b>${money(o.amount)}</b><br>
-    اختيار الشحن: <b>${shippingMethodLabel(o)}</b>${shippingMethodOf(o) === 'platform' ? ' (+' + money(meta.shippingFee) + ')' : ' — بدون رسوم شحن في التطبيق'}<br>
-    ${o.role === 'seller'
+    ${isCarDeposit(o) ? '🚗 عربون سيارة: معاينة وفحص ونقل ملكية خارج التطبيق — لا شحن داخل التطبيق<br>' : 'اختيار الشحن: <b>' + shippingMethodLabel(o) + '</b>' + (shippingMethodOf(o) === 'platform' ? ' (+' + money(meta.shippingFee) + ')' : ' — بدون رسوم شحن في التطبيق') + '<br>'}
+    ${isCarDeposit(o)
+      ? (o.role === 'seller'
+        ? '🧾 قبل القبول: سعر البيعة <b>' + money(o.amount) + '</b> − عربون/عمولة المنصة ' + pctText(meta.carDepositRate) + '% <b>' + money(o.depositAmount == null ? carDepositFor(o.amount) : o.depositAmount) + '</b> = باقي السعر لك خارج التطبيق <b>' + money(o.sellerNet == null ? o.amount - carDepositFor(o.amount) : o.sellerNet) + '</b>'
+        : '🧾 عربونك المحجوز عند القبول: ' + pctText(meta.carDepositRate) + '% من عرضك = <b>' + money(o.depositAmount == null ? carDepositFor(o.amount) : o.depositAmount) + '</b>، وباقي السعر <b>' + money(o.amount - (o.depositAmount == null ? carDepositFor(o.amount) : o.depositAmount)) + '</b> للبائع خارج التطبيق بعد المعاينة')
+      : o.role === 'seller'
       ? '🧾 قبل القبول: سعر البيعة <b>' + money(o.amount) + '</b> − عمولة المنصة <b>' + money(o.commission == null ? commissionFor(o.amount) : o.commission) + '</b> = صافيك <b>' + money(o.sellerNet == null ? o.amount - commissionFor(o.amount) : o.sellerNet) + '</b> (قبل أي رسوم شحن منصة)'
       : '🧾 إجمالي المشتري: سعر السلعة <b>' + money(o.amount) + '</b> + الشحن <b>' + money(o.shippingFee || 0) + '</b> + رسوم الحماية والدفع <b>' + money(o.protectionFee == null ? protectionFeeFor(o.amount) : o.protectionFee) + '</b> = <b>' + money(o.buyerTotal == null ? o.amount + (o.shippingFee || 0) + protectionFeeFor(o.amount) : o.buyerTotal) + '</b>'}
     ${o.role === 'seller' && o.status === 'pending' ? `<div>
-      <button class="btn small" onclick="offerAct('${o.id}','accept')">✅ قبول — يبدأ الضمان بسعر العرض</button>
+      <button class="btn small" onclick="offerAct('${o.id}','accept')">${isCarDeposit(o) ? '✅ قبول — يُحجز عربون المشتري 2%' : '✅ قبول — يبدأ الضمان بسعر العرض'}</button>
       <button class="btn red small" onclick="offerAct('${o.id}','reject')">❌ رفض</button></div>` : ''}
   </div>`).join('');
 }
 window.offerAct = async (id, action) => {
   try { const d = await api(`/api/offers/${id}/${action}`, { method: 'POST', body: '{}' });
-    if (action === 'accept') alert('✅ قبلت العرض وبدأ الضمان: المبلغ محجوز عند المنصة. تابع من «صفقاتي».');
+    if (action === 'accept') alert(d.order && isCarDeposit(d.order) ? '✅ قبلت العرض وحُجز عربون السيارة عند المنصة. تابع من «صفقاتي» وأكّد «تمت البيعة» بعد إتمامها.' : '✅ قبلت العرض وبدأ الضمان: المبلغ محجوز عند المنصة. تابع من «صفقاتي».');
     offers(); refreshBadges();
   } catch (e) { alert(e.message); }
 };
@@ -1204,14 +1221,18 @@ async function orders() {
   app.innerHTML = `<div class="row"><button class="btn blue small" onclick="exportCsv('orders')">⬇️ تصدير صفقاتي CSV</button></div>`
     + d.orders.map(o => `<div class="order">
     <div style="font-size:30px">${esc(o.icon || '📦')}</div>
-    <b>${esc(o.listingTitle)}</b> <span class="badge b-${o.status}">${STATUS[o.status]}</span><br>
+    <b>${esc(o.listingTitle)}</b> <span class="badge b-${o.status}">${orderStatusLabel(o)}</span><br>
     ${o.role === 'buyer' ? 'أنت الشاري' : 'أنت البائع'} • الطرف الآخر: ${esc(o.role === 'buyer' ? o.sellerName : o.buyerName)}<br>
-    اختيار الشحن: <b>${shippingMethodLabel(o)}</b>${shippingMethodOf(o) === 'agree' ? ' — تتفقان على من يتكفل بالشحن أو الاستلام، بدون رسوم شحن في التطبيق' : ''} • الدفع: ${o.paymentMethod === 'wallet' ? '👛 من محفظة الشاري' : '💳 مباشر بالمحاكاة'}<br>
-    حالة الشحن: <b>${SHIP_STATUS[o.shippingStatus] || o.shippingStatus}</b><br>
-    🧾 حساب المشتري: سعر السلعة <b>${money(o.amount)}</b> + الشحن <b>${money(o.shippingFee || 0)}</b> + رسوم الحماية والدفع <b>${money(o.protectionFee || 0)}</b> (محاكاة، منفصلة لا تُخصم من البائع)${o.couponDiscount ? ' − خصم كوبون ' + esc(o.couponCode || '') + ' على الشحن ' + money(o.couponDiscount) : ''} = المحجوز <b>${money(o.totalHeld)}</b><br>
-    🧾 حساب البائع: سعر السلعة <b>${money(o.amount)}</b> − عمولة المنصة (${commissionTiersText()}) <b>${money(o.commission)}</b> = صافي البائع <b>${money(o.sellerAmount == null ? o.amount - o.commission : o.sellerAmount)}</b>${o.shippingFee ? ' + رسوم شحن المنصة ' + money(o.shippingFee) + ' = المحوَّل لمحفظته <b>' + money(o.sellerPayout) + '</b>' : ''}
-    ${o.role === 'seller' ? '<br>🏦 بعد تأكيد المشتري الاستلام يصل صافي مبلغك إلى حسابك البنكي خلال 1 إلى 3 أيام عمل (بعد تفعيل الدفع الحقيقي؛ حاليًا الدفع محاكاة).' : ''}
+    ${isCarDeposit(o) ? '🚗 عربون سيارة — معاينة وفحص وباقي السعر ونقل الملكية خارج التطبيق' : 'اختيار الشحن: <b>' + shippingMethodLabel(o) + '</b>' + (shippingMethodOf(o) === 'agree' ? ' — تتفقان على من يتكفل بالشحن أو الاستلام، بدون رسوم شحن في التطبيق' : '')} • الدفع: ${o.paymentMethod === 'wallet' ? '👛 من محفظة الشاري' : '💳 مباشر بالمحاكاة'}<br>
+    ${isCarDeposit(o) ? '' : 'حالة الشحن: <b>' + (SHIP_STATUS[o.shippingStatus] || o.shippingStatus) + '</b><br>'}
+    ${isCarDeposit(o)
+      ? '🧾 حساب عربون السيارة: سعر السيارة <b>' + money(o.amount) + '</b> × عربون ' + pctText(o.depositRate == null ? meta.carDepositRate : o.depositRate) + '% = المحجوز عند المنصة <b>' + money(o.depositAmount == null ? o.totalHeld : o.depositAmount) + '</b> (وهو عمولة المنصة عند إتمام البيعة)<br>🧾 باقي السعر للبائع خارج التطبيق: <b>' + money(o.sellerAmount == null ? o.amount - o.commission : o.sellerAmount) + '</b> — لا شحن ولا رسوم حماية على العربون'
+        + (o.status === 'held' ? '<br>تأكيد «تمت البيعة»: المشتري ' + (o.buyerConfirmedSaleAt ? '✅ أكّد' : '⏳ لم يؤكد بعد') + ' • البائع ' + (o.sellerConfirmedSaleAt ? '✅ أكّد' : '⏳ لم يؤكد بعد') : '')
+      : '🧾 حساب المشتري: سعر السلعة <b>' + money(o.amount) + '</b> + الشحن <b>' + money(o.shippingFee || 0) + '</b> + رسوم الحماية والدفع <b>' + money(o.protectionFee || 0) + '</b> (محاكاة، منفصلة لا تُخصم من البائع)' + (o.couponDiscount ? ' − خصم كوبون ' + esc(o.couponCode || '') + ' على الشحن ' + money(o.couponDiscount) : '') + ' = المحجوز <b>' + money(o.totalHeld) + '</b><br>'
+        + '🧾 حساب البائع: سعر السلعة <b>' + money(o.amount) + '</b> − عمولة المنصة (' + commissionTiersText() + ') <b>' + money(o.commission) + '</b> = صافي البائع <b>' + money(o.sellerAmount == null ? o.amount - o.commission : o.sellerAmount) + '</b>' + (o.shippingFee ? ' + رسوم شحن المنصة ' + money(o.shippingFee) + ' = المحوَّل لمحفظته <b>' + money(o.sellerPayout) + '</b>' : '')}
+    ${o.role === 'seller' && !isCarDeposit(o) ? '<br>🏦 بعد تأكيد المشتري الاستلام يصل صافي مبلغك إلى حسابك البنكي خلال 1 إلى 3 أيام عمل (بعد تفعيل الدفع الحقيقي؛ حاليًا الدفع محاكاة).' : ''}
     ${o.confirmDeadline && o.status === 'shipped' ? `<br>⏰ مهلة تأكيد الاستلام حتى: ${new Date(o.confirmDeadline).toLocaleString('ar-SA')}` : ''}
+    ${isCarDeposit(o) && o.confirmDeadline && o.status === 'held' ? `<br>⏰ إن مرت 3 أيام من حجز العربون دون اعتراض أو نزاع (حتى: ${new Date(o.confirmDeadline).toLocaleString('ar-SA')}) أصبح العربون عمولة المنصة تلقائيًا.` : ''}
     ${o.disputeReason ? `<br>سبب النزاع: ${esc(o.disputeReason)}` : ''}
     ${o.status === 'disputed' ? `<div class="steps"><b>📎 أدلة النزاع وتعليقات الطرفين</b> — تراها الإدارة قبل الحسم.
       ${(o.disputeEvidence || []).length ? `<div class="previews">${o.disputeEvidence.map((e, i) => `<figure style="margin:0"><img class="zoomable" src="${esc(e.url)}" alt="دليل نزاع" title="اضغط لتكبير الصورة" draggable="false" oncontextmenu="return false" onclick="openImageSet('${registerImages(o.disputeEvidence.map(x => x.url), 'أدلة النزاع — ' + o.listingTitle, 'evidence-' + o.id)}',${i},event)"><figcaption class="meta">${e.role === 'buyer' ? 'الشاري' : 'البائع'}: ${esc(e.byName)} ${esc(e.note || '')}</figcaption></figure>`).join('')}</div>` : '<div class="meta">لا أدلة مرفوعة بعد.</div>'}
@@ -1222,13 +1243,16 @@ async function orders() {
       <div class="row"><input id="dcText_${o.id}" placeholder="تعليقك في النزاع للإدارة والطرف الآخر">
       <button class="btn small" style="margin:0" onclick="disputeComment('${o.id}')">💬 علّق</button></div></div>` : ''}
     <div>
-    ${o.role === 'seller' && o.status === 'held' && o.shippingStatus === 'pending' ? `<button class="btn blue small" onclick="orderAct('${o.id}','prepare')">📦 جهّزت الطلب</button>` : ''}
-    ${o.role === 'seller' && o.status === 'held' ? `<button class="btn blue small" onclick="orderAct('${o.id}','ship')">🚚 أكد الشحن/التسليم</button>` : ''}
+    ${isCarDeposit(o) && o.status === 'held' && !(o.role === 'buyer' ? o.buyerConfirmedSaleAt : o.sellerConfirmedSaleAt) ? `<button class="btn small" onclick="orderAct('${o.id}','confirm-sale')">✅ تمت البيعة</button>` : ''}
+    ${isCarDeposit(o) && o.role === 'buyer' && o.status === 'held' ? `<button class="btn gray small" onclick="if(confirm('انسحابك دون سبب يجعل العربون للبائع تعويضًا عن حجز السيارة. متابعة؟'))orderAct('${o.id}','withdraw')">↩️ انسحاب دون سبب — العربون للبائع</button>` : ''}
+    ${isCarDeposit(o) && o.role === 'seller' && o.status === 'held' ? `<button class="btn gray small" onclick="if(confirm('انسحابك يعيد العربون للمشتري كاملًا. متابعة؟'))orderAct('${o.id}','seller-withdraw')">↩️ انسحاب البائع — العربون يرجع للمشتري</button>` : ''}
+    ${!isCarDeposit(o) && o.role === 'seller' && o.status === 'held' && o.shippingStatus === 'pending' ? `<button class="btn blue small" onclick="orderAct('${o.id}','prepare')">📦 جهّزت الطلب</button>` : ''}
+    ${!isCarDeposit(o) && o.role === 'seller' && o.status === 'held' ? `<button class="btn blue small" onclick="orderAct('${o.id}','ship')">🚚 أكد الشحن/التسليم</button>` : ''}
     ${o.role === 'seller' && o.status === 'shipped' && o.shippingStatus === 'shipped' ? `<button class="btn blue small" onclick="orderAct('${o.id}','transit')">🛣️ الطلب في الطريق</button>` : ''}
     ${o.role === 'seller' && o.status === 'shipped' && ['shipped', 'in_transit'].includes(o.shippingStatus) ? `<button class="btn blue small" onclick="orderAct('${o.id}','delivered')">📬 تم التسليم</button>` : ''}
     ${o.role === 'buyer' && o.status === 'shipped' ? `<button class="btn small" onclick="orderAct('${o.id}','confirm')">✅ استلمت — أكد الاستلام وحوّل للبائع</button>` : ''}
     ${o.role === 'buyer' && ['held', 'shipped'].includes(o.status) ? `<button class="btn red small" onclick="dispute('${o.id}')">⚠️ فتح نزاع</button>` : ''}
-    ${o.role === 'buyer' && o.status === 'held' ? `<button class="btn gray small" onclick="orderAct('${o.id}','cancel')">↩️ إلغاء واسترداد</button>` : ''}
+    ${!isCarDeposit(o) && o.role === 'buyer' && o.status === 'held' ? `<button class="btn gray small" onclick="orderAct('${o.id}','cancel')">↩️ إلغاء واسترداد</button>` : ''}
     </div>
     ${o.status === 'completed' ? (o.myRating
       ? `<div class="meta">تقييمك للطرف الآخر: ${'⭐'.repeat(o.myRating)}</div>`
@@ -1266,7 +1290,7 @@ window.orderAct = async (id, action) => {
   catch (e) { alert(e.message); }
 };
 window.dispute = async (id) => {
-  const reason = prompt('اكتب سبب النزاع (مثال: لم تصلني السلعة / مختلفة عن الوصف):');
+  const reason = prompt('اكتب سبب النزاع (مثال: لم تصلني السلعة / مختلفة عن الوصف / السيارة مخالفة للوصف):');
   if (reason == null) return;
   try { await api(`/api/orders/${id}/dispute`, { method: 'POST', body: JSON.stringify({ reason }) });
     alert('⚠️ تم فتح النزاع والمبلغ يبقى محجوزًا حتى تحسمه الإدارة.'); orders();
@@ -1688,7 +1712,7 @@ window.toggleTransactionsLog = (btn) => {
   if (open) {
     const rows = window._transactionsRows || [];
     box.innerHTML = rows.length ? `<table><tr><th>النوع</th><th>المبلغ</th><th>ملاحظة</th><th>الوقت</th></tr>
-        ${rows.map(tx => `<tr><td>${{ hold: 'حجز', commission: 'عمولة', payout: 'تحويل بائع', refund: 'استرداد', featured_fee: 'تمييز إعلان', store_fee: 'اشتراك متجر', coupon_discount: 'خصم كوبون', protection_fee: 'رسوم حماية/دفع' }[tx.type] || esc(tx.type)}</td><td>${money(tx.amount)}</td><td>${esc(tx.note)}</td><td>${new Date(tx.at).toLocaleString('ar-SA')}</td></tr>`).join('')}</table>`
+        ${rows.map(tx => `<tr><td>${{ hold: 'حجز', commission: 'عمولة', payout: 'تحويل بائع', refund: 'استرداد', featured_fee: 'تمييز إعلان', store_fee: 'اشتراك متجر', coupon_discount: 'خصم كوبون', protection_fee: 'رسوم حماية/دفع', deposit_forfeit: 'عربون للبائع' }[tx.type] || esc(tx.type)}</td><td>${money(tx.amount)}</td><td>${esc(tx.note)}</td><td>${new Date(tx.at).toLocaleString('ar-SA')}</td></tr>`).join('')}</table>`
       : '<div class="empty">لا معاملات بعد</div>';
   } else {
     box.innerHTML = '';
@@ -1793,8 +1817,12 @@ window.loadAdmin = async () => {
       الشاري: ${esc(o.buyerName)} • البائع: ${esc(o.sellerName)}<br>السبب: ${esc(o.disputeReason || '')}<br>
       ${(o.disputeEvidence || []).length ? `<b>📎 الأدلة:</b><div class="previews">${o.disputeEvidence.map((e, i) => `<figure style="margin:0"><img class="zoomable" src="${esc(e.url)}" alt="دليل نزاع" title="اضغط لتكبير الصورة" draggable="false" oncontextmenu="return false" onclick="openImageSet('${registerImages(o.disputeEvidence.map(x => x.url), 'أدلة النزاع — ' + o.listingTitle, 'admin-evidence-' + o.id)}',${i},event)"><figcaption class="meta">${e.role === 'buyer' ? 'الشاري' : 'البائع'}: ${esc(e.byName)} ${esc(e.note || '')}</figcaption></figure>`).join('')}</div>` : '<div class="meta">لا أدلة مرفوعة بعد.</div>'}
       ${(o.disputeComments || []).map(c => `<div class="bubble"><b>${esc(c.byName)}</b> (${c.role === 'buyer' ? 'الشاري' : 'البائع'}): ${esc(c.text)}</div>`).join('')}
-      <button class="btn small" onclick="resolveDispute('${o.id}','release')">✅ لصالح البائع (خصم العمولة وتحويله)</button>
-      <button class="btn red small" onclick="resolveDispute('${o.id}','refund')">↩️ لصالح الشاري (استرداد كامل)</button></div>`).join('')
+      ${isCarDeposit(o) ? '<span class="meta">🚗 نزاع عربون سيارة: المحجوز ' + money(o.depositAmount == null ? o.totalHeld : o.depositAmount) + ' (2% من ' + money(o.amount) + ')</span><br>'
+        + '<button class="btn small" onclick="resolveDispute(\'' + o.id + '\',\'release\')">✅ تمت البيعة — العربون عمولة المنصة</button> '
+        + '<button class="btn blue small" onclick="resolveDispute(\'' + o.id + '\',\'forfeit\')">🚗 العربون للبائع (انسحاب المشتري دون سبب)</button> '
+        + '<button class="btn red small" onclick="resolveDispute(\'' + o.id + '\',\'refund\')">↩️ العربون يرجع للمشتري (مخالفة وصف/انسحاب بائع)</button>'
+        : '<button class="btn small" onclick="resolveDispute(\'' + o.id + '\',\'release\')">✅ لصالح البائع (خصم العمولة وتحويله)</button> '
+        + '<button class="btn red small" onclick="resolveDispute(\'' + o.id + '\',\'refund\')">↩️ لصالح الشاري (استرداد كامل)</button>'}</div>`).join('')
       : '<div class="empty">لا نزاعات مفتوحة 🎉</div>'}
     <h3>🚩 بلاغات الإعلانات</h3>
     ${d.reports.length ? d.reports.map(r => `<div class="order"><b>${esc(r.listingTitle)}</b><br>

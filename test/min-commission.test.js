@@ -6,7 +6,7 @@ const os = require('os');
 const path = require('path');
 const { createApp } = require('../src/server');
 
-test('v59: عمولة بشرائح + رسوم حماية/دفع منفصلة على المشتري', async () => {
+test('v60: عمولة بشرائح + رسوم حماية/دفع منفصلة على المشتري', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ghali-commission-tiers-'));
   const app = createApp({ dataFile: path.join(dir, 'store.json'), adminToken: 'test-admin', commissionRate: 0.02 });
   await app.ready;
@@ -84,10 +84,10 @@ test('v59: عمولة بشرائح + رسوم حماية/دفع منفصلة ع�
       assert.doesNotMatch(text, /بحد أدنى 10/, p);
     }
     const home = await (await fetch(base + '/')).text();
-    assert.match(home, /app\.js\?v=59/);
-    assert.match(home, /styles\.css\?v=59/);
-    assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v59/);
-    const js = await (await fetch(base + '/app.js?v=59')).text();
+    assert.match(home, /app\.js\?v=60/);
+    assert.match(home, /styles\.css\?v=60/);
+    assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v60/);
+    const js = await (await fetch(base + '/app.js?v=60')).text();
     assert.match(js, /protectionFeeRate: 0\.01/);
     assert.match(js, /commissionFor = \(price\)/);
     assert.match(js, /رسوم الحماية والدفع/);
