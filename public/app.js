@@ -239,8 +239,16 @@ window.toggleAccess = () => {
   storageSet('souqAccess', accessMode ? 'on' : 'off');
   applyAccess();
   announce(accessMode ? 'تم تشغيل وضع سهولة الوصول: خط وأزرار أكبر، وتواصل كتابي فقط بدون مكالمات' : 'تم إيقاف وضع سهولة الوصول');
-  if (currentView === 'categories') show('categories');
+  // v47: أغلق القائمة الجانبية حتى يرى المستخدم التغيير فورًا (كان يبدو أن الزر لا يعمل)
+  if (typeof closeDrawer === 'function') closeDrawer(false);
+  if (typeof show === 'function') show(currentView);
+  window.scrollTo(0, 0);
 };
+// v47: ربط صريح بالتفويض بدل الاعتماد على onclick فقط — يعمل حتى مع إعادة رسم الصفحة
+document.addEventListener('click', function (e) {
+  const btn = e.target && e.target.closest ? e.target.closest('[data-access-toggle]') : null;
+  if (btn) { e.preventDefault(); window.toggleAccess(); }
+});
 const downloadFile = async (path, filename, headers = {}) => {
   const r = await fetch(path, { credentials: 'same-origin', headers: { 'X-Ghali-Request': '1', ...headers } });
   if (!r.ok) { const d = await r.json().catch(() => ({})); throw new Error(d.error || 'فشل التنزيل'); }
@@ -532,7 +540,7 @@ function categoriesView() {
   if (me && me.isAdmin) links.push(['admin', '👑 الأدمن']);
   app.innerHTML = '<div class="section-head"><h2>كل الأقسام</h2><span>اختر قسمًا لتصفح إعلاناته</span></div>'
     + '<div class="panel access-panel"><h2>🤟 سهولة الوصول</h2><p>للصم وضعاف السمع والمكفوفين: خط وأزرار أكبر، إشارات بصرية بسيطة، تسميات واضحة لقارئ الشاشة، وتواصل بالكتابة بدون مكالمات.</p>'
-    + '<button type="button" class="btn blue" aria-pressed="' + (accessMode ? 'true' : 'false') + '" onclick="toggleAccess()">' + (accessMode ? '✔ وضع سهولة الوصول شغال — اضغط للإيقاف' : '🤟 تشغيل وضع سهولة الوصول') + '</button></div>'
+    + '<button type="button" class="btn blue" aria-pressed="' + (accessMode ? 'true' : 'false') + '" data-access-toggle="1">' + (accessMode ? '✔ وضع سهولة الوصول شغال — اضغط للإيقاف' : '🤟 تشغيل وضع سهولة الوصول') + '</button></div>'
     + catTilesHtml()
     + '<div class="section-head"><h2>حسابي</h2></div><div class="account-links">'
     + links.map(x => '<button type="button" class="account-link" onclick="show(\'' + x[0] + '\')">' + x[1] + '</button>').join('') + '</div>';

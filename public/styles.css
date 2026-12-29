@@ -565,12 +565,12 @@ html[data-theme="dark"] .transport-request-form label,html[data-theme="dark"] .t
 .access-banner{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 12px;background:linear-gradient(90deg,#ecfdf5,#e0f2fe);color:#064e3b;padding:12px 14px;text-align:center;font-size:16px;font-weight:800;border-bottom:2px solid #6ee7b7}
 .access-banner[hidden]{display:none}
 .access-cues{display:flex;flex-wrap:wrap;justify-content:center;gap:7px}
-.access-cues span{background:#fff;border:1.5px solid #6ee7b7;border-radius:999px;padding:5px 13px;font-size:14.5px}
+.access-cues span,.access-cues button{cursor:pointer;font-family:inherit;font-weight:800;background:#fff;border:1.5px solid #6ee7b7;border-radius:999px;padding:5px 13px;font-size:14.5px}
 .text-only-badge{display:inline-block;background:#047857;color:#fff;font-size:13px;font-weight:900;padding:4px 12px;border-radius:999px;white-space:nowrap;vertical-align:middle}
 .access-panel{border:2px solid #6ee7b7}
 .header-controls button#accessToggle[aria-pressed="true"]{background:#047857;border-color:#6ee7b7}
 html[data-theme="dark"] .access-banner{background:linear-gradient(90deg,#052e22,#082f3a);color:#a7f3d0;border-bottom-color:#047857}
-html[data-theme="dark"] .access-cues span{background:#0b3b2e;border-color:#047857;color:#d1fae5}
+html[data-theme="dark"] .access-cues span,.access-cues button{cursor:pointer;font-family:inherit;font-weight:800;background:#0b3b2e;border-color:#047857;color:#d1fae5}
 html[data-access="on"] body{font-size:18px;line-height:1.75}
 html[data-access="on"] .btn,html[data-access="on"] button{min-height:56px;font-size:17px}
 html[data-access="on"] .btn{padding:14px 22px;border-radius:16px}
