@@ -1621,6 +1621,17 @@ window.toggleUsersList = (btn) => {
   const label = btn.querySelector('.users-toggle-label');
   if (label) label.textContent = open ? 'إخفاء ▴' : 'إظهار ▾';
 };
+// v52: قسم «كل الإعلانات — حذف أي إعلان» مخفي افتراضيًا خلف زر إظهار/إخفاء عشان ما ياخذش مساحة
+window.toggleAllListings = (btn) => {
+  const box = document.getElementById('allListingsList');
+  if (!box || !btn) return;
+  const open = box.hidden;
+  box.hidden = !open;
+  btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  btn.classList.toggle('open', open);
+  const label = btn.querySelector('.listings-toggle-label');
+  if (label) label.textContent = open ? 'إخفاء ▴' : 'إظهار ▾';
+};
 function admin() {
   app.innerHTML = `<div class="panel"><h2>👑 لوحة الأدمن</h2>
     <label>رمز الأدمن (ADMIN_TOKEN)</label><input id="at" type="password" value="" autocomplete="off">
@@ -1668,12 +1679,15 @@ window.loadAdmin = async () => {
         <button class="btn red small" onclick="deleteAdminAd('${l.id}')">🗑️ حذف الإعلان</button></div>`).join('')
         : '<div class="empty">لا إعلانات بانتظار المراجعة 🎉</div>'}
     </div>
-    <div class="panel" style="margin-bottom:14px"><h3>🗂️ كل الإعلانات — حذف أي إعلان</h3>
+    <div class="panel listings-list" style="margin-bottom:14px">
+      <button type="button" class="users-toggle-btn listings-toggle-btn" aria-expanded="false" aria-controls="allListingsList" onclick="toggleAllListings(this)"><span>🗂️ كل الإعلانات — حذف أي إعلان (${(d.listings || []).length})</span><span class="users-toggle-label listings-toggle-label">إظهار ▾</span></button>
+      <div id="allListingsList" hidden>
       <div class="meta">تقدر تحذف أي إعلان (تجريبي أو مخالف) من هنا. الحذف يخفيه من الموقع فورًا ولا يمكن التراجع عنه.</div>
       ${(d.listings || []).length ? d.listings.map(l => `<div class="order"><b>${esc(l.title)}</b> — ${money(l.price)} • ${esc(catName(l.category))} • 📍${esc(l.city)} • البائع: ${esc(l.sellerName)} • الحالة: ${esc(l.status)}<br>
         <button class="btn red small" onclick="deleteAdminAd('${l.id}')">🗑️ حذف الإعلان</button>
         ${l.status !== 'hidden' ? `<button class="btn gray small" onclick="moderateAd('${l.id}','hide')">🙈 إخفاء</button>` : ''}</div>`).join('')
         : '<div class="empty">لا إعلانات حاليًا</div>'}
+      </div>
     </div>
     <div class="panel" style="margin-bottom:14px"><h3>🎟️ كوبونات المنصة بالمحاكاة</h3>
       <div class="meta">الكوبون يخصم من رسوم الشحن أو التمييز فقط، ولا يمس سعر البائع ولا عمولتك على البيع.</div>
