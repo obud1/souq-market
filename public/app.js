@@ -528,6 +528,7 @@ let activeModel = '';
 let activeYear = '';
 let activePropertyType = '';
 let activeSubtype = '';
+let activeDealType = '';
 let homeFilters = { q: '', city: '', min: '', max: '', type: '' };
 function captureHomeFilters() {
   if ($('#q')) homeFilters = { q: $('#q').value, city: $('#city') ? $('#city').value : '', min: $('#min').value, max: $('#max').value, type: $('#type').value };
@@ -579,6 +580,16 @@ function subtypeChipsHtml() {
     + types.map(x => '<button type="button" class="chip' + (activeSubtype === x ? ' active' : '') + '" onclick="setSubtype(this.dataset.subtype)" data-subtype="' + esc(x) + '">' + esc(x) + '</button>').join('') + '</div>';
 }
 function propertyChipsHtml() { return activeCat === 'realestate' ? subtypeChipsHtml() : ''; }
+// v72: أزرار «للبيع / للإيجار» تحت أنواع العقارات — تصفية مستقلة تجتمع مع نوع العقار
+const DEAL_TYPES = ['للبيع', 'للإيجار'];
+function dealTypeChipsHtml() {
+  if (activeCat !== 'realestate') return '';
+  const field = specFields('realestate').find(f => f.key === 'dealType');
+  const types = (field && field.options && field.options.length) ? field.options : DEAL_TYPES;
+  return '<div class="chips-label">🏠 للبيع ولا للإيجار؟</div><div class="chips-row" role="group" aria-label="للبيع أو للإيجار">'
+    + '<button type="button" class="chip' + (!activeDealType ? ' active' : '') + '" onclick="setDealType(\'\')">الكل</button>'
+    + types.map(x => '<button type="button" class="chip' + (activeDealType === x ? ' active' : '') + '" onclick="setDealType(this.dataset.dealtype)" data-dealtype="' + esc(x) + '">' + esc(x) + '</button>').join('') + '</div>';
+}
 function yearOptionsHtml() {
   const nowY = new Date().getFullYear() + 1;
   let html = '<option value="">سنة الموديل: الكل</option>';
@@ -594,7 +605,7 @@ async function home() {
     <button class="btn search-action-btn" style="margin:0" onclick="search()">${t('search')}</button>
     <button class="btn blue notify-action-btn" style="margin:0" onclick="saveSearch()">${t('saveSearch')}</button>
     <div id="advFilters" style="grid-column:1/-1">${advFiltersHtml()}</div></div>
-    ${subtypeChipsHtml()}${carChipsHtml()}
+    ${subtypeChipsHtml()}${dealTypeChipsHtml()}${carChipsHtml()}
     <div class="quick-filters">
       <select id="city" aria-label="المنطقة / المدينة" onchange="setCityFilter(this.value)"><option value="">📍 كل المدن</option>${meta.cities.map(c => `<option${homeFilters.city === c ? ' selected' : ''}>${c}</option>`).join('')}</select>
       ${activeCat === 'cars' ? `<select id="yearFilter" aria-label="سنة الموديل" onchange="setYearFilter(this.value)">${yearOptionsHtml()}</select>` : ''}
@@ -617,7 +628,7 @@ function advFiltersHtml() {
   const fields = specFields(activeCat);
   if (!fields.length) return '<div class="meta">اختر قسمًا لتظهر فلاتر مواصفاته المتقدمة.</div>';
   const sub = subtypeOf(activeCat);
-  const shown = fields.filter(f => !(sub && f.key === sub.key) && !(activeCat === 'cars' && ['brand', 'model', 'year'].indexOf(f.key) >= 0));
+  const shown = fields.filter(f => !(sub && f.key === sub.key) && !(activeCat === 'realestate' && f.key === 'dealType') && !(activeCat === 'cars' && ['brand', 'model', 'year'].indexOf(f.key) >= 0));
   if (!shown.length) return '<div class="meta">اختر الشركة والموديل وسنة الصنع من الأزرار والفلاتر تحت الأقسام.</div>';
   return '<b>🎛️ فلاتر مواصفات ' + esc(catName(activeCat)) + ':</b><div class="adv-grid">' + shown.map(f => {
     if (activeCat === 'cars' && f.key === 'brand')
@@ -647,9 +658,10 @@ window.filterCarChanged = () => {
     if (modelOther) modelOther.style.display = modelEl.value === OTHER ? 'block' : 'none';
   }
 };
-window.setCat = (c) => { captureHomeFilters(); activeCat = c; postCat = c; activeBrand = ''; activeModel = ''; activeYear = ''; activePropertyType = ''; activeSubtype = ''; window._filterBrand = ''; show('home'); };
+window.setCat = (c) => { captureHomeFilters(); activeCat = c; postCat = c; activeBrand = ''; activeModel = ''; activeYear = ''; activePropertyType = ''; activeSubtype = ''; activeDealType = ''; window._filterBrand = ''; show('home'); };
 window.setSubtype = (x) => { captureHomeFilters(); activeSubtype = activeSubtype === x ? '' : x; activePropertyType = activeCat === 'realestate' ? activeSubtype : ''; home(); };
 window.setPropertyType = (x) => { captureHomeFilters(); activeSubtype = activeSubtype === x ? '' : x; activePropertyType = activeSubtype; home(); };
+window.setDealType = (x) => { captureHomeFilters(); activeDealType = activeDealType === x ? '' : x; home(); };
 window.setBrand = (b) => { captureHomeFilters(); activeBrand = activeBrand === b ? '' : b; activeModel = ''; home(); };
 window.setModel = (m) => { captureHomeFilters(); activeModel = activeModel === m ? '' : m; home(); };
 window.setYearFilter = (y) => { activeYear = y; captureHomeFilters(); search(); };
@@ -669,8 +681,10 @@ window.search = async () => {
   const sub = subtypeOf(activeCat);
   if (sub && activeSubtype) params.set('spec_' + sub.key, activeSubtype);
   if (activeCat === 'realestate' && activePropertyType) params.set('spec_propertyType', activePropertyType);
+  if (activeCat === 'realestate' && activeDealType) params.set('spec_dealType', activeDealType);
   for (const f of specFields(activeCat)) {
     if (sub && f.key === sub.key) continue;
+    if (activeCat === 'realestate' && f.key === 'dealType') continue;
     if (f.type === 'number') {
       const lo = document.getElementById('f_' + f.key + '_min'), hi = document.getElementById('f_' + f.key + '_max');
       if (lo && lo.value) params.set('spec_' + f.key + '_min', lo.value);

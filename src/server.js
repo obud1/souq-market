@@ -358,8 +358,8 @@ function seedListings() {
     ['electronics', 'آيفون 15 برو ماكس 256GB', 4200, 'الرياض', '📱', 'لون تيتانيوم، بطارية 94%، مع العلبة والشاحن، بدون خدوش.', { deviceType:'جوال', brand:'آيفون', capacity:'256GB', condition:'شبه جديد' }],
     ['electronics', 'سامسونج جالكسي S24 ألترا', 3650, 'الدمام', '📲', '512GB، قلم أصلي، ضمان محلي باقي 8 شهور.', { deviceType:'جوال', brand:'سامسونج', capacity:'512GB', condition:'مستعمل ممتاز' }],
     ['electronics', 'لابتوب ماك بوك إير M2', 3400, 'الخبر', '💻', 'رام 16GB، تخزين 512GB، دورات بطارية قليلة، حالة ممتازة.', { deviceType:'لابتوب', brand:'آبل', capacity:'512GB', condition:'مستعمل ممتاز' }],
-    ['realestate', 'شقة للإيجار 3 غرف بحي النرجس', 38000, 'الرياض', '🏠', 'شقة جديدة، مدخلين، مطبخ راكب، موقف خاص، الإيجار سنوي.', { propertyType:'شقة', rooms:3, area:140, district:'النرجس' }],
-    ['realestate', 'فيلا دوبلكس للبيع بحي الياسمين', 1450000, 'جدة', '🏡', 'مساحة 300م، 5 غرف نوم، مجلس ومقلط، تشطيب راقي.', { propertyType:'فيلا', rooms:5, area:300, district:'الياسمين' }],
+    ['realestate', 'شقة للإيجار 3 غرف بحي النرجس', 38000, 'الرياض', '🏠', 'شقة جديدة، مدخلين، مطبخ راكب، موقف خاص، الإيجار سنوي.', { propertyType:'شقة', dealType:'للإيجار', rooms:3, area:140, district:'النرجس' }],
+    ['realestate', 'فيلا دوبلكس للبيع بحي الياسمين', 1450000, 'جدة', '🏡', 'مساحة 300م، 5 غرف نوم، مجلس ومقلط، تشطيب راقي.', { propertyType:'فيلا', dealType:'للبيع', rooms:5, area:300, district:'الياسمين' }],
     ['furniture', 'كنب مجلس 7 مقاعد قماش', 1800, 'الطائف', '🛋️', 'كنب نظيف جدًا، استخدام سنة، لون بيج، مع الطاولات.', { furnitureType:'كنب', condition:'مستعمل ممتاز' }],
     ['furniture', 'غرفة نوم خشب زان كاملة', 5200, 'مكة المكرمة', '🛏️', 'سرير 180، دولاب 6 أبواب، تسريحة، خشب طبيعي ثقيل.', { furnitureType:'غرفة نوم', condition:'مستعمل ممتاز' }],
     ['animals', 'قطة شيرازي عمرها 6 شهور', 900, 'الرياض', '🐱', 'قطة أليفة، مطعّمة، متعودة على الليتر بوكس.', { animalType:'قطط', age:'6 شهور', gender:'أنثى' }],
@@ -1393,7 +1393,7 @@ function createApp(options = {}) {
     }
     if (method === 'GET' && p === '/sw.js') {
       res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Service-Worker-Allowed': '/', 'Cache-Control': 'no-cache', ...res._secHeaders });
-      return res.end("const C='ghali-v71';self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(['/','/app.js?v=71','/styles.css?v=71','/manifest.webmanifest','/icon-192.png','/icon-512.png','/favicon.png'])).then(()=>self.skipWaiting()))});"
+      return res.end("const C='ghali-v72';self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(['/','/app.js?v=72','/styles.css?v=72','/manifest.webmanifest','/icon-192.png','/icon-512.png','/favicon.png'])).then(()=>self.skipWaiting()))});"
         + "self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});"
         + "self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||e.request.url.includes('/api/'))return;e.respondWith(fetch(e.request).then(r=>{const cp=r.clone();caches.open(C).then(c=>c.put(e.request,cp));return r}).catch(()=>caches.match(e.request)))})");
     }
@@ -1424,7 +1424,7 @@ function createApp(options = {}) {
         + '<meta property="og:image" content="' + escHtml(img) + '">'
         + '<meta name="twitter:card" content="summary_large_image">'
         + '<link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/favicon.png" type="image/png"><link rel="apple-touch-icon" href="/apple-touch-icon.png">'
-        + '<link rel="stylesheet" href="/styles.css?v=71"></head><body>'
+        + '<link rel="stylesheet" href="/styles.css?v=72"></head><body>'
         + '<header><div class="header-inner"><div class="brand-row"><img class="brand-mark brand-logo" src="/icon-192.png" alt="شعار غالي" width="62" height="62"><div><div class="logo">غالي<span class="logo-dot">.</span></div><div class="tagline">بيع واشترِ بضمان</div></div></div></div></header>'
         + '<main><div class="panel"><div class="big-icon">' + escHtml(l.icon) + '</div>'
         + '<h2>' + escHtml(l.title) + '</h2><div class="price" style="font-size:26px">' + l.price + ' ر.س</div>'
@@ -1486,7 +1486,7 @@ function createApp(options = {}) {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', ...res._secHeaders });
       return res.end('<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">'
         + '<meta name="viewport" content="width=device-width, initial-scale=1"><title>' + escHtml(title) + ' — غالي</title>'
-        + '<link rel="stylesheet" href="/styles.css?v=71"></head><body>'
+        + '<link rel="stylesheet" href="/styles.css?v=72"></head><body>'
         + '<header><div class="header-inner"><div class="brand-row"><img class="brand-mark brand-logo" src="/icon-192.png" alt="شعار غالي" width="62" height="62"><div><div class="logo">غالي<span class="logo-dot">.</span></div><div class="tagline">بيع واشترِ بضمان</div></div></div></div></header>'
         + '<main><div class="panel"><h2>' + escHtml(title) + '</h2>'
         + '<div class="msg err">⚠️ مسودة للنسخة التجريبية — تحتاج مراجعة واعتمادًا قانونيًا قبل الإنتاج الحقيقي، والدفع حاليًا محاكاة بدون فلوس حقيقية.</div>'
