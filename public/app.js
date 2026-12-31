@@ -497,7 +497,7 @@ function renderAuth() {
   // زر الأدمن في الشريط السفلي للجوال: يظهر لحساب الأدمن فقط ويختفي عن كل الناس
   const adminBottomBtn = document.querySelector('#adminBottomBtn');
   if (adminBottomBtn) { adminBottomBtn.hidden = !isAdminUser; adminBottomBtn.style.display = isAdminUser ? '' : 'none'; }
-  $('#authBar').innerHTML = me ? `${t('hello')}${esc(me.name)} <button onclick="changePassword()">🔑 كلمة المرور</button> <button onclick="logout()">${t('logout')}</button>`
+  $('#authBar').innerHTML = me ? `${t('hello')}${esc(me.name)} <button class="auth-small-btn" onclick="changePassword()">🔑 كلمة المرور</button> <button class="auth-small-btn" onclick="logout()">${t('logout')}</button>`
     : `<button onclick="needLogin()">${t('login')}</button>`;
 }
 window.needLogin = needLogin;
