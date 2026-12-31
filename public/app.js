@@ -527,6 +527,7 @@ let activeBrand = '';
 let activeModel = '';
 let activeYear = '';
 let activePropertyType = '';
+let activeSubtype = '';
 let homeFilters = { q: '', city: '', min: '', max: '', type: '' };
 function captureHomeFilters() {
   if ($('#q')) homeFilters = { q: $('#q').value, city: $('#city') ? $('#city').value : '', min: $('#min').value, max: $('#max').value, type: $('#type').value };
@@ -551,14 +552,33 @@ function carChipsHtml() {
   return html;
 }
 const PROPERTY_TYPES = ['شقة', 'فيلا', 'دوبلكس', 'دور', 'أرض', 'مزرعة', 'استراحة', 'شاليه', 'عمارة', 'قصر', 'بنتهاوس', 'استوديو', 'محل', 'معرض', 'مكتب', 'مستودع', 'ورشة', 'أخرى'];
-function propertyChipsHtml() {
-  if (activeCat !== 'realestate') return '';
-  const field = specFields('realestate').find(f => f.key === 'propertyType');
-  const types = (field && field.options && field.options.length) ? field.options : PROPERTY_TYPES;
-  return '<div class="chips-label">🏠 أنواع العقارات</div><div class="chips-row" role="group" aria-label="أنواع العقارات">'
-    + '<button type="button" class="chip' + (!activePropertyType ? ' active' : '') + '" onclick="setPropertyType(\'\')">الكل</button>'
-    + types.map(x => '<button type="button" class="chip' + (activePropertyType === x ? ' active' : '') + '" onclick="setPropertyType(this.dataset.propertyType)" data-property-type="' + esc(x) + '">' + esc(x) + '</button>').join('') + '</div>';
+// v71: أنواع كل قسم أزرار تصفية مثل العقارات — الخيارات من الخادم، وهذه احتياطية قبل تحميله
+const SUBTYPES = {
+  cars: { key: 'carType', label: 'أنواع السيارات', icon: '🚗', types: ['سيدان', 'جيب', 'دفع رباعي', 'بيك أب', 'هاتشباك', 'كوبيه', 'مكشوفة', 'فان', 'ميني فان', 'شاحنة', 'دباب', 'أخرى'] },
+  electronics: { key: 'deviceType', label: 'أنواع الأجهزة', icon: '📱', types: ['جوال', 'تابلت', 'لابتوب', 'كمبيوتر', 'تلفزيون', 'ثلاجة', 'غسالة', 'مكيف', 'فرن', 'ميكروويف', 'كاميرا', 'سماعات', 'ساعة ذكية', 'طابعة', 'أجهزة مطبخ', 'أخرى'] },
+  animals: { key: 'animalType', label: 'أنواع الحيوانات', icon: '🐾', types: ['قطط', 'كلاب', 'طيور', 'خيول', 'إبل', 'أغنام', 'ماعز', 'أبقار', 'أسماك', 'أرانب', 'زواحف', 'مستلزمات حيوانات', 'أخرى'] },
+  realestate: { key: 'propertyType', label: 'أنواع العقارات', icon: '🏠', types: PROPERTY_TYPES },
+  furniture: { key: 'furnitureType', label: 'أنواع الأثاث', icon: '🛋️', types: ['كنب', 'غرفة نوم', 'سرير', 'طاولات', 'كراسي', 'دواليب', 'مكاتب', 'مجلس', 'سفرة', 'مطبخ', 'ستائر', 'سجاد', 'إضاءة', 'ديكور', 'أثاث حديقة', 'أخرى'] },
+  cosmetics: { key: 'cosmeticType', label: 'أنواع مستحضرات التجميل', icon: '💄', types: ['عطور', 'مكياج', 'عناية بالبشرة', 'عناية بالشعر', 'عناية بالجسم', 'أظافر', 'أدوات تجميل', 'منتجات رجالية', 'أخرى'] },
+  equipment: { key: 'equipmentType', label: 'أنواع المعدات', icon: '🏗️', types: ['صناعية', 'بناء', 'زراعية', 'ورش', 'مولدات', 'رافعات', 'حفارات', 'معدات ثقيلة', 'أدوات كهربائية', 'معدات مطاعم', 'معدات طبية', 'أخرى'] },
+  kitchenware: { key: 'kitchenType', label: 'أنواع الأواني المنزلية', icon: '🍳', types: ['قدور', 'مقالي', 'صحون', 'أكواب', 'أدوات طبخ', 'أطقم سفرة', 'أجهزة مطبخ', 'تخزين وتنظيم', 'ترامس وضيافة', 'أخرى'] },
+  fashion: { key: 'fashionType', label: 'أنواع الملابس والأزياء', icon: '👗', types: ['رجالي', 'نسائي', 'أطفال', 'عبايات', 'فساتين', 'أحذية', 'حقائب', 'إكسسوارات', 'ملابس رياضية', 'ثياب وشماغ', 'أخرى'] },
+  watches: { key: 'watchType', label: 'أنواع الساعات والمجوهرات', icon: '⌚', types: ['ساعات', 'ساعات رجالية', 'ساعات نسائية', 'ذهب', 'ألماس', 'فضة', 'أحجار كريمة', 'مجوهرات', 'خواتم', 'سلاسل', 'أخرى'] },
+  gaming: { key: 'gamingType', label: 'أنواع الألعاب الإلكترونية', icon: '🎮', types: ['أجهزة ألعاب', 'ألعاب', 'حسابات', 'إكسسوارات', 'يد تحكم', 'سماعات ألعاب', 'كراسي ألعاب', 'بطاقات شحن', 'أخرى'] },
+  services: { key: 'serviceType', label: 'أنواع الخدمات', icon: '🛠️', types: ['صيانة', 'سباكة', 'كهرباء', 'تكييف', 'نقل عفش', 'تنظيف', 'تصوير', 'تصميم', 'تعليم', 'مقاولات', 'حدائق', 'سيارات', 'تجميل', 'مناسبات', 'أخرى'] },
+  jobs: { key: 'jobField', label: 'أنواع الوظائف', icon: '💼', types: ['مبيعات', 'محاسبة', 'إدارة', 'تسويق', 'تقنية معلومات', 'هندسة', 'طب وتمريض', 'تعليم', 'سائق', 'توصيل', 'مطاعم وضيافة', 'خدمة عملاء', 'أمن وحراسة', 'عمالة وحرف', 'أخرى'] },
+};
+function subtypeOf(cat) { return SUBTYPES[cat] || null; }
+function subtypeChipsHtml() {
+  const sub = subtypeOf(activeCat);
+  if (!sub) return '';
+  const field = specFields(activeCat).find(f => f.key === sub.key);
+  const types = (field && field.options && field.options.length) ? field.options : sub.types;
+  return '<div class="chips-label">' + sub.icon + ' ' + esc(sub.label) + '</div><div class="chips-row" role="group" aria-label="' + esc(sub.label) + '">'
+    + '<button type="button" class="chip' + (!activeSubtype ? ' active' : '') + '" onclick="setSubtype(\'\')">الكل</button>'
+    + types.map(x => '<button type="button" class="chip' + (activeSubtype === x ? ' active' : '') + '" onclick="setSubtype(this.dataset.subtype)" data-subtype="' + esc(x) + '">' + esc(x) + '</button>').join('') + '</div>';
 }
+function propertyChipsHtml() { return activeCat === 'realestate' ? subtypeChipsHtml() : ''; }
 function yearOptionsHtml() {
   const nowY = new Date().getFullYear() + 1;
   let html = '<option value="">سنة الموديل: الكل</option>';
@@ -574,7 +594,7 @@ async function home() {
     <button class="btn search-action-btn" style="margin:0" onclick="search()">${t('search')}</button>
     <button class="btn blue notify-action-btn" style="margin:0" onclick="saveSearch()">${t('saveSearch')}</button>
     <div id="advFilters" style="grid-column:1/-1">${advFiltersHtml()}</div></div>
-    ${carChipsHtml()}${propertyChipsHtml()}
+    ${subtypeChipsHtml()}${carChipsHtml()}
     <div class="quick-filters">
       <select id="city" aria-label="المنطقة / المدينة" onchange="setCityFilter(this.value)"><option value="">📍 كل المدن</option>${meta.cities.map(c => `<option${homeFilters.city === c ? ' selected' : ''}>${c}</option>`).join('')}</select>
       ${activeCat === 'cars' ? `<select id="yearFilter" aria-label="سنة الموديل" onchange="setYearFilter(this.value)">${yearOptionsHtml()}</select>` : ''}
@@ -596,7 +616,8 @@ function categoriesView() {
 function advFiltersHtml() {
   const fields = specFields(activeCat);
   if (!fields.length) return '<div class="meta">اختر قسمًا لتظهر فلاتر مواصفاته المتقدمة.</div>';
-  const shown = activeCat === 'cars' ? fields.filter(f => ['brand', 'model', 'year'].indexOf(f.key) < 0) : activeCat === 'realestate' ? fields.filter(f => f.key !== 'propertyType') : fields;
+  const sub = subtypeOf(activeCat);
+  const shown = fields.filter(f => !(sub && f.key === sub.key) && !(activeCat === 'cars' && ['brand', 'model', 'year'].indexOf(f.key) >= 0));
   if (!shown.length) return '<div class="meta">اختر الشركة والموديل وسنة الصنع من الأزرار والفلاتر تحت الأقسام.</div>';
   return '<b>🎛️ فلاتر مواصفات ' + esc(catName(activeCat)) + ':</b><div class="adv-grid">' + shown.map(f => {
     if (activeCat === 'cars' && f.key === 'brand')
@@ -626,8 +647,9 @@ window.filterCarChanged = () => {
     if (modelOther) modelOther.style.display = modelEl.value === OTHER ? 'block' : 'none';
   }
 };
-window.setCat = (c) => { captureHomeFilters(); activeCat = c; postCat = c; activeBrand = ''; activeModel = ''; activeYear = ''; activePropertyType = ''; window._filterBrand = ''; show('home'); };
-window.setPropertyType = (x) => { captureHomeFilters(); activePropertyType = activePropertyType === x ? '' : x; home(); };
+window.setCat = (c) => { captureHomeFilters(); activeCat = c; postCat = c; activeBrand = ''; activeModel = ''; activeYear = ''; activePropertyType = ''; activeSubtype = ''; window._filterBrand = ''; show('home'); };
+window.setSubtype = (x) => { captureHomeFilters(); activeSubtype = activeSubtype === x ? '' : x; activePropertyType = activeCat === 'realestate' ? activeSubtype : ''; home(); };
+window.setPropertyType = (x) => { captureHomeFilters(); activeSubtype = activeSubtype === x ? '' : x; activePropertyType = activeSubtype; home(); };
 window.setBrand = (b) => { captureHomeFilters(); activeBrand = activeBrand === b ? '' : b; activeModel = ''; home(); };
 window.setModel = (m) => { captureHomeFilters(); activeModel = activeModel === m ? '' : m; home(); };
 window.setYearFilter = (y) => { activeYear = y; captureHomeFilters(); search(); };
@@ -644,8 +666,11 @@ window.search = async () => {
   if (activeCat === 'cars' && activeBrand) params.set('spec_brand', activeBrand);
   if (activeCat === 'cars' && activeModel) params.set('spec_model', activeModel);
   if (activeCat === 'cars' && activeYear) params.set('spec_year', activeYear);
+  const sub = subtypeOf(activeCat);
+  if (sub && activeSubtype) params.set('spec_' + sub.key, activeSubtype);
   if (activeCat === 'realestate' && activePropertyType) params.set('spec_propertyType', activePropertyType);
   for (const f of specFields(activeCat)) {
+    if (sub && f.key === sub.key) continue;
     if (f.type === 'number') {
       const lo = document.getElementById('f_' + f.key + '_min'), hi = document.getElementById('f_' + f.key + '_max');
       if (lo && lo.value) params.set('spec_' + f.key + '_min', lo.value);

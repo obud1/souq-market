@@ -153,9 +153,11 @@ const CAR_DEPOSIT_MIN = 200;
 const CAR_DEPOSIT_CAP = 5000;
 const CAR_DEPOSIT_DAYS = 3;
 const transportTypeOf = (type) => TRANSPORT_TYPES.find(t => t.id === type) || null;
-// مواصفات حسب القسم (v4): تُحفظ في الإعلان وتُعرض ويُصفّى بها
+// مواصفات حسب القسم (v4، وأنواع كل قسم موسّعة v71): تُحفظ في الإعلان وتُعرض ويُصفّى بها
+// أول حقل select في كل قسم هو «النوع» الذي تظهر أزراره للتصفية مثل العقارات (v70).
 const SPEC_FIELDS = {
   cars: [
+    { key: 'carType', label: 'نوع السيارة', type: 'select', options: ['سيدان', 'جيب', 'دفع رباعي', 'بيك أب', 'هاتشباك', 'كوبيه', 'مكشوفة', 'فان', 'ميني فان', 'شاحنة', 'دباب', 'أخرى'] },
     { key: 'brand', label: 'شركة السيارة', type: 'carBrand' },
     { key: 'model', label: 'اسم السيارة (الموديل)', type: 'carModel' },
     { key: 'year', label: 'سنة الصنع', type: 'number', min: 1950, max: 2100 },
@@ -170,55 +172,55 @@ const SPEC_FIELDS = {
     { key: 'district', label: 'الحي', type: 'text', placeholder: 'مثال: النرجس' },
   ],
   electronics: [
-    { key: 'deviceType', label: 'نوع الجهاز', type: 'select', options: ['جوال', 'لابتوب', 'تلفزيون', 'ثلاجة', 'غسالة', 'مكيف', 'أخرى'] },
+    { key: 'deviceType', label: 'نوع الجهاز', type: 'select', options: ['جوال', 'تابلت', 'لابتوب', 'كمبيوتر', 'تلفزيون', 'ثلاجة', 'غسالة', 'مكيف', 'فرن', 'ميكروويف', 'كاميرا', 'سماعات', 'ساعة ذكية', 'طابعة', 'أجهزة مطبخ', 'أخرى'] },
     { key: 'brand', label: 'الشركة', type: 'text', placeholder: 'مثال: آيفون / سامسونج / إل جي' },
     { key: 'capacity', label: 'السعة', type: 'select', options: ['64GB', '128GB', '256GB', '512GB', '1TB', 'أخرى'] },
     { key: 'condition', label: 'الحالة', type: 'select', options: ['جديد', 'شبه جديد', 'مستعمل ممتاز', 'مستعمل', 'يحتاج صيانة'] },
   ],
   animals: [
-    { key: 'animalType', label: 'النوع', type: 'select', options: ['قطط', 'كلاب', 'طيور', 'خيول', 'إبل', 'أغنام', 'أسماك', 'أخرى'] },
+    { key: 'animalType', label: 'النوع', type: 'select', options: ['قطط', 'كلاب', 'طيور', 'خيول', 'إبل', 'أغنام', 'ماعز', 'أبقار', 'أسماك', 'أرانب', 'زواحف', 'مستلزمات حيوانات', 'أخرى'] },
     { key: 'age', label: 'العمر', type: 'text', placeholder: 'مثال: 6 شهور / سنتان' },
     { key: 'gender', label: 'الجنس', type: 'select', options: ['ذكر', 'أنثى'] },
   ],
   furniture: [
-    { key: 'furnitureType', label: 'النوع', type: 'select', options: ['كنب', 'غرفة نوم', 'طاولات', 'كراسي', 'دواليب', 'مكاتب', 'أخرى'] },
+    { key: 'furnitureType', label: 'النوع', type: 'select', options: ['كنب', 'غرفة نوم', 'سرير', 'طاولات', 'كراسي', 'دواليب', 'مكاتب', 'مجلس', 'سفرة', 'مطبخ', 'ستائر', 'سجاد', 'إضاءة', 'ديكور', 'أثاث حديقة', 'أخرى'] },
     { key: 'condition', label: 'الحالة', type: 'select', options: ['جديد', 'شبه جديد', 'مستعمل ممتاز', 'مستعمل', 'يحتاج صيانة'] },
   ],
   cosmetics: [
-    { key: 'cosmeticType', label: 'النوع', type: 'select', options: ['عطور', 'مكياج', 'عناية بالبشرة', 'عناية بالشعر', 'أخرى'] },
+    { key: 'cosmeticType', label: 'النوع', type: 'select', options: ['عطور', 'مكياج', 'عناية بالبشرة', 'عناية بالشعر', 'عناية بالجسم', 'أظافر', 'أدوات تجميل', 'منتجات رجالية', 'أخرى'] },
     { key: 'brand', label: 'الماركة', type: 'text', placeholder: 'مثال: ديور / لوريال' },
     { key: 'condition', label: 'الحالة', type: 'select', options: ['جديد', 'مستعمل'] },
   ],
   equipment: [
-    { key: 'equipmentType', label: 'النوع', type: 'select', options: ['صناعية', 'بناء', 'زراعية', 'ورش', 'أخرى'] },
+    { key: 'equipmentType', label: 'النوع', type: 'select', options: ['صناعية', 'بناء', 'زراعية', 'ورش', 'مولدات', 'رافعات', 'حفارات', 'معدات ثقيلة', 'أدوات كهربائية', 'معدات مطاعم', 'معدات طبية', 'أخرى'] },
     { key: 'brand', label: 'الماركة', type: 'text', placeholder: 'مثال: كاتربيلر / بوش' },
     { key: 'condition', label: 'الحالة', type: 'select', options: ['جديد', 'شبه جديد', 'مستعمل ممتاز', 'مستعمل', 'يحتاج صيانة'] },
   ],
   kitchenware: [
-    { key: 'kitchenType', label: 'النوع', type: 'select', options: ['قدور', 'مقالي', 'صحون', 'أكواب', 'أدوات طبخ', 'أطقم سفرة', 'أخرى'] },
+    { key: 'kitchenType', label: 'النوع', type: 'select', options: ['قدور', 'مقالي', 'صحون', 'أكواب', 'أدوات طبخ', 'أطقم سفرة', 'أجهزة مطبخ', 'تخزين وتنظيم', 'ترامس وضيافة', 'أخرى'] },
     { key: 'material', label: 'المادة', type: 'select', options: ['ستانلس', 'ألمنيوم', 'سيراميك', 'زجاج', 'بلاستيك', 'خشب', 'أخرى'] },
     { key: 'condition', label: 'الحالة', type: 'select', options: ['جديد', 'شبه جديد', 'مستعمل ممتاز', 'مستعمل'] },
   ],
   fashion: [
-    { key: 'fashionType', label: 'النوع', type: 'select', options: ['رجالي', 'نسائي', 'أطفال', 'عبايات', 'أحذية', 'حقائب', 'أخرى'] },
+    { key: 'fashionType', label: 'النوع', type: 'select', options: ['رجالي', 'نسائي', 'أطفال', 'عبايات', 'فساتين', 'أحذية', 'حقائب', 'إكسسوارات', 'ملابس رياضية', 'ثياب وشماغ', 'أخرى'] },
     { key: 'size', label: 'المقاس', type: 'text', placeholder: 'مثال: L / 42 / مقاس واحد' },
     { key: 'condition', label: 'الحالة', type: 'select', options: ['جديد', 'شبه جديد', 'مستعمل ممتاز', 'مستعمل'] },
   ],
   watches: [
-    { key: 'watchType', label: 'النوع', type: 'select', options: ['ساعات', 'ذهب', 'ألماس', 'فضة', 'أحجار كريمة', 'أخرى'] },
+    { key: 'watchType', label: 'النوع', type: 'select', options: ['ساعات', 'ساعات رجالية', 'ساعات نسائية', 'ذهب', 'ألماس', 'فضة', 'أحجار كريمة', 'مجوهرات', 'خواتم', 'سلاسل', 'أخرى'] },
     { key: 'brand', label: 'الماركة', type: 'text', placeholder: 'مثال: رولكس / أوميغا / لازوردي' },
     { key: 'condition', label: 'الحالة', type: 'select', options: ['جديد', 'شبه جديد', 'مستعمل ممتاز', 'مستعمل'] },
   ],
   gaming: [
-    { key: 'gamingType', label: 'النوع', type: 'select', options: ['أجهزة ألعاب', 'ألعاب', 'حسابات', 'إكسسوارات', 'أخرى'] },
+    { key: 'gamingType', label: 'النوع', type: 'select', options: ['أجهزة ألعاب', 'ألعاب', 'حسابات', 'إكسسوارات', 'يد تحكم', 'سماعات ألعاب', 'كراسي ألعاب', 'بطاقات شحن', 'أخرى'] },
     { key: 'platform', label: 'المنصة', type: 'select', options: ['بلايستيشن', 'إكس بوكس', 'نينتندو', 'كمبيوتر', 'جوال'] },
     { key: 'condition', label: 'الحالة', type: 'select', options: ['جديد', 'شبه جديد', 'مستعمل ممتاز', 'مستعمل'] },
   ],
   services: [
-    { key: 'serviceType', label: 'نوع الخدمة', type: 'select', options: ['صيانة', 'نقل عفش', 'تنظيف', 'تصوير', 'تصميم', 'تعليم', 'أخرى'] },
+    { key: 'serviceType', label: 'نوع الخدمة', type: 'select', options: ['صيانة', 'سباكة', 'كهرباء', 'تكييف', 'نقل عفش', 'تنظيف', 'تصوير', 'تصميم', 'تعليم', 'مقاولات', 'حدائق', 'سيارات', 'تجميل', 'مناسبات', 'أخرى'] },
   ],
   jobs: [
-    { key: 'jobField', label: 'نوع الوظيفة / المجال', type: 'text', placeholder: 'مثال: مبيعات / محاسبة / سائق' },
+    { key: 'jobField', label: 'نوع الوظيفة / المجال', type: 'select', options: ['مبيعات', 'محاسبة', 'إدارة', 'تسويق', 'تقنية معلومات', 'هندسة', 'طب وتمريض', 'تعليم', 'سائق', 'توصيل', 'مطاعم وضيافة', 'خدمة عملاء', 'أمن وحراسة', 'عمالة وحرف', 'أخرى'] },
     { key: 'workType', label: 'الدوام', type: 'select', options: ['كامل', 'جزئي', 'عن بعد'] },
   ],
 };
@@ -1391,7 +1393,7 @@ function createApp(options = {}) {
     }
     if (method === 'GET' && p === '/sw.js') {
       res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Service-Worker-Allowed': '/', 'Cache-Control': 'no-cache', ...res._secHeaders });
-      return res.end("const C='ghali-v70';self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(['/','/app.js?v=70','/styles.css?v=70','/manifest.webmanifest','/icon-192.png','/icon-512.png','/favicon.png'])).then(()=>self.skipWaiting()))});"
+      return res.end("const C='ghali-v71';self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(['/','/app.js?v=71','/styles.css?v=71','/manifest.webmanifest','/icon-192.png','/icon-512.png','/favicon.png'])).then(()=>self.skipWaiting()))});"
         + "self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});"
         + "self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||e.request.url.includes('/api/'))return;e.respondWith(fetch(e.request).then(r=>{const cp=r.clone();caches.open(C).then(c=>c.put(e.request,cp));return r}).catch(()=>caches.match(e.request)))})");
     }
@@ -1422,7 +1424,7 @@ function createApp(options = {}) {
         + '<meta property="og:image" content="' + escHtml(img) + '">'
         + '<meta name="twitter:card" content="summary_large_image">'
         + '<link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/favicon.png" type="image/png"><link rel="apple-touch-icon" href="/apple-touch-icon.png">'
-        + '<link rel="stylesheet" href="/styles.css?v=70"></head><body>'
+        + '<link rel="stylesheet" href="/styles.css?v=71"></head><body>'
         + '<header><div class="header-inner"><div class="brand-row"><img class="brand-mark brand-logo" src="/icon-192.png" alt="شعار غالي" width="62" height="62"><div><div class="logo">غالي<span class="logo-dot">.</span></div><div class="tagline">بيع واشترِ بضمان</div></div></div></div></header>'
         + '<main><div class="panel"><div class="big-icon">' + escHtml(l.icon) + '</div>'
         + '<h2>' + escHtml(l.title) + '</h2><div class="price" style="font-size:26px">' + l.price + ' ر.س</div>'
@@ -1484,7 +1486,7 @@ function createApp(options = {}) {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', ...res._secHeaders });
       return res.end('<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">'
         + '<meta name="viewport" content="width=device-width, initial-scale=1"><title>' + escHtml(title) + ' — غالي</title>'
-        + '<link rel="stylesheet" href="/styles.css?v=70"></head><body>'
+        + '<link rel="stylesheet" href="/styles.css?v=71"></head><body>'
         + '<header><div class="header-inner"><div class="brand-row"><img class="brand-mark brand-logo" src="/icon-192.png" alt="شعار غالي" width="62" height="62"><div><div class="logo">غالي<span class="logo-dot">.</span></div><div class="tagline">بيع واشترِ بضمان</div></div></div></div></header>'
         + '<main><div class="panel"><h2>' + escHtml(title) + '</h2>'
         + '<div class="msg err">⚠️ مسودة للنسخة التجريبية — تحتاج مراجعة واعتمادًا قانونيًا قبل الإنتاج الحقيقي، والدفع حاليًا محاكاة بدون فلوس حقيقية.</div>'
