@@ -14,10 +14,10 @@ test('v64: صفحة الضمان بالسعودي النظيف بأمثلة صغ
   const base = 'http://127.0.0.1:' + app.server.address().port;
   try {
     const home = await (await fetch(base + '/')).text();
-    assert.match(home, /app\.js\?v=73/);
-    assert.match(home, /styles\.css\?v=73/);
-    assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v73/);
-    const js = await (await fetch(base + '/app.js?v=73')).text();
+    assert.match(home, /app\.js\?v=74/);
+    assert.match(home, /styles\.css\?v=74/);
+    assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v74/);
+    const js = await (await fetch(base + '/app.js?v=74')).text();
     assert.match(js, /ببساطة: مبلغك ينحجز عندنا/);
     assert.match(js, /منتج عادي — 3 خطوات/);
     assert.match(js, /سيارة\؟ عربون فقط/);
@@ -53,7 +53,7 @@ test('v64: صفحة الضمان بالسعودي النظيف بأمثلة صغ
     assert.match(home, /id="adminBottomBtn"[^>]*hidden/);
     assert.match(js, /adminTab\.hidden = !isAdminUser/);
     assert.match(js, /adminBottomBtn\.hidden = !isAdminUser/);
-    const css = await (await fetch(base + '/styles.css?v=73')).text();
+    const css = await (await fetch(base + '/styles.css?v=74')).text();
     assert.match(css, /\.escrow-simple\{/);
     assert.match(css, /\.escrow-examples\{/);
     assert.match(css, /\.escrow-example\{/);

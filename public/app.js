@@ -528,6 +528,7 @@ let activeModel = '';
 let activeYear = '';
 let activePropertyType = '';
 let activeSubtype = '';
+let subtypeExpanded = false;
 let activeDealType = '';
 let homeFilters = { q: '', city: '', min: '', max: '', type: '' };
 function captureHomeFilters() {
@@ -570,15 +571,25 @@ const SUBTYPES = {
   jobs: { key: 'jobField', label: 'أنواع الوظائف', icon: '💼', types: ['مبيعات', 'محاسبة', 'إدارة', 'تسويق', 'تقنية معلومات', 'هندسة', 'طب وتمريض', 'تعليم', 'سائق', 'توصيل', 'مطاعم وضيافة', 'خدمة عملاء', 'أمن وحراسة', 'عمالة وحرف', 'أخرى'] },
 };
 function subtypeOf(cat) { return SUBTYPES[cat] || null; }
+// v74: تخفيف فلاتر الأنواع — أول خمسة بس و«المزيد» للباقي (قابل للتراجع: ارفع الرقم لعدد كبير)
+const SUBTYPE_VISIBLE_COUNT = 5;
 function subtypeChipsHtml() {
   const sub = subtypeOf(activeCat);
   if (!sub) return '';
   const field = specFields(activeCat).find(f => f.key === sub.key);
   const types = (field && field.options && field.options.length) ? field.options : sub.types;
-  return '<div class="chips-label">' + sub.icon + ' ' + esc(sub.label) + '</div><div class="chips-row" role="group" aria-label="' + esc(sub.label) + '">'
+  const hasMore = types.length > SUBTYPE_VISIBLE_COUNT;
+  let visible = (subtypeExpanded || !hasMore) ? types : types.slice(0, SUBTYPE_VISIBLE_COUNT);
+  // النوع المختار يبقى ظاهر حتى لو كان من الباقي المخفي
+  if (!subtypeExpanded && activeSubtype && visible.indexOf(activeSubtype) < 0 && types.indexOf(activeSubtype) >= 0)
+    visible = visible.concat([activeSubtype]);
+  return '<div class="chips-label">' + sub.icon + ' ' + esc(sub.label) + '</div><div class="chips-row' + (subtypeExpanded ? ' expanded' : '') + '" role="group" aria-label="' + esc(sub.label) + '">'
     + '<button type="button" class="chip' + (!activeSubtype ? ' active' : '') + '" onclick="setSubtype(\'\')">الكل</button>'
-    + types.map(x => '<button type="button" class="chip' + (activeSubtype === x ? ' active' : '') + '" onclick="setSubtype(this.dataset.subtype)" data-subtype="' + esc(x) + '">' + esc(x) + '</button>').join('') + '</div>';
+    + visible.map(x => '<button type="button" class="chip' + (activeSubtype === x ? ' active' : '') + '" onclick="setSubtype(this.dataset.subtype)" data-subtype="' + esc(x) + '">' + esc(x) + '</button>').join('')
+    + (hasMore ? '<button type="button" class="chip more" aria-expanded="' + (subtypeExpanded ? 'true' : 'false') + '" aria-label="' + (subtypeExpanded ? 'إخفاء باقي ' : 'إظهار كل ') + esc(sub.label) + '" onclick="toggleSubtypeFilters()">' + (subtypeExpanded ? 'أقل ▴' : 'المزيد ▾') + '</button>' : '')
+    + '</div>';
 }
+window.toggleSubtypeFilters = () => { captureHomeFilters(); subtypeExpanded = !subtypeExpanded; home(); };
 function propertyChipsHtml() { return activeCat === 'realestate' ? subtypeChipsHtml() : ''; }
 // v72: أزرار «للبيع / للإيجار» تحت أنواع العقارات — تصفية مستقلة تجتمع مع نوع العقار
 const DEAL_TYPES = ['للبيع', 'للإيجار'];
@@ -658,7 +669,7 @@ window.filterCarChanged = () => {
     if (modelOther) modelOther.style.display = modelEl.value === OTHER ? 'block' : 'none';
   }
 };
-window.setCat = (c) => { captureHomeFilters(); activeCat = c; postCat = c; activeBrand = ''; activeModel = ''; activeYear = ''; activePropertyType = ''; activeSubtype = ''; activeDealType = ''; window._filterBrand = ''; show('home'); };
+window.setCat = (c) => { captureHomeFilters(); activeCat = c; postCat = c; activeBrand = ''; activeModel = ''; activeYear = ''; activePropertyType = ''; activeSubtype = ''; subtypeExpanded = false; activeDealType = ''; window._filterBrand = ''; show('home'); };
 window.setSubtype = (x) => { captureHomeFilters(); activeSubtype = activeSubtype === x ? '' : x; activePropertyType = activeCat === 'realestate' ? activeSubtype : ''; home(); };
 window.setPropertyType = (x) => { captureHomeFilters(); activeSubtype = activeSubtype === x ? '' : x; activePropertyType = activeSubtype; home(); };
 window.setDealType = (x) => { captureHomeFilters(); activeDealType = activeDealType === x ? '' : x; home(); };

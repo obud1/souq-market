@@ -338,6 +338,9 @@ img{max-width:100%}
 .chip{flex:0 0 auto;white-space:nowrap;border:1.5px solid #ddd6fe;background:#fff;color:#342a63;border-radius:999px;padding:10px 19px;cursor:pointer;font-weight:900;font-size:15px;margin-inline-end:8px;min-height:46px;box-shadow:0 6px 16px rgba(49,24,120,.07)}
 .chip:hover{border-color:#b7a6ff;background:#f5f0ff}
 .chip.active{background:linear-gradient(135deg,#ff8a3d,#ff4d6d);color:#fff;border-color:#ff6b4a;box-shadow:0 10px 22px rgba(255,77,109,.32)}
+/* v74: زر «المزيد» لتخفيف فلاتر الأنواع — حذف هذا السطرين يرجع الشكل السابق */
+.chip.more{border-style:dashed;border-color:#a78bfa;color:#5b21b6;background:#f5f0ff}
+.chips-row.expanded{flex-wrap:wrap;row-gap:8px;overflow-x:visible}
 .quick-filters{display:grid;grid-template-columns:1fr 1fr;grid-gap:10px;margin:2px 0 16px}
 .quick-filters select{font-weight:900;color:#342a63;border-color:#c4b5fd;background:#fff;min-height:54px;border-radius:16px}
 .account-links{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));grid-gap:11px;margin-bottom:16px}
