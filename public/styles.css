@@ -170,6 +170,7 @@ td,th{padding:8px;border-bottom:1px solid #ece7ff;text-align:right}
 a{color:#6d28d9;font-weight:800}
 footer a{color:#ffb03a}
 .specs{margin:13px 0}.specs th{color:#6d28d9;width:38%}
+.adv-filters-only{margin:2px 0 12px}
 .adv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));grid-gap:9px;margin-top:9px}
 .chart{display:flex;align-items:flex-end;height:145px;background:#fff;border:1px solid #e7e0ff;border-radius:20px;padding:15px 11px 7px;box-shadow:0 9px 24px rgba(49,24,120,.08);margin-bottom:14px}
 .bar-wrap{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;margin:0 2px}

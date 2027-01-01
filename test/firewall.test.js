@@ -35,12 +35,12 @@ test('v73 جدار الحماية: رؤوس أمان وصد الفحص الآل�
   try {
     const home = await fetch(base + '/');
     assert.equal(home.status, 200);
-    assert.match(await home.text(), /app\.js\?v=74/);
+    assert.match(await home.text(), /app\.js\?v=75/);
     assert.equal(home.headers.get('x-frame-options'), 'DENY');
     assert.equal(home.headers.get('x-content-type-options'), 'nosniff');
     assert.match(home.headers.get('content-security-policy'), /frame-ancestors 'none'/);
     assert.equal(home.headers.get('origin-agent-cluster'), '?1');
-    assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v74/);
+    assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v75/);
 
     const probe = await req(base, '/.env');
     assert.equal(probe.status, 403);

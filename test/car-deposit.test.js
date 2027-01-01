@@ -218,10 +218,10 @@ test('v65: عربون السيارات 2% بحد أدنى 200 وسقف 5000 وا
       assert.match(text, /انسح[اب].*دون سبب/, p);
     }
     const home = await (await fetch(base + '/')).text();
-    assert.match(home, /app\.js\?v=74/);
-    assert.match(home, /styles\.css\?v=74/);
-    assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v74/);
-    const js = await (await fetch(base + '/app.js?v=74')).text();
+    assert.match(home, /app\.js\?v=75/);
+    assert.match(home, /styles\.css\?v=75/);
+    assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v75/);
+    const js = await (await fetch(base + '/app.js?v=75')).text();
     assert.match(js, /carDepositFor/);
     assert.match(js, /احجز بعربون 2% بحد أدنى 200 وبحد أقصى 5,000 ر\.س/);
     assert.match(js, /carDepositMin/);
@@ -232,7 +232,7 @@ test('v65: عربون السيارات 2% بحد أدنى 200 وسقف 5000 وا
     assert.match(js, /العربون للبائع/);
     assert.match(js, /حساب عربون السيارة/);
     // v65: روابط التذييل فوق الشريط السفلي، وزر الأدمن مخفي افتراضيًا تمامًا
-    const css = await (await fetch(base + '/styles.css?v=74')).text();
+    const css = await (await fetch(base + '/styles.css?v=75')).text();
     assert.match(css, /footer\{padding-bottom:calc\(112px \+ env\(safe-area-inset-bottom\)\)\}/);
     assert.match(css, /\.legal-links\{display:block;padding-bottom:10px\}/);
     assert.match(home, /id="adminBottomBtn"[^>]*hidden style="display:none"/);

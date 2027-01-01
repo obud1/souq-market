@@ -18,8 +18,8 @@ after(() => server.close());
 
 test('v31: الهيدر الكبير داخل قائمة جانبية ☰ بالجوال والصفحة تبدأ خفيفة', async () => {
   const home = await (await fetch(base + '/')).text();
-  assert.match(home, /app\.js\?v=74/);
-  assert.match(home, /styles\.css\?v=74/);
+  assert.match(home, /app\.js\?v=75/);
+  assert.match(home, /styles\.css\?v=75/);
   // شريط علوي خفيف فيه زر الخطوط والشعار المصغر
   assert.match(home, /class="mobile-topbar"/);
   assert.match(home, /id="drawerToggle"[^>]*aria-controls="siteHeader"[^>]*aria-expanded="false"[^>]*>☰</);
@@ -40,7 +40,7 @@ test('v31: الهيدر الكبير داخل قائمة جانبية ☰ بال
   // زر الأدمن بالشريط السفلي كما هو: مخفي افتراضيًا
   assert.match(home, /id="adminBottomBtn"[^>]*hidden/);
 
-  const css = await (await fetch(base + '/styles.css?v=74')).text();
+  const css = await (await fetch(base + '/styles.css?v=75')).text();
   // الدرج والهيرو المخفي للجوال فقط
   assert.match(css, /@media\(max-width:767px\)\{[\s\S]*header#siteHeader\{position:fixed/);
   assert.match(css, /html\[dir="rtl"\] header#siteHeader\{transform:translateX\(105%\)\}/);
@@ -49,26 +49,28 @@ test('v31: الهيدر الكبير داخل قائمة جانبية ☰ بال
   assert.match(css, /\.mobile-topbar,\.drawer-backdrop,\.drawer-close\{display:none\}/);
   assert.match(css, /\.mobile-topbar-note\{[^}]*cursor:pointer/);
 
-  const js = await (await fetch(base + '/app.js?v=74')).text();
+  const js = await (await fetch(base + '/app.js?v=75')).text();
   assert.match(js, /function openDrawer\(\)/);
   assert.match(js, /function closeDrawer\(returnFocus\)/);
   assert.match(js, /aria-expanded/);
   assert.match(js, /e\.key === 'Escape'/);
-  // الأقسام قبل الفلاتر في الرئيسية
+  // الأقسام قبل بطاقة البحث/الفلاتر في الرئيسية
   const homeFn = js.slice(js.indexOf('async function home()'), js.indexOf('function categoriesView()'));
-  assert.ok(homeFn.indexOf('${catTilesHtml()}') < homeFn.indexOf('<div class="filters">'), 'الأقسام قبل الفلاتر');
-  assert.ok(homeFn.indexOf('<div class="filters">') < homeFn.indexOf('أحدث الإعلانات'), 'الفلاتر قبل الإعلانات');
-  // v32: زرا «بحث» و«نبهني» بكلاسات خاصة لتصغيرهما بالجوال فقط
-  assert.match(homeFn, /class="btn search-action-btn"[^>]*onclick="search\(\)"/);
-  assert.match(homeFn, /class="btn blue notify-action-btn"[^>]*onclick="saveSearch\(\)"/);
+  assert.ok(homeFn.indexOf('${catTilesHtml()}') < homeFn.indexOf('${homeSearchCardHtml()}'), 'الأقسام قبل الفلاتر');
+  assert.ok(homeFn.indexOf('${homeSearchCardHtml()}') < homeFn.indexOf('أحدث الإعلانات'), 'الفلاتر قبل الإعلانات');
+  // v75: بطاقة البحث الكبيرة مخفية بعلم قابل للتراجع، وكودها محفوظ خلف العلم
+  assert.match(js, /const HOME_SEARCH_CARD = false;/);
+  assert.match(js, /const CAR_SPEC_FILTERS = false;/);
+  assert.match(js, /class="btn search-action-btn"[^>]*onclick="search\(\)"/);
+  assert.match(js, /class="btn blue notify-action-btn"[^>]*onclick="saveSearch\(\)"/);
   assert.match(css, /@media\(max-width:767px\)\{\s*\.filters \.btn\.search-action-btn,\.filters \.btn\.notify-action-btn\{min-height:44px;padding:8px 10px;font-size:14px/);
   assert.match(css, /\.filters \.btn\.notify-action-btn\{font-size:13px/);
 
-  assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v74/);
+  assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v75/);
 });
 
 test('v33: العمولة الافتراضية 2% ومتغير COMMISSION_RATE ما زال يغيّرها', async () => {
-  const js = await (await fetch(base + '/app.js?v=74')).text();
+  const js = await (await fetch(base + '/app.js?v=75')).text();
   assert.match(js, /commissionRate: 0\.02,/);
   const saved = process.env.COMMISSION_RATE;
   const metaRate = async () => {

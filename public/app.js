@@ -194,6 +194,12 @@ window.copyShare = async (id) => { try { if (!navigator.clipboard) throw new Err
 // v44: اقتراح السعر محذوف من صفحة الإعلان بطلب عبود (يأخذ مساحة) — للرجوع: اجعل العلم true فقط.
 // يبقى الاقتراح شغالًا في النشر والتعديل، وكود صفحة الإعلان محفوظ خلف هذا العلم.
 const DETAIL_PRICE_SUGGESTION = false;
+// v75: بطاقة البحث الكبيرة مخفية بطلب عبود (تأخذ مساحة) — للرجوع: اجعل العلم true فقط.
+// الأقسام وأنواعها وشركات السيارات باقية وتشتغل كما هي.
+const HOME_SEARCH_CARD = false;
+// v75: فلاتر مواصفات السيارات (القير والممشى) مخفية بطلب عبود — للرجوع: اجعل العلم true فقط.
+// أنواع السيارات وشركاتها وموديلاتها وسنة الموديل باقية كما هي.
+const CAR_SPEC_FILTERS = false;
 const suggestionHtml = (d) => d && d.count
   ? `💡 <b>اقتراح سعر:</b> مشابهات (${d.count}) نطاقها <b>${money(d.suggestedLow)} – ${money(d.suggestedHigh)}</b> (تقدير تقريبي)`
   : '💡 لا مشابهات كافية لاقتراح سعر بعد.';
@@ -532,7 +538,27 @@ let subtypeExpanded = false;
 let activeDealType = '';
 let homeFilters = { q: '', city: '', min: '', max: '', type: '' };
 function captureHomeFilters() {
-  if ($('#q')) homeFilters = { q: $('#q').value, city: $('#city') ? $('#city').value : '', min: $('#min').value, max: $('#max').value, type: $('#type').value };
+  homeFilters = {
+    q: $('#q') ? $('#q').value : (HOME_SEARCH_CARD ? homeFilters.q : ''),
+    city: $('#city') ? $('#city').value : homeFilters.city,
+    min: $('#min') ? $('#min').value : (HOME_SEARCH_CARD ? homeFilters.min : ''),
+    max: $('#max') ? $('#max').value : (HOME_SEARCH_CARD ? homeFilters.max : ''),
+    type: $('#type') ? $('#type').value : (HOME_SEARCH_CARD ? homeFilters.type : ''),
+  };
+}
+function homeSearchCardHtml() {
+  if (!HOME_SEARCH_CARD) {
+    const adv = advFiltersHtml();
+    return adv ? '<div id="advFilters" class="adv-filters-only">' + adv + '</div>' : '';
+  }
+  return `<div class="filters">
+    <input id="q" value="${esc(homeFilters.q)}" placeholder="${t('searchPh')}" aria-label="${t('search')}" onkeydown="if(event.key==='Enter')search()">
+    <input id="min" type="number" value="${esc(homeFilters.min)}" placeholder="${t('priceFrom')}" aria-label="${t('priceFrom')}">
+    <input id="max" type="number" value="${esc(homeFilters.max)}" placeholder="${t('priceTo')}" aria-label="${t('priceTo')}">
+    <select id="type" aria-label="${t('allTypes')}"><option value="">${t('allTypes')}</option><option value="fixed"${homeFilters.type === 'fixed' ? ' selected' : ''}>${t('fixed')}</option></select>
+    <button class="btn search-action-btn" style="margin:0" onclick="search()">${t('search')}</button>
+    <button class="btn blue notify-action-btn" style="margin:0" onclick="saveSearch()">${t('saveSearch')}</button>
+    <div id="advFilters" style="grid-column:1/-1">${advFiltersHtml()}</div></div>`;
 }
 function catTilesHtml() {
   return '<div class="cat-tiles" role="group" aria-label="كل الأقسام">'
@@ -608,14 +634,7 @@ function yearOptionsHtml() {
   return html;
 }
 async function home() {
-  app.innerHTML = `<section class="hero"><div class="hero-copy"><div class="hero-kicker">🛡️ سوق سعودي بالضمان</div><h1>بيع واشترِ… وفلوسك <em>محفوظة</em> لحد ما تستلم</h1><p>المبلغ يُحجز عند المنصة، ولا يصل للبائع إلا بعد تأكيدك الاستلام. حق الشاري والبائع والمنصة مضمون من أول خطوة.</p><div class="hero-points"><span>💰 مبلغ محجوز</span><span>📦 استلام وتأكيد</span><span>⚖️ نزاع محفوظ</span></div><button type="button" class="hero-escrow-btn" onclick="show('escrow')">🛡️ كيف يعمل الضمان؟</button></div><div class="hero-visual" aria-hidden="true"><div class="hero-shield">🛡️</div><h2>صفقة آمنة في 3 خطوات</h2><div class="hero-step"><b>1</b> ادفع للمنصة</div><div class="hero-step"><b>2</b> استلم وتأكد</div><div class="hero-step"><b>3</b> يصل المبلغ للبائع</div></div></section>${catTilesHtml()}<div class="filters">
-    <input id="q" value="${esc(homeFilters.q)}" placeholder="${t('searchPh')}" aria-label="${t('search')}" onkeydown="if(event.key==='Enter')search()">
-    <input id="min" type="number" value="${esc(homeFilters.min)}" placeholder="${t('priceFrom')}" aria-label="${t('priceFrom')}">
-    <input id="max" type="number" value="${esc(homeFilters.max)}" placeholder="${t('priceTo')}" aria-label="${t('priceTo')}">
-    <select id="type" aria-label="${t('allTypes')}"><option value="">${t('allTypes')}</option><option value="fixed"${homeFilters.type === 'fixed' ? ' selected' : ''}>${t('fixed')}</option></select>
-    <button class="btn search-action-btn" style="margin:0" onclick="search()">${t('search')}</button>
-    <button class="btn blue notify-action-btn" style="margin:0" onclick="saveSearch()">${t('saveSearch')}</button>
-    <div id="advFilters" style="grid-column:1/-1">${advFiltersHtml()}</div></div>
+  app.innerHTML = `<section class="hero"><div class="hero-copy"><div class="hero-kicker">🛡️ سوق سعودي بالضمان</div><h1>بيع واشترِ… وفلوسك <em>محفوظة</em> لحد ما تستلم</h1><p>المبلغ يُحجز عند المنصة، ولا يصل للبائع إلا بعد تأكيدك الاستلام. حق الشاري والبائع والمنصة مضمون من أول خطوة.</p><div class="hero-points"><span>💰 مبلغ محجوز</span><span>📦 استلام وتأكيد</span><span>⚖️ نزاع محفوظ</span></div><button type="button" class="hero-escrow-btn" onclick="show('escrow')">🛡️ كيف يعمل الضمان؟</button></div><div class="hero-visual" aria-hidden="true"><div class="hero-shield">🛡️</div><h2>صفقة آمنة في 3 خطوات</h2><div class="hero-step"><b>1</b> ادفع للمنصة</div><div class="hero-step"><b>2</b> استلم وتأكد</div><div class="hero-step"><b>3</b> يصل المبلغ للبائع</div></div></section>${catTilesHtml()}${homeSearchCardHtml()}
     ${subtypeChipsHtml()}${dealTypeChipsHtml()}${carChipsHtml()}
     <div class="quick-filters">
       <select id="city" aria-label="المنطقة / المدينة" onchange="setCityFilter(this.value)"><option value="">📍 كل المدن</option>${meta.cities.map(c => `<option${homeFilters.city === c ? ' selected' : ''}>${c}</option>`).join('')}</select>
@@ -636,11 +655,12 @@ function categoriesView() {
     + links.map(x => '<button type="button" class="account-link" onclick="show(\'' + x[0] + '\')">' + x[1] + '</button>').join('') + '</div>';
 }
 function advFiltersHtml() {
+  if (activeCat === 'cars' && !CAR_SPEC_FILTERS) return '';
   const fields = specFields(activeCat);
-  if (!fields.length) return '<div class="meta">اختر قسمًا لتظهر فلاتر مواصفاته المتقدمة.</div>';
+  if (!fields.length) return HOME_SEARCH_CARD ? '<div class="meta">اختر قسمًا لتظهر فلاتر مواصفاته المتقدمة.</div>' : '';
   const sub = subtypeOf(activeCat);
   const shown = fields.filter(f => !(sub && f.key === sub.key) && !(activeCat === 'realestate' && f.key === 'dealType') && !(activeCat === 'cars' && ['brand', 'model', 'year'].indexOf(f.key) >= 0));
-  if (!shown.length) return '<div class="meta">اختر الشركة والموديل وسنة الصنع من الأزرار والفلاتر تحت الأقسام.</div>';
+  if (!shown.length) return HOME_SEARCH_CARD ? '<div class="meta">اختر الشركة والموديل وسنة الصنع من الأزرار والفلاتر تحت الأقسام.</div>' : '';
   return '<b>🎛️ فلاتر مواصفات ' + esc(catName(activeCat)) + ':</b><div class="adv-grid">' + shown.map(f => {
     if (activeCat === 'cars' && f.key === 'brand')
       return '<div>' + carBrandSelectHtml('f_', '', 'filterCarChanged()') + '</div>';
@@ -678,13 +698,14 @@ window.setModel = (m) => { captureHomeFilters(); activeModel = activeModel === m
 window.setYearFilter = (y) => { activeYear = y; captureHomeFilters(); search(); };
 window.setCityFilter = (c) => { homeFilters.city = c; captureHomeFilters(); homeFilters.city = c; search(); };
 window.search = async () => {
-  if (!$('#q') || !$('#results')) return;
+  if (!$('#results')) return;
+  captureHomeFilters();
   const params = new URLSearchParams();
-  if ($('#q').value) params.set('q', $('#q').value);
-  if ($('#city').value) params.set('city', $('#city').value);
-  if ($('#min').value) params.set('minPrice', $('#min').value);
-  if ($('#max').value) params.set('maxPrice', $('#max').value);
-  if ($('#type').value) params.set('type', $('#type').value);
+  if (homeFilters.q) params.set('q', homeFilters.q);
+  if (homeFilters.city) params.set('city', homeFilters.city);
+  if (homeFilters.min) params.set('minPrice', homeFilters.min);
+  if (homeFilters.max) params.set('maxPrice', homeFilters.max);
+  if (homeFilters.type) params.set('type', homeFilters.type);
   if (activeCat) params.set('category', activeCat);
   if (activeCat === 'cars' && activeBrand) params.set('spec_brand', activeBrand);
   if (activeCat === 'cars' && activeModel) params.set('spec_model', activeModel);
@@ -718,10 +739,10 @@ window.search = async () => {
 
 window.saveSearch = async () => {
   if (!me) return needLogin();
-  if (!$('#q')) return;
-  const body = { q: $('#q').value.trim(), category: activeCat, city: $('#city').value, minPrice: $('#min').value, maxPrice: $('#max').value };
+  captureHomeFilters();
+  const body = { q: homeFilters.q.trim(), category: activeCat, city: homeFilters.city, minPrice: homeFilters.min, maxPrice: homeFilters.max };
   if (!body.q && !body.category && !body.city && !body.minPrice && !body.maxPrice)
-    return alert('اكتب كلمة بحث أو اختر قسمًا/مدينة أولًا، وبعدها اضغط «نبهني عند نزول إعلان مشابه».');
+    return alert(HOME_SEARCH_CARD ? 'اكتب كلمة بحث أو اختر قسمًا/مدينة أولًا، وبعدها اضغط «نبهني عند نزول إعلان مشابه».' : 'اختر قسمًا أو مدينة أولًا، وبعدها اضغط «نبهني عند نزول إعلان مشابه».');
   try { await api('/api/my/saved-searches', { method: 'POST', body: JSON.stringify(body) });
     alert('🔔 تمام! سننبّهك داخل التطبيق عند نزول إعلان مشابه لبحثك.');
   } catch (e) { alert(e.message); }
