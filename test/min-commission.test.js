@@ -86,10 +86,10 @@ test('v64: عمولة 2% بحد أدنى 5 + رسوم حماية/دفع منفص
       assert.doesNotMatch(text, /بحد أدنى 10/, p);
     }
     const home = await (await fetch(base + '/')).text();
-    assert.match(home, /app\.js\?v=72/);
-    assert.match(home, /styles\.css\?v=72/);
-    assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v72/);
-    const js = await (await fetch(base + '/app.js?v=72')).text();
+    assert.match(home, /app\.js\?v=73/);
+    assert.match(home, /styles\.css\?v=73/);
+    assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v73/);
+    const js = await (await fetch(base + '/app.js?v=73')).text();
     assert.match(js, /protectionFeeRate: 0\.01/);
     assert.match(js, /commissionFor = \(price\)/);
     assert.match(js, /رسوم الحماية والدفع/);

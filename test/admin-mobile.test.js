@@ -35,18 +35,18 @@ async function makeUser(email, name) {
 
 test('v29: زر الأدمن بالجوال مخفي افتراضيًا ويظهر لحساب الأدمن فقط', async () => {
   const home = await (await fetch(base + '/')).text();
-  assert.match(home, /app\.js\?v=72/);
-  assert.match(home, /styles\.css\?v=72/);
+  assert.match(home, /app\.js\?v=73/);
+  assert.match(home, /styles\.css\?v=73/);
   // الزر موجود بالشريط السفلي لكنه hidden حتى يثبت أن الحساب أدمن
   assert.match(home, /id="adminBottomBtn"[^>]*hidden style="display:none"/);
   assert.match(home, /👑<\/span><span>الأدمن<\/span>/);
-  const js = await (await fetch(base + '/app.js?v=72')).text();
+  const js = await (await fetch(base + '/app.js?v=73')).text();
   assert.match(js, /adminBottomBtn\.hidden = !isAdminUser/);
   assert.match(js, /adminBottomBtn\.style\.display = isAdminUser \? '' : 'none'/);
   assert.match(js, /me && me\.isAdmin/);
-  const css = await (await fetch(base + '/styles\.css?v=72')).text();
+  const css = await (await fetch(base + '/styles\.css?v=73')).text();
   assert.match(css, /#bottomNav button\[hidden\]\{display:none!important\}/);
-  assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v72/);
+  assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v73/);
 
   const owner = await makeUser('owner-v29@example.com', 'صاحب التطبيق');
   assert.equal((await req('/api/me', { token: owner })).data.isAdmin, true);
@@ -74,7 +74,7 @@ test('v29: الأدمن يحذف أي إعلان من لوحته ويختفي م
   const stats2 = await req('/api/admin/stats', { admin: ADMIN });
   assert.equal(stats2.data.listings.some(l => l.id === id), false);
 
-  const js = await (await fetch(base + '/app.js?v=72')).text();
+  const js = await (await fetch(base + '/app.js?v=73')).text();
   assert.match(js, /🗑️ حذف الإعلان/);
   assert.match(js, /deleteAdminAd/);
 });

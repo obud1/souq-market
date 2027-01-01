@@ -423,6 +423,23 @@ function createApp(options = {}) {
   const nowFn = options.now || (() => Date.now());
   const rateLimits = { listings: { max: 30, windowMs: 3600e3 }, messages: { max: 120, windowMs: 3600e3 }, bids: { max: 120, windowMs: 3600e3 }, offers: { max: 60, windowMs: 3600e3 }, orders: { max: 30, windowMs: 3600e3 }, topup: { max: 20, windowMs: 3600e3 }, reports: { max: 20, windowMs: 3600e3 }, uploads: { max: 60, windowMs: 3600e3 }, comments: { max: 30, windowMs: 3600e3 }, follows: { max: 60, windowMs: 3600e3 }, profile: { max: 60, windowMs: 3600e3 }, transport: { max: 30, windowMs: 3600e3 }, transportRequests: { max: 30, windowMs: 3600e3 }, ...(options.rateLimits || {}) };
   const rateEvents = new Map();
+  // v73 جدار حماية داخل التطبيق: حدود خشنة حسب IP فوق حدود المستخدم الموجودة،
+  // حتى لا يخنق شبكة جوال مشتركة ولا يكسر الأدمن/جوجل/استعادة الإيميل.
+  // الجدار الخارجي الحقيقي (WAF/Cloudflare) يبقى خطوة لاحقة مع دومين وحساب صاحب المشروع.
+  const firewallLimits = {
+    global: { max: 3000, windowMs: 60e3 },
+    mutating: { max: 1000, windowMs: 60e3 },
+    auth: { max: 300, windowMs: 15 * 60e3 },
+    publish: { max: 300, windowMs: 3600e3 },
+    messages: { max: 1000, windowMs: 3600e3 },
+    reports: { max: 300, windowMs: 3600e3 },
+    admin: { max: 1200, windowMs: 15 * 60e3 },
+    probes: { max: 30, windowMs: 10 * 60e3 },
+    ...(options.firewallLimits || {}),
+  };
+  const firewallEvents = new Map();
+  const spamEvents = new Map();
+  const spamRepeatLimit = options.spamRepeatLimit != null ? options.spamRepeatLimit : 8;
   const fetchImpl = options.fetchImpl || (typeof fetch === 'function' ? fetch : null);
   // ---- الحفظ الخارجي الدائم (اختياري، يُفعَّل بمتغيرات البيئة فقط) ----
   // Supabase: جدول ghali_state (حالة JSONB) + Storage bucket للصور، فيبقى الاثنان معًا بعد أي تحديث.
@@ -1108,6 +1125,8 @@ function createApp(options = {}) {
       'Cross-Origin-Opener-Policy': 'same-origin',
       'Cross-Origin-Resource-Policy': 'same-origin',
       'X-Permitted-Cross-Domain-Policies': 'none',
+      'Origin-Agent-Cluster': '?1',
+      'X-DNS-Prefetch-Control': 'off',
     };
     if (isHttps(req)) h['Strict-Transport-Security'] = 'max-age=31536000; includeSubDomains';
     return h;
@@ -1149,8 +1168,92 @@ function createApp(options = {}) {
     const lim = rateLimits[kind]; if (!lim) return null;
     const key = kind + ':' + userId;
     const rows = (rateEvents.get(key) || []).filter(t => nowFn() - t < lim.windowMs);
-    if (rows.length >= lim.max) { rateEvents.set(key, rows); return 'تجاوزت حد ' + ({ listings: 'نشر الإعلانات', messages: 'الرسائل', bids: 'المزايدات', offers: 'العروض', orders: 'الشراء', topup: 'شحن المحفظة', reports: 'البلاغات', uploads: 'رفع الصور', comments: 'التعليقات', follows: 'المتابعة' }[kind] || kind) + ' المسموح مؤقتًا — حاول لاحقًا.'; }
+    if (rows.length >= lim.max) { rateEvents.set(key, rows); return 'وصلت حد ' + ({ listings: 'نشر الإعلانات', messages: 'الرسائل', bids: 'المزايدات', offers: 'العروض', orders: 'الشراء', topup: 'شحن المحفظة', reports: 'البلاغات', uploads: 'رفع الصور', comments: 'التعليقات', follows: 'المتابعة' }[kind] || kind) + ' المسموح الحين، انتظر شوي وحاول مرة ثانية.'; }
     rows.push(nowFn()); rateEvents.set(key, rows);
+    return null;
+  }
+  function firewallHit(key, bucket) {
+    const lim = firewallLimits[bucket];
+    if (!lim || !(lim.max > 0)) return 0;
+    const now = nowFn();
+    const rows = (firewallEvents.get(key) || []).filter(t => now - t < lim.windowMs);
+    if (rows.length >= lim.max) {
+      firewallEvents.set(key, rows);
+      return Math.max(1, Math.ceil((lim.windowMs - (now - rows[0])) / 1000));
+    }
+    rows.push(now); firewallEvents.set(key, rows);
+    if (firewallEvents.size > 20000) firewallEvents.clear();
+    return 0;
+  }
+  function firewallTooMany(res, retryAfter, what) {
+    return send(res, 429, { error: 'وقفنا ' + what + ' مؤقتًا لحماية غالي من الإزعاج والهجمات، انتظر شوي وحاول مرة ثانية.', retryAfter },
+      { 'Retry-After': String(retryAfter) });
+  }
+  function isSuspiciousProbe(req, p) {
+    const ua = String(req.headers['user-agent'] || '');
+    if (ua.length > 1024) return true;
+    if (/(sqlmap|nikto|nmap|masscan|zgrab|hydra|dirbuster|gobuster|wpscan|acunetix|nessus)/i.test(ua)) return true;
+    let decoded = p;
+    try { decoded = decodeURIComponent(p); } catch (e) { return true; }
+    if (/[\u0000-\u001f\u007f]/.test(decoded)) return true;
+    if (/(^|\/)\.\.(\/|$)/.test(decoded)) return true;
+    if (/(^|\/)(\.env|\.git|wp-admin|wp-login\.php|phpmyadmin|xmlrpc\.php)(\/|$)/i.test(decoded)) return true;
+    if (/\.(php|asp|aspx|jsp|sql|bak|old|swp)$/i.test(decoded)) return true;
+    return false;
+  }
+  // يرجع true إذا وقف الجدار الطلب وردّ على العميل.
+  function applyFirewall(req, res, p, method) {
+    if (p === '/health') return false;
+    const ip = clientIp(req);
+    if (String(req.url || '').length > 8192) {
+      send(res, 414, { error: 'رابط الطلب طويل بزيادة، قصّره وحاول مرة ثانية.' });
+      return true;
+    }
+    if (isSuspiciousProbe(req, p)) {
+      const retry = firewallHit('probes:' + ip, 'probes');
+      if (retry) { firewallTooMany(res, retry, 'الطلبات المشبوهة'); return true; }
+      send(res, 403, { error: 'وقفنا الطلب لأنه شكله فحص أو هجوم على الموقع.' });
+      return true;
+    }
+    let retry = firewallHit('global:' + ip, 'global');
+    if (retry) { firewallTooMany(res, retry, 'الطلبات'); return true; }
+    if (['POST', 'PATCH', 'DELETE'].includes(method)) {
+      retry = firewallHit('mutating:' + ip, 'mutating');
+      if (retry) { firewallTooMany(res, retry, 'الطلبات'); return true; }
+    }
+    const bucket = p.startsWith('/api/admin/') ? 'admin'
+      : (method === 'POST' && ['/api/register', '/api/login', '/api/change-password', '/api/auth/forgot', '/api/auth/reset'].includes(p))
+        || (method === 'GET' && p === '/api/auth/google') ? 'auth'
+      : method === 'POST' && (p === '/api/listings' || p === '/api/my/listings/import') ? 'publish'
+      : method === 'POST' && (/^\/api\/conversations\/[\w-]+\/messages$/.test(p)
+        || /^\/api\/listings\/[\w-]+\/comments$/.test(p) || p === '/api/conversations') ? 'messages'
+      : method === 'POST' && /^\/api\/listings\/[\w-]+\/report$/.test(p) ? 'reports'
+      : null;
+    if (bucket) {
+      retry = firewallHit(bucket + ':' + ip, bucket);
+      if (retry) {
+        firewallTooMany(res, retry, ({ auth: 'محاولات الدخول', publish: 'نشر الإعلانات', messages: 'الرسائل', reports: 'البلاغات', admin: 'طلبات الإدارة' })[bucket] || 'الطلبات');
+        return true;
+      }
+    }
+    return false;
+  }
+  // سبام النص المكرر والروابط الكثيرة في الرسائل/التعليقات/البلاغات.
+  function spamGuard(userId, kind, text) {
+    const value = String(text || '');
+    const links = value.match(/https?:\/\//gi) || [];
+    if (links.length > 8) return 'الروابط في النص كثيرة بزيادة، قلّلها وحاول مرة ثانية.';
+    const norm = normalizeBannedText(value);
+    if (!norm || !(spamRepeatLimit > 0)) return null;
+    const key = kind + ':' + userId + ':' + crypto.createHash('sha256').update(norm).digest('hex');
+    const now = nowFn();
+    const rows = (spamEvents.get(key) || []).filter(t => now - t < 10 * 60e3);
+    if (rows.length >= spamRepeatLimit) {
+      spamEvents.set(key, rows);
+      return 'كررت نفس النص واجد، انتظر شوي قبل ما ترسله مرة ثانية.';
+    }
+    rows.push(now); spamEvents.set(key, rows);
+    if (spamEvents.size > 20000) spamEvents.clear();
     return null;
   }
   function bannedWordIn(text) {
@@ -1337,30 +1440,36 @@ function createApp(options = {}) {
     const p = url.pathname;
     const method = req.method;
     if (!['GET', 'HEAD', 'POST', 'PATCH', 'DELETE'].includes(method))
-      return send(res, 405, { error: 'طريقة غير مسموحة' });
+      return send(res, 405, { error: 'طريقة الطلب هذي ما هي مسموحة.' });
+    if (applyFirewall(req, res, p, method)) return;
     if (['POST', 'PATCH', 'DELETE'].includes(method) && p.startsWith('/api/')) {
       const imageRoute = p === '/api/me/logo' || p === '/api/listings' || /^\/api\/listings\/[\w-]+$/.test(p)
         || /\/messages$/.test(p) || /\/dispute\/evidence$/.test(p);
       const listingRoute = p === '/api/listings' || /^\/api\/listings\/[\w-]+$/.test(p);
+      const authRoute = ['/api/register', '/api/login', '/api/logout', '/api/change-password', '/api/auth/forgot', '/api/auth/reset'].includes(p);
+      const smallTextRoute = /^\/api\/listings\/[\w-]+\/(report|comments)$/.test(p);
       req._bodyLimit = p === '/api/admin/restore' ? 16 * 1024 * 1024
         : listingRoute ? 48 * 1024 * 1024
-        : imageRoute ? 14 * 1024 * 1024 : 256 * 1024;
+        : p === '/api/my/listings/import' ? 2 * 1024 * 1024
+        : imageRoute ? 14 * 1024 * 1024
+        : authRoute ? 16 * 1024
+        : smallTextRoute ? 32 * 1024 : 256 * 1024;
       const declared = Number(req.headers['content-length'] || 0);
-      if (declared > req._bodyLimit) return send(res, 413, { error: 'حجم الطلب أكبر من المسموح' });
+      if (declared > req._bodyLimit) return send(res, 413, { error: 'حجم الطلب أكبر من المسموح، قلّل حجم الصور أو النص وحاول مرة ثانية.' });
       const ctype = String(req.headers['content-type'] || '');
       if (declared > 0 && !/^application\/json(\s*;|$)/i.test(ctype))
-        return send(res, 415, { error: 'يجب إرسال البيانات بصيغة JSON' });
+        return send(res, 415, { error: 'لازم ترسل البيانات بصيغة JSON.' });
       // حماية CSRF: طلبات المتصفح المغيّرة يجب أن تأتي من نفس الأصل وتحمل ترويسة مخصصة
       const origin = req.headers.origin;
       if (origin) {
         let originHost = '';
         try { originHost = new URL(origin).host; } catch (e) {}
         if (!originHost || originHost !== req.headers.host)
-          return send(res, 403, { error: 'طلب من مصدر غير موثوق' });
+          return send(res, 403, { error: 'وقفنا الطلب لأنه جاي من مصدر ما نثق فيه.' });
       }
       const secFetchSite = String(req.headers['sec-fetch-site'] || '');
       if (secFetchSite && !['same-origin', 'same-site', 'none'].includes(secFetchSite))
-        return send(res, 403, { error: 'طلب من مصدر غير موثوق' });
+        return send(res, 403, { error: 'وقفنا الطلب لأنه جاي من مصدر ما نثق فيه.' });
     }
 
     if (method === 'HEAD' && (p === '/' || p === '/health')) {
@@ -1393,7 +1502,7 @@ function createApp(options = {}) {
     }
     if (method === 'GET' && p === '/sw.js') {
       res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Service-Worker-Allowed': '/', 'Cache-Control': 'no-cache', ...res._secHeaders });
-      return res.end("const C='ghali-v72';self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(['/','/app.js?v=72','/styles.css?v=72','/manifest.webmanifest','/icon-192.png','/icon-512.png','/favicon.png'])).then(()=>self.skipWaiting()))});"
+      return res.end("const C='ghali-v73';self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(['/','/app.js?v=73','/styles.css?v=73','/manifest.webmanifest','/icon-192.png','/icon-512.png','/favicon.png'])).then(()=>self.skipWaiting()))});"
         + "self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});"
         + "self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||e.request.url.includes('/api/'))return;e.respondWith(fetch(e.request).then(r=>{const cp=r.clone();caches.open(C).then(c=>c.put(e.request,cp));return r}).catch(()=>caches.match(e.request)))})");
     }
@@ -1424,7 +1533,7 @@ function createApp(options = {}) {
         + '<meta property="og:image" content="' + escHtml(img) + '">'
         + '<meta name="twitter:card" content="summary_large_image">'
         + '<link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/favicon.png" type="image/png"><link rel="apple-touch-icon" href="/apple-touch-icon.png">'
-        + '<link rel="stylesheet" href="/styles.css?v=72"></head><body>'
+        + '<link rel="stylesheet" href="/styles.css?v=73"></head><body>'
         + '<header><div class="header-inner"><div class="brand-row"><img class="brand-mark brand-logo" src="/icon-192.png" alt="شعار غالي" width="62" height="62"><div><div class="logo">غالي<span class="logo-dot">.</span></div><div class="tagline">بيع واشترِ بضمان</div></div></div></div></header>'
         + '<main><div class="panel"><div class="big-icon">' + escHtml(l.icon) + '</div>'
         + '<h2>' + escHtml(l.title) + '</h2><div class="price" style="font-size:26px">' + l.price + ' ر.س</div>'
@@ -1486,7 +1595,7 @@ function createApp(options = {}) {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', ...res._secHeaders });
       return res.end('<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">'
         + '<meta name="viewport" content="width=device-width, initial-scale=1"><title>' + escHtml(title) + ' — غالي</title>'
-        + '<link rel="stylesheet" href="/styles.css?v=72"></head><body>'
+        + '<link rel="stylesheet" href="/styles.css?v=73"></head><body>'
         + '<header><div class="header-inner"><div class="brand-row"><img class="brand-mark brand-logo" src="/icon-192.png" alt="شعار غالي" width="62" height="62"><div><div class="logo">غالي<span class="logo-dot">.</span></div><div class="tagline">بيع واشترِ بضمان</div></div></div></div></header>'
         + '<main><div class="panel"><h2>' + escHtml(title) + '</h2>'
         + '<div class="msg err">⚠️ مسودة للنسخة التجريبية — تحتاج مراجعة واعتمادًا قانونيًا قبل الإنتاج الحقيقي، والدفع حاليًا محاكاة بدون فلوس حقيقية.</div>'
@@ -1520,7 +1629,7 @@ function createApp(options = {}) {
     if (p === '/api/auth/google' && method === 'GET') {
       if (!googleEnabled) return send(res, 404, { error: 'الدخول بجوجل غير مفعّل بعد' });
       const gKey = 'google:' + clientIp(req);
-      if (authRateLimited(gKey, 30, 15 * 60e3)) return send(res, 429, { error: 'محاولات كثيرة — انتظر قليلًا' });
+      if (authRateLimited(gKey, 30, 15 * 60e3)) return send(res, 429, { error: 'محاولات الدخول كثيرة، انتظر شوي وحاول مرة ثانية.' });
       recordAuthAttempt(gKey);
       const state = b64url(crypto.randomBytes(24));
       const nonce = b64url(crypto.randomBytes(24));
@@ -1603,7 +1712,7 @@ function createApp(options = {}) {
     }
     if (p === '/api/register' && method === 'POST') {
       const regKey = 'register:' + clientIp(req);
-      if (authRateLimited(regKey, 60, 3600e3)) return send(res, 429, { error: 'محاولات إنشاء حساب كثيرة — حاول بعد ساعة' });
+      if (authRateLimited(regKey, 60, 3600e3)) return send(res, 429, { error: 'محاولات إنشاء الحساب كثيرة، انتظر ساعة وحاول مرة ثانية.' });
       recordAuthAttempt(regKey);
       const b = await readBody(req); if (!b) return send(res, 400, { error: 'بيانات غير صالحة' });
       if (b.termsAccepted !== true) return send(res, 400, { error: 'لازم توافق على شروط الاستخدام وسياسة الخصوصية لإنشاء الحساب' });
@@ -1636,7 +1745,7 @@ function createApp(options = {}) {
       const ipKey = 'login-ip:' + clientIp(req);
       const idKey = 'login-id:' + identifier;
       if (authRateLimited(ipKey, 30, 15 * 60e3) || authRateLimited(idKey, 10, 15 * 60e3))
-        return send(res, 429, { error: 'محاولات دخول كثيرة — انتظر 15 دقيقة ثم حاول مجددًا' });
+        return send(res, 429, { error: 'محاولات الدخول كثيرة، انتظر 15 دقيقة وحاول مرة ثانية.' });
       const user = store.users.find(u => (u.email && u.email.toLowerCase() === identifier) || u.username === identifier);
       if (!verifyPw(String(b.password || ''), user || null) || !user) {
         recordAuthAttempt(ipKey); recordAuthAttempt(idKey);
@@ -1661,7 +1770,7 @@ function createApp(options = {}) {
     if (p === '/api/change-password' && method === 'POST') {
       const u = authUser(req); if (!u) return send(res, 401, { error: 'سجل الدخول أولًا' });
       const pwKey = 'change-pw:' + u.id;
-      if (authRateLimited(pwKey, 5, 15 * 60e3)) return send(res, 429, { error: 'محاولات كثيرة — انتظر 15 دقيقة' });
+      if (authRateLimited(pwKey, 5, 15 * 60e3)) return send(res, 429, { error: 'المحاولات كثيرة، انتظر 15 دقيقة وحاول مرة ثانية.' });
       const b = await readBody(req); if (!b) return send(res, 400, { error: 'بيانات غير صالحة' });
       if (u.pwHash && !verifyPw(String(b.currentPassword || ''), u)) {
         recordAuthAttempt(pwKey);
@@ -1717,7 +1826,7 @@ function createApp(options = {}) {
       const ipKey = 'forgot-ip:' + clientIp(req);
       const emailKey = 'forgot-email:' + email;
       if (authRateLimited(ipKey, 20, 3600e3) || (email && authRateLimited(emailKey, 5, 3600e3)))
-        return send(res, 429, { error: 'محاولات استعادة كثيرة — انتظر قليلًا ثم حاول مجددًا' });
+        return send(res, 429, { error: 'محاولات استعادة كلمة المرور كثيرة، انتظر شوي وحاول مرة ثانية.' });
       recordAuthAttempt(ipKey);
       if (email) recordAuthAttempt(emailKey);
       const user = isValidEmail(email)
@@ -1742,7 +1851,7 @@ function createApp(options = {}) {
       const next = String(b.newPassword || '');
       const ipKey = 'reset-ip:' + clientIp(req);
       if (authRateLimited(ipKey, 20, 15 * 60e3))
-        return send(res, 429, { error: 'محاولات كثيرة — انتظر 15 دقيقة ثم اطلب رابطًا جديدًا' });
+        return send(res, 429, { error: 'المحاولات كثيرة، انتظر 15 دقيقة واطلب رابط استعادة جديد.' });
       if (next.length < 8 || next.length > 200)
         return send(res, 400, { error: 'كلمة المرور الجديدة 8 أحرف على الأقل' });
       recordAuthAttempt(ipKey);
@@ -2425,6 +2534,8 @@ function createApp(options = {}) {
       if (!text) return send(res, 400, { error: 'اكتب تعليقك أولًا' });
       const bannedComment = checkBanned(text);
       if (bannedComment.error) return send(res, 400, { error: bannedComment.error });
+      const spamComment = spamGuard(u.id, 'comments', text);
+      if (spamComment) return send(res, 429, { error: spamComment });
       const rateComment = checkRate(u.id, 'comments'); if (rateComment) return send(res, 429, { error: rateComment });
       const comment = { id: id('comment'), listingId: listing.id, userId: u.id, userName: u.name, text, at: nowFn() };
       store.comments.push(comment);
@@ -2445,6 +2556,8 @@ function createApp(options = {}) {
       const b = await readBody(req) || {};
       const reason = clean(b.reason, 500);
       if (!reason) return send(res, 400, { error: 'اكتب سبب البلاغ' });
+      const spamReport = spamGuard(u.id, 'reports', reason);
+      if (spamReport) return send(res, 429, { error: spamReport });
       if (store.reports.some(r => r.listingId === listing.id && r.reporterId === u.id && r.status === 'pending'))
         return send(res, 409, { error: 'بلاغك عن هذا الإعلان قيد المراجعة' });
       const report = { id: id('report'), listingId: listing.id, listingTitle: listing.title,
@@ -2578,6 +2691,8 @@ function createApp(options = {}) {
         if (!text && (!Array.isArray(imageInputs) || !imageInputs.length)) return send(res, 400, { error: 'اكتب رسالة أو أرفق صورة' });
         const bannedMsg = checkBanned(text);
         if (bannedMsg.error) return send(res, 400, { error: bannedMsg.error });
+        const spamMsg = spamGuard(u.id, 'messages', text);
+        if (spamMsg) return send(res, 429, { error: spamMsg });
         const rateMsg = checkRate(u.id, 'messages');
         if (rateMsg) return send(res, 429, { error: rateMsg });
         const savedChatImages = saveImages(imageInputs, 3, 'في الرسالة الواحدة');
@@ -2833,7 +2948,7 @@ function createApp(options = {}) {
     if (p.startsWith('/api/admin/')) {
       if (!adminToken) return send(res, 404, { error: 'غير موجود' });
       const adminKey = 'admin:' + clientIp(req);
-      if (authRateLimited(adminKey, 20, 15 * 60e3)) return send(res, 429, { error: 'محاولات أدمن كثيرة — انتظر 15 دقيقة' });
+      if (authRateLimited(adminKey, 20, 15 * 60e3)) return send(res, 429, { error: 'محاولات الإدارة كثيرة، انتظر 15 دقيقة وحاول مرة ثانية.' });
       if (!isAdmin(req)) { recordAuthAttempt(adminKey); return send(res, 401, { error: 'رمز الأدمن غير صحيح' }); }
       if (p === '/api/admin/stats') {
         const completed = store.orders.filter(o => o.status === 'completed');
