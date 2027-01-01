@@ -670,3 +670,13 @@ html[data-theme="dark"] .user-row a{color:#c4b5fd}
   header#siteHeader #authBar button.auth-small-btn{width:auto;min-height:40px;margin:3px 2px;padding:6px 14px}
 }
 .demo-banner{padding:5px 10px;font-size:11.5px;font-weight:600;line-height:1.45}
+
+/* v76: زر الدعم العائم وصفحة الدعم — كتلة معزولة قابلة للتراجع بحذفها مع علم SUPPORT_BUTTON */
+.support-fab{position:fixed;inset-inline-end:14px;bottom:calc(86px + env(safe-area-inset-bottom));z-index:60;border:0;border-radius:999px;padding:12px 18px;font-family:inherit;font-size:15px;font-weight:900;color:#fff;background:linear-gradient(135deg,#6d28d9,#9333ea);box-shadow:0 10px 24px rgba(109,40,217,.4);cursor:pointer}
+.support-fab:active{transform:scale(.97)}
+@media(min-width:768px){.support-fab{bottom:22px}}
+html[data-access="on"] .support-fab{font-size:18px;padding:16px 22px;bottom:calc(104px + env(safe-area-inset-bottom))}
+.support-panel a{color:#6d28d9}
+html[data-theme="dark"] .support-panel a{color:#c4b5fd}
+.support-ticket .bubble{margin:8px 0}
+.support-admin-reply{border-inline-start:4px solid #9333ea}

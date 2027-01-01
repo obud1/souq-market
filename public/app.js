@@ -1866,6 +1866,93 @@ document.addEventListener('click', (e) => {
   const txBtn = e.target.closest('[data-transactions-toggle]');
   if (txBtn) window.toggleTransactionsLog(txBtn);
 });
+
+// v76 الدعم داخل التطبيق — قابل للتراجع بجعل العلم false (يختفي الزر العائم وتبقى الصفحة من القائمة)
+const SUPPORT_BUTTON = true;
+const SUPPORT_CATS = { account: 'حسابي والدخول', listing: 'إعلان', order: 'صفقة وضمان', payment: 'دفع وعمولة', other: 'شي ثاني' };
+const supportStatusLabel = (s) => ({ open: '⏳ بانتظار رد الدعم', answered: '💬 رد عليك الدعم', closed: '✅ منتهية' }[s] || s);
+function supportTicketHtml(x) {
+  return '<div class="order support-ticket"><b>' + esc(x.subject) + '</b> '
+    + '<span class="badge">' + esc(supportStatusLabel(x.status)) + '</span><br>'
+    + '<span class="meta">' + esc(SUPPORT_CATS[x.category] || x.category) + ' • ' + relativeTime(x.createdAt) + '</span>'
+    + '<div class="bubble">' + esc(x.message) + '</div>'
+    + (x.replies || []).map(r => '<div class="bubble' + (r.by === 'admin' ? ' support-admin-reply' : '') + '"><b>'
+      + esc(r.by === 'admin' ? '🎧 دعم غالي' : (r.byName || 'أنت')) + '</b>: ' + esc(r.text)
+      + '<br><span class="meta">' + relativeTime(r.at) + '</span></div>').join('')
+    + (x.status !== 'closed'
+      ? '<label for="supportReply-' + x.id + '">ردك على الدعم</label>'
+        + '<textarea id="supportReply-' + x.id + '" rows="2" maxlength="2000" placeholder="اكتب ردك هنا..."></textarea>'
+        + '<button type="button" class="btn small" onclick="replySupport(\'' + x.id + '\')">إرسال الرد</button> '
+        + '<button type="button" class="btn gray small" onclick="closeSupport(\'' + x.id + '\')">انتهت مشكلتي، أغلق الرسالة</button>'
+      : '')
+    + '</div>';
+}
+async function support() {
+  let ticketsHtml = '';
+  if (me) {
+    try {
+      const d = await api('/api/support');
+      ticketsHtml = '<h3>📬 رسائلي للدعم</h3>' + (d.tickets.length
+        ? d.tickets.map(supportTicketHtml).join('')
+        : '<div class="empty">ما أرسلت للدعم بعد. إذا واجهتك مشكلة اكتب لنا فوق ونرد عليك هنا.</div>');
+    } catch (e) { ticketsHtml = msg(e.message, false); }
+  }
+  app.innerHTML = '<div class="panel support-panel"><div class="panel-kicker">إحنا معك</div>'
+    + '<h2>🎧 دعم غالي</h2>'
+    + '<p>قبل ما ترسل، يمكن تلقى جوابك جاهز في <a href="/faq"><b>الأسئلة الشائعة</b></a>، '
+    + 'أو شوف <a href="#" onclick="event.preventDefault();show(\'escrow\')"><b>كيف يعمل الضمان؟</b></a>.</p>'
+    + (me
+      ? '<h3>✉️ ارسل رسالة للدعم</h3>'
+        + '<label for="supportCat">وش موضوعك؟</label><select id="supportCat">'
+        + Object.keys(SUPPORT_CATS).map(k => '<option value="' + k + '">' + SUPPORT_CATS[k] + '</option>').join('')
+        + '</select>'
+        + '<label for="supportSubject">عنوان الرسالة</label>'
+        + '<input id="supportSubject" maxlength="120" placeholder="مثال: ما قدرت أنشر إعلاني">'
+        + '<label for="supportMessage">اشرح لنا وش صار</label>'
+        + '<textarea id="supportMessage" rows="4" maxlength="2000" placeholder="اكتب التفاصيل: وش سويت، ووش طلع لك، ومتى صار..."></textarea>'
+        + '<div id="supportOut"></div>'
+        + '<button type="button" class="btn btn-big" onclick="sendSupport()">إرسال للدعم</button>'
+        + '<p class="meta">لا ترسل كلمة مرورك أو بيانات بطاقتك أبدًا — الدعم ما يطلبها منك.</p>'
+      : '<p>سجل دخولك أولًا عشان تقدر ترسل للدعم وتتابع الرد هنا.</p>'
+        + '<button type="button" class="btn btn-big" onclick="needLogin()">تسجيل الدخول</button>')
+    + ticketsHtml + '</div>';
+  announce('صفحة دعم غالي');
+}
+window.sendSupport = async () => {
+  try {
+    const d = await api('/api/support', { method: 'POST', body: JSON.stringify({
+      category: $('#supportCat').value, subject: $('#supportSubject').value, message: $('#supportMessage').value }) });
+    $('#supportOut').innerHTML = msg(d.message || 'وصلت رسالتك للدعم.');
+    setTimeout(support, 900);
+  } catch (e) { $('#supportOut').innerHTML = msg(e.message, false); }
+};
+window.replySupport = async (id) => {
+  try {
+    await api('/api/support/' + id + '/reply', { method: 'POST',
+      body: JSON.stringify({ message: $('#supportReply-' + id).value }) });
+    support();
+  } catch (e) { alert(e.message); }
+};
+window.closeSupport = async (id) => {
+  if (!confirm('نغلق رسالة الدعم هذي؟')) return;
+  try { await api('/api/support/' + id + '/close', { method: 'POST', body: '{}' }); support(); }
+  catch (e) { alert(e.message); }
+};
+window.adminReplySupport = async (id, close) => {
+  try {
+    await api('/api/admin/support/' + id + '/reply', { method: 'POST', headers: adminHeaders(),
+      body: JSON.stringify({ message: $('#adminSupportReply-' + id).value, close: !!close }) });
+    loadAdmin();
+  } catch (e) { alert(e.message); }
+};
+window.adminSupportStatus = async (id, status) => {
+  try {
+    await api('/api/admin/support/' + id + '/status', { method: 'POST', headers: adminHeaders(),
+      body: JSON.stringify({ status }) });
+    loadAdmin();
+  } catch (e) { alert(e.message); }
+};
+
 function admin() {
   app.innerHTML = `<div class="panel"><h2>👑 لوحة الأدمن</h2>
     <label>رمز الأدمن (ADMIN_TOKEN)</label><input id="at" type="password" value="" autocomplete="off">
@@ -1899,6 +1986,7 @@ window.loadAdmin = async () => {
       <div class="stat"><b>${d.ordersCount}</b>صفقة</div>
       <div class="stat"><b>${d.disputes.length}</b>نزاع مفتوح</div>
       <div class="stat"><b>${d.reports.length}</b>بلاغ بانتظار المراجعة</div>
+      <div class="stat"><b>${d.supportOpenCount || 0}</b>رسالة دعم بانتظار الرد</div>
       <div class="stat"><b>${d.listingsCount}</b>إعلان</div>
       <div class="stat"><b>${d.activeStores}</b>متجر مشترك من ${d.storesCount}</div>
       <div class="stat"><b>${d.verifiedCount}</b>بائع موثق (محاكاة)</div>
@@ -1964,6 +2052,20 @@ window.loadAdmin = async () => {
       <button class="btn red small" onclick="resolveReport('${r.id}','hide')">🙈 إخفاء الإعلان</button>
       <button class="btn gray small" onclick="resolveReport('${r.id}','dismiss')">تجاهل البلاغ</button></div>`).join('')
       : '<div class="empty">لا بلاغات بانتظار المراجعة 🎉</div>'}
+    <h3>🎧 رسائل الدعم</h3>
+    ${(d.supportTickets || []).length ? d.supportTickets.map(x => `<div class="order support-ticket"><b>${esc(x.subject)}</b>
+      <span class="badge">${esc(supportStatusLabel(x.status))}</span><br>
+      من: ${esc(x.userName)}${x.userEmail ? ' • <span dir="ltr">' + esc(x.userEmail) + '</span>' : ''} • ${esc(SUPPORT_CATS[x.category] || x.category)} • ${relativeTime(x.createdAt)}
+      <div class="bubble">${esc(x.message)}</div>
+      ${(x.replies || []).map(r => `<div class="bubble${r.by === 'admin' ? ' support-admin-reply' : ''}"><b>${esc(r.by === 'admin' ? '🎧 دعم غالي' : r.byName)}</b>: ${esc(r.text)}<br><span class="meta">${relativeTime(r.at)}</span></div>`).join('')}
+      ${x.status !== 'closed' ? `<label for="adminSupportReply-${x.id}">رد الدعم</label>
+      <textarea id="adminSupportReply-${x.id}" rows="2" maxlength="2000" placeholder="اكتب ردك للعميل هنا..."></textarea>
+      <button class="btn small" onclick="adminReplySupport('${x.id}',false)">💬 إرسال الرد</button>
+      <button class="btn blue small" onclick="adminReplySupport('${x.id}',true)">✅ رد وإغلاق</button>
+      <button class="btn gray small" onclick="adminSupportStatus('${x.id}','closed')">إغلاق بدون رد</button>`
+      : `<button class="btn gray small" onclick="adminSupportStatus('${x.id}','open')">إعادة فتح</button>`}
+      </div>`).join('')
+      : '<div class="empty">لا رسائل دعم بعد 🎉</div>'}
     <h3>✔ طلبات توثيق البائعين (محاكاة)</h3>
     ${d.verificationRequests.length ? d.verificationRequests.map(v => `<div class="order"><b>${esc(v.userName)}</b> (@${esc(v.username)})<br>
       ${esc(v.note || '')}<br>
@@ -2106,7 +2208,7 @@ window.restoreBackup = async () => {
 
 const views = { home, categories: categoriesView, post, escrow: escrowGuide, favorites: () => listView('/api/favorites', 'لا مفضلة بعد ❤️ اضغط القلب على أي إعلان'),
   my: () => listView('/api/my/listings', 'لا إعلانات لك بعد — انشر أول إعلان', true),
-  chats, offers, notifications, orders, wallet, dashboard, store, transport, saved, admin };
+  chats, offers, notifications, orders, wallet, dashboard, store, transport, saved, support, admin };
 let userNavigated = false;
 window.show = (view) => {
   userNavigated = true;
@@ -2163,6 +2265,7 @@ window.closeDrawer = closeDrawer;
 })();
 applyLangTheme();
 applyAccess();
+if (!SUPPORT_BUTTON) { var sf = document.getElementById('supportFab'); if (sf) sf.style.display = 'none'; }
 renderAuth();
 
 let metaLoaded = false;

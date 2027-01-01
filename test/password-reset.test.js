@@ -162,10 +162,10 @@ test('حساب جوجل بلا كلمة مرور لا يصله إيميل است
 
     // الأصول v25 وواجهة الاستعادة
     const home = await (await fetch(base + '/')).text();
-    assert.match(home, /app\.js\?v=75/);
-    assert.match(home, /styles\.css\?v=75/);
-    assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v75/);
-    const js = await (await fetch(base + '/app.js?v=75')).text();
+    assert.match(home, /app\.js\?v=76/);
+    assert.match(home, /styles\.css\?v=76/);
+    assert.match(await (await fetch(base + '/sw.js')).text(), /ghali-v76/);
+    const js = await (await fetch(base + '/app.js?v=76')).text();
     assert.match(js, /نسيت كلمة السر؟/);
     assert.match(js, /showForgot/);
     assert.match(js, /\/api\/auth\/forgot/);
@@ -174,7 +174,7 @@ test('حساب جوجل بلا كلمة مرور لا يصله إيميل است
     assert.match(js, /get\('reset'\)/);
     assert.doesNotMatch(js, /\?\./); // توافق ES2018
     assert.doesNotMatch(js, /catch \{/);
-    const css = await (await fetch(base + '/styles.css?v=75')).text();
+    const css = await (await fetch(base + '/styles.css?v=76')).text();
     assert.match(css, /\.link-btn/);
   } finally { app.server.close(); }
 });

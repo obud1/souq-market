@@ -403,7 +403,7 @@ function emptyStore() {
   return { users: [], sessions: [], listings: seedListings(), favorites: {}, orders: [], transactions: [],
     conversations: [], messages: [], offers: [], ratings: [], notifications: [], reports: [],
     bids: [], walletTransactions: [], savedSearches: [], verificationRequests: [], coupons: [], fraudFlags: [], auditLog: [], comments: [], follows: [], resetTokens: [],
-    transportProviders: [], transportRequests: [],
+    transportProviders: [], transportRequests: [], supportTickets: [],
     settings: { preModeration: false, bannedWords: [...DEFAULT_BANNED_WORDS], bannedWordsDefaultsVersion: BANNED_WORDS_DEFAULTS_VERSION, bannedWordAction: 'block' } };
 }
 
@@ -421,7 +421,7 @@ function createApp(options = {}) {
   const freeListingLimit = options.freeListingLimit != null ? options.freeListingLimit : 5;
   const storeListingLimit = options.storeListingLimit != null ? options.storeListingLimit : 50;
   const nowFn = options.now || (() => Date.now());
-  const rateLimits = { listings: { max: 30, windowMs: 3600e3 }, messages: { max: 120, windowMs: 3600e3 }, bids: { max: 120, windowMs: 3600e3 }, offers: { max: 60, windowMs: 3600e3 }, orders: { max: 30, windowMs: 3600e3 }, topup: { max: 20, windowMs: 3600e3 }, reports: { max: 20, windowMs: 3600e3 }, uploads: { max: 60, windowMs: 3600e3 }, comments: { max: 30, windowMs: 3600e3 }, follows: { max: 60, windowMs: 3600e3 }, profile: { max: 60, windowMs: 3600e3 }, transport: { max: 30, windowMs: 3600e3 }, transportRequests: { max: 30, windowMs: 3600e3 }, ...(options.rateLimits || {}) };
+  const rateLimits = { listings: { max: 30, windowMs: 3600e3 }, messages: { max: 120, windowMs: 3600e3 }, bids: { max: 120, windowMs: 3600e3 }, offers: { max: 60, windowMs: 3600e3 }, orders: { max: 30, windowMs: 3600e3 }, topup: { max: 20, windowMs: 3600e3 }, reports: { max: 20, windowMs: 3600e3 }, uploads: { max: 60, windowMs: 3600e3 }, comments: { max: 30, windowMs: 3600e3 }, follows: { max: 60, windowMs: 3600e3 }, profile: { max: 60, windowMs: 3600e3 }, transport: { max: 30, windowMs: 3600e3 }, transportRequests: { max: 30, windowMs: 3600e3 }, support: { max: 10, windowMs: 3600e3 }, ...(options.rateLimits || {}) };
   const rateEvents = new Map();
   // v73 جدار حماية داخل التطبيق: حدود خشنة حسب IP فوق حدود المستخدم الموجودة،
   // حتى لا يخنق شبكة جوال مشتركة ولا يكسر الأدمن/جوجل/استعادة الإيميل.
@@ -493,7 +493,7 @@ function createApp(options = {}) {
   catch { store = emptyStore(); }
   function normalizeStore() {
   // ترقية بيانات v1 وv2 إلى v3
-  for (const k of ['users', 'sessions', 'listings', 'orders', 'transactions', 'conversations', 'messages', 'offers', 'ratings', 'notifications', 'reports', 'bids', 'walletTransactions', 'savedSearches', 'verificationRequests', 'coupons', 'fraudFlags', 'auditLog', 'comments', 'follows', 'resetTokens', 'transportProviders', 'transportRequests'])
+  for (const k of ['users', 'sessions', 'listings', 'orders', 'transactions', 'conversations', 'messages', 'offers', 'ratings', 'notifications', 'reports', 'bids', 'walletTransactions', 'savedSearches', 'verificationRequests', 'coupons', 'fraudFlags', 'auditLog', 'comments', 'follows', 'resetTokens', 'transportProviders', 'transportRequests', 'supportTickets'])
     if (!Array.isArray(store[k])) store[k] = [];
   if (!store.favorites || typeof store.favorites !== 'object') store.favorites = {};
   // رموز استعادة كلمة المرور: هاشات فقط، وتُحذف المنتهية/المستخدمة/المشوّهة عند أي ترقية/استعادة
@@ -756,6 +756,20 @@ function createApp(options = {}) {
   function notify(userId, type, text, refId) {
     if (!store.users.some(u => u.id === userId)) return; // بائعون تجريبيون بلا حساب
     store.notifications.push({ id: id('notif'), userId, type, text, refId: refId || null, read: false, at: nowFn() });
+  }
+  // v76 الدعم داخل التطبيق: تذاكر محفوظة عندنا، الأدمن يرد من لوحته،
+  // والمستخدم يشوف الرد والحالة في صفحة الدعم ويوصله إشعار — بدون أي حساب خارجي.
+  const SUPPORT_CATEGORIES = { account: 'حسابي والدخول', listing: 'إعلان', order: 'صفقة وضمان', payment: 'دفع وعمولة', other: 'شي ثاني' };
+  const SUPPORT_STATUS = { open: '⏳ بانتظار رد الدعم', answered: '💬 رد عليك الدعم', closed: '✅ منتهية' };
+  function publicSupportTicket(ticket, forAdmin) {
+    const user = store.users.find(u => u.id === ticket.userId);
+    return { id: ticket.id, category: ticket.category, categoryLabel: SUPPORT_CATEGORIES[ticket.category] || ticket.category,
+      subject: ticket.subject, message: ticket.message, status: ticket.status,
+      statusLabel: SUPPORT_STATUS[ticket.status] || ticket.status,
+      replies: Array.isArray(ticket.replies) ? ticket.replies : [],
+      createdAt: ticket.createdAt, updatedAt: ticket.updatedAt || ticket.createdAt,
+      ...(forAdmin ? { userId: ticket.userId, userName: ticket.userName,
+        userEmail: user ? (user.email || null) : null } : {}) };
   }
   // ---- المحفظة بالمحاكاة ----
   function walletTx(user, type, amount, note, refId) {
@@ -1168,7 +1182,7 @@ function createApp(options = {}) {
     const lim = rateLimits[kind]; if (!lim) return null;
     const key = kind + ':' + userId;
     const rows = (rateEvents.get(key) || []).filter(t => nowFn() - t < lim.windowMs);
-    if (rows.length >= lim.max) { rateEvents.set(key, rows); return 'وصلت حد ' + ({ listings: 'نشر الإعلانات', messages: 'الرسائل', bids: 'المزايدات', offers: 'العروض', orders: 'الشراء', topup: 'شحن المحفظة', reports: 'البلاغات', uploads: 'رفع الصور', comments: 'التعليقات', follows: 'المتابعة' }[kind] || kind) + ' المسموح الحين، انتظر شوي وحاول مرة ثانية.'; }
+    if (rows.length >= lim.max) { rateEvents.set(key, rows); return 'وصلت حد ' + ({ listings: 'نشر الإعلانات', messages: 'الرسائل', bids: 'المزايدات', offers: 'العروض', orders: 'الشراء', topup: 'شحن المحفظة', reports: 'البلاغات', support: 'رسائل الدعم', uploads: 'رفع الصور', comments: 'التعليقات', follows: 'المتابعة' }[kind] || kind) + ' المسموح الحين، انتظر شوي وحاول مرة ثانية.'; }
     rows.push(nowFn()); rateEvents.set(key, rows);
     return null;
   }
@@ -1227,7 +1241,7 @@ function createApp(options = {}) {
       : method === 'POST' && (p === '/api/listings' || p === '/api/my/listings/import') ? 'publish'
       : method === 'POST' && (/^\/api\/conversations\/[\w-]+\/messages$/.test(p)
         || /^\/api\/listings\/[\w-]+\/comments$/.test(p) || p === '/api/conversations') ? 'messages'
-      : method === 'POST' && /^\/api\/listings\/[\w-]+\/report$/.test(p) ? 'reports'
+      : method === 'POST' && (/^\/api\/listings\/[\w-]+\/report$/.test(p) || p === '/api/support' || /^\/api\/support\/[\w-]+\/reply$/.test(p)) ? 'reports'
       : null;
     if (bucket) {
       retry = firewallHit(bucket + ':' + ip, bucket);
@@ -1447,7 +1461,7 @@ function createApp(options = {}) {
         || /\/messages$/.test(p) || /\/dispute\/evidence$/.test(p);
       const listingRoute = p === '/api/listings' || /^\/api\/listings\/[\w-]+$/.test(p);
       const authRoute = ['/api/register', '/api/login', '/api/logout', '/api/change-password', '/api/auth/forgot', '/api/auth/reset'].includes(p);
-      const smallTextRoute = /^\/api\/listings\/[\w-]+\/(report|comments)$/.test(p);
+      const smallTextRoute = /^\/api\/listings\/[\w-]+\/(report|comments)$/.test(p) || p === '/api/support' || /^\/api\/support\/[\w-]+\/(reply|close)$/.test(p);
       req._bodyLimit = p === '/api/admin/restore' ? 16 * 1024 * 1024
         : listingRoute ? 48 * 1024 * 1024
         : p === '/api/my/listings/import' ? 2 * 1024 * 1024
@@ -1502,7 +1516,7 @@ function createApp(options = {}) {
     }
     if (method === 'GET' && p === '/sw.js') {
       res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Service-Worker-Allowed': '/', 'Cache-Control': 'no-cache', ...res._secHeaders });
-      return res.end("const C='ghali-v75';self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(['/','/app.js?v=75','/styles.css?v=75','/manifest.webmanifest','/icon-192.png','/icon-512.png','/favicon.png'])).then(()=>self.skipWaiting()))});"
+      return res.end("const C='ghali-v76';self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(['/','/app.js?v=76','/styles.css?v=76','/manifest.webmanifest','/icon-192.png','/icon-512.png','/favicon.png'])).then(()=>self.skipWaiting()))});"
         + "self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});"
         + "self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||e.request.url.includes('/api/'))return;e.respondWith(fetch(e.request).then(r=>{const cp=r.clone();caches.open(C).then(c=>c.put(e.request,cp));return r}).catch(()=>caches.match(e.request)))})");
     }
@@ -1533,7 +1547,7 @@ function createApp(options = {}) {
         + '<meta property="og:image" content="' + escHtml(img) + '">'
         + '<meta name="twitter:card" content="summary_large_image">'
         + '<link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/favicon.png" type="image/png"><link rel="apple-touch-icon" href="/apple-touch-icon.png">'
-        + '<link rel="stylesheet" href="/styles.css?v=75"></head><body>'
+        + '<link rel="stylesheet" href="/styles.css?v=76"></head><body>'
         + '<header><div class="header-inner"><div class="brand-row"><img class="brand-mark brand-logo" src="/icon-192.png" alt="شعار غالي" width="62" height="62"><div><div class="logo">غالي<span class="logo-dot">.</span></div><div class="tagline">بيع واشترِ بضمان</div></div></div></div></header>'
         + '<main><div class="panel"><div class="big-icon">' + escHtml(l.icon) + '</div>'
         + '<h2>' + escHtml(l.title) + '</h2><div class="price" style="font-size:26px">' + l.price + ' ر.س</div>'
@@ -1595,7 +1609,7 @@ function createApp(options = {}) {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', ...res._secHeaders });
       return res.end('<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">'
         + '<meta name="viewport" content="width=device-width, initial-scale=1"><title>' + escHtml(title) + ' — غالي</title>'
-        + '<link rel="stylesheet" href="/styles.css?v=75"></head><body>'
+        + '<link rel="stylesheet" href="/styles.css?v=76"></head><body>'
         + '<header><div class="header-inner"><div class="brand-row"><img class="brand-mark brand-logo" src="/icon-192.png" alt="شعار غالي" width="62" height="62"><div><div class="logo">غالي<span class="logo-dot">.</span></div><div class="tagline">بيع واشترِ بضمان</div></div></div></div></header>'
         + '<main><div class="panel"><h2>' + escHtml(title) + '</h2>'
         + '<div class="msg err">⚠️ مسودة للنسخة التجريبية — تحتاج مراجعة واعتمادًا قانونيًا قبل الإنتاج الحقيقي، والدفع حاليًا محاكاة بدون فلوس حقيقية.</div>'
@@ -2944,6 +2958,58 @@ function createApp(options = {}) {
       return send(res, 200, { order: publicOrder(order, u.id) });
     }
 
+    // ---- v76 الدعم: إرسال تذكرة ومتابعتها والرد عليها ----
+    if (p === '/api/support' && method === 'GET') {
+      const u = authUser(req); if (!u) return send(res, 401, { error: 'سجل الدخول أولًا عشان تشوف رسائل الدعم' });
+      return send(res, 200, { tickets: store.supportTickets.filter(x => x.userId === u.id)
+        .sort((a, b) => (b.updatedAt || b.createdAt) - (a.updatedAt || a.createdAt))
+        .map(x => publicSupportTicket(x, false)) });
+    }
+    if (p === '/api/support' && method === 'POST') {
+      const u = authUser(req); if (!u) return send(res, 401, { error: 'سجل الدخول أولًا عشان ترسل للدعم' });
+      const b = await readBody(req) || {};
+      const category = SUPPORT_CATEGORIES[b.category] ? b.category : 'other';
+      const subject = clean(b.subject, 120);
+      const message = clean(b.message, 2000);
+      if (!subject) return send(res, 400, { error: 'اكتب عنوان رسالتك أولًا' });
+      if (message.length < 5) return send(res, 400, { error: 'اشرح لنا وش صار معك باختصار' });
+      const bannedSupport = checkBanned(subject + ' ' + message);
+      if (bannedSupport.error) return send(res, 400, { error: bannedSupport.error });
+      const spamSupport = spamGuard(u.id, 'support', subject + ' ' + message);
+      if (spamSupport) return send(res, 429, { error: spamSupport });
+      const rateSupport = checkRate(u.id, 'support'); if (rateSupport) return send(res, 429, { error: rateSupport });
+      const ticket = { id: id('support'), userId: u.id, userName: u.name, category, subject, message,
+        status: 'open', replies: [], createdAt: nowFn(), updatedAt: nowFn() };
+      store.supportTickets.push(ticket); persist();
+      return send(res, 201, { ticket: publicSupportTicket(ticket, false),
+        message: 'وصلت رسالتك للدعم يا هلا، بنرد عليك هنا وبنعلمك بإشعار.' });
+    }
+    const supportReplyMatch = p.match(/^\/api\/support\/([\w-]+)\/reply$/);
+    if (supportReplyMatch && method === 'POST') {
+      const u = authUser(req); if (!u) return send(res, 401, { error: 'سجل الدخول أولًا' });
+      const ticket = store.supportTickets.find(x => x.id === supportReplyMatch[1] && x.userId === u.id);
+      if (!ticket) return send(res, 404, { error: 'رسالة الدعم غير موجودة' });
+      if (ticket.status === 'closed') return send(res, 409, { error: 'هذي الرسالة منتهية، افتح رسالة دعم جديدة' });
+      const b = await readBody(req) || {};
+      const text = clean(b.message, 2000);
+      if (text.length < 2) return send(res, 400, { error: 'اكتب ردك أولًا' });
+      const spamReply = spamGuard(u.id, 'support', text);
+      if (spamReply) return send(res, 429, { error: spamReply });
+      const rateReply = checkRate(u.id, 'support'); if (rateReply) return send(res, 429, { error: rateReply });
+      if (!Array.isArray(ticket.replies)) ticket.replies = [];
+      ticket.replies.push({ by: 'user', byName: u.name, text, at: nowFn() });
+      ticket.status = 'open'; ticket.updatedAt = nowFn(); persist();
+      return send(res, 200, { ticket: publicSupportTicket(ticket, false) });
+    }
+    const supportCloseMatch = p.match(/^\/api\/support\/([\w-]+)\/close$/);
+    if (supportCloseMatch && method === 'POST') {
+      const u = authUser(req); if (!u) return send(res, 401, { error: 'سجل الدخول أولًا' });
+      const ticket = store.supportTickets.find(x => x.id === supportCloseMatch[1] && x.userId === u.id);
+      if (!ticket) return send(res, 404, { error: 'رسالة الدعم غير موجودة' });
+      ticket.status = 'closed'; ticket.updatedAt = nowFn(); persist();
+      return send(res, 200, { ticket: publicSupportTicket(ticket, false) });
+    }
+
     // ---- لوحة الأدمن ----
     if (p.startsWith('/api/admin/')) {
       if (!adminToken) return send(res, 404, { error: 'غير موجود' });
@@ -3008,6 +3074,8 @@ function createApp(options = {}) {
           moderationQueue: store.listings.filter(l => l.status === 'pending_review').sort((a, b) => b.createdAt - a.createdAt).map(publicListing),
           listings: store.listings.filter(l => l.status !== 'deleted').sort((a, b) => b.createdAt - a.createdAt).map(publicListing),
           reports: store.reports.filter(r => r.status === 'pending').sort((a, b) => b.at - a.at),
+          supportTickets: [...store.supportTickets].sort((a, b) => (a.status === 'closed') - (b.status === 'closed') || (b.updatedAt || b.createdAt) - (a.updatedAt || a.createdAt)).slice(0, 100).map(x => publicSupportTicket(x, true)),
+          supportOpenCount: store.supportTickets.filter(x => x.status === 'open').length,
           verificationRequests: store.verificationRequests.filter(v => v.status === 'pending').sort((a, b) => b.at - a.at),
           orders: [...store.orders].sort((a, b) => b.createdAt - a.createdAt),
           transactions: [...store.transactions].sort((a, b) => b.at - a.at).slice(0, 100),
@@ -3226,6 +3294,32 @@ function createApp(options = {}) {
         audit('verification', 'حسم طلب توثيق ' + vreq.userName + ': ' + b.decision);
         persist();
         return send(res, 200, { request: vreq, verified: !!(user && user.verified) });
+      }
+      const supportAdminReply = p.match(/^\/api\/admin\/support\/([\w-]+)\/reply$/);
+      if (supportAdminReply && method === 'POST') {
+        const ticket = store.supportTickets.find(x => x.id === supportAdminReply[1]);
+        if (!ticket) return send(res, 404, { error: 'رسالة الدعم غير موجودة' });
+        const b = await readBody(req) || {};
+        const text = clean(b.message, 2000);
+        if (text.length < 2) return send(res, 400, { error: 'اكتب رد الدعم أولًا' });
+        if (!Array.isArray(ticket.replies)) ticket.replies = [];
+        ticket.replies.push({ by: 'admin', byName: 'دعم غالي', text, at: nowFn() });
+        ticket.status = b.close ? 'closed' : 'answered'; ticket.updatedAt = nowFn();
+        notify(ticket.userId, 'support', '💬 رد عليك دعم غالي على رسالتك «' + ticket.subject + '» — افتح صفحة الدعم وشوف الرد.', ticket.id);
+        audit('support', 'رد الأدمن على رسالة دعم «' + ticket.subject + '» من ' + ticket.userName);
+        persist();
+        return send(res, 200, { ticket: publicSupportTicket(ticket, true) });
+      }
+      const supportAdminStatus = p.match(/^\/api\/admin\/support\/([\w-]+)\/status$/);
+      if (supportAdminStatus && method === 'POST') {
+        const ticket = store.supportTickets.find(x => x.id === supportAdminStatus[1]);
+        if (!ticket) return send(res, 404, { error: 'رسالة الدعم غير موجودة' });
+        const b = await readBody(req) || {};
+        if (!['open', 'answered', 'closed'].includes(b.status)) return send(res, 400, { error: 'حالة الدعم إما open أو answered أو closed' });
+        ticket.status = b.status; ticket.updatedAt = nowFn();
+        audit('support', 'غيّر الأدمن حالة رسالة دعم «' + ticket.subject + '» إلى ' + b.status);
+        persist();
+        return send(res, 200, { ticket: publicSupportTicket(ticket, true) });
       }
       return send(res, 404, { error: 'غير موجود' });
     }
